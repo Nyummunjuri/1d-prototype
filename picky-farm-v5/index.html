@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>Picky Farm v5 – market</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="src/styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <div id="hud">
+        <div id="lvRing" title="Level">
+          <svg viewBox="0 0 44 44">
+            <circle class="bg" cx="22" cy="22" r="18" />
+            <circle id="lvArc" cx="22" cy="22" r="18" /></svg
+          ><b id="lvNum">1</b>
+        </div>
+        <span class="pill" id="enP" title="Energy"
+          ><i data-art="icon_energy" data-frame="normal"></i><span id="energy">100</span
+          ><button id="enPlus" aria-label="Get energy"><i data-art="icon_plus"></i></button
+        ></span>
+        <span class="pill" id="gemP" title="Gems"
+          ><i data-art="icon_gem"></i><span id="gems">0</span
+          ><button id="gemPlus" aria-label="Get gems"><i data-art="icon_plus"></i></button
+        ></span>
+        <span class="pill" id="coinP" title="Coins"
+          ><i data-art="icon_coin"></i><span id="coins">0</span></span
+        >
+        <button class="rbtn sm" id="hudShop" aria-label="Shop" hidden>
+          <i data-art="icon_cart"></i>
+        </button>
+      </div>
+      <div id="screens">
+        <div id="wipe" hidden></div>
+        <div id="mkScr">
+          <canvas id="mkCv"></canvas>
+          <div id="mkUI">
+            <button class="mkArrow" id="mkL" hidden>‹<i class="dot" hidden></i></button
+            ><button class="mkArrow" id="mkR" hidden>›<i class="dot" hidden></i></button>
+            <button class="chip" id="mkPct"></button
+            ><button class="chip cheat" id="cheatBtn">CHEAT</button>
+            <div class="rcol">
+              <button class="rbtn" id="shopBtn" aria-label="Shop">
+                <i data-art="icon_cart"></i></button
+              ><button class="rbtn" id="passBtn" aria-label="Pass">
+                <i data-art="icon_ticket"></i><b class="dot" hidden></b>
+              </button>
+              <button class="rbtn" id="stockBtn" aria-label="Stock">
+                <i data-art="icon_box"></i>
+              </button>
+            </div>
+            <div id="stallUps"></div>
+            <div id="balloon"></div>
+            <button class="rep" id="repBtn" hidden></button
+            ><button class="gen" id="wheelBtn" hidden></button>
+            <button id="btnPlot"><canvas id="plotIco"></canvas><b id="plotLbl">Plot 1</b></button>
+          </div>
+        </div>
+        <div id="plotScr" hidden>
+          <header>
+            <h1 style="white-space: nowrap"><span id="lvl">Plot 1</span></h1>
+            <span class="pill" id="turnsP" title="Turns"
+              ><i data-art="icon_turns"></i><span id="turns">0</span
+              ><small style="opacity: 0.55; font-weight: 500"
+                >/<span id="target">0</span></small
+              ></span
+            >
+            <span class="pill" id="starP" title="Stars"
+              ><i data-art="icon_star"></i><span id="starsN">0</span></span
+            >
+            <button class="btn dev" id="prev" aria-label="Previous plot" style="font-size: 20px">
+              ‹</button
+            ><button class="btn dev" id="skip" aria-label="Next plot" style="font-size: 20px">
+              ›
+            </button>
+            <button
+              class="btn"
+              id="info"
+              aria-label="What the symbols mean"
+              style="font-size: 18px; font-weight: 700; font-family: Georgia, serif"
+            >
+              i
+            </button>
+            <button class="btn" id="reset" aria-label="Restart plot">
+              <i data-art="icon_reset" width="20" height="20"></i>
+            </button>
+          </header>
+          <div id="reqCard"></div>
+          <main id="board">
+            <canvas id="cv"></canvas>
+            <div id="toast"></div>
+            <div id="starRow" hidden></div>
+          </main>
+          <footer id="footer">
+            <div id="infoStrip" hidden></div>
+            <div id="tray"></div>
+            <div class="fbar">
+              <button class="rbtn sm" id="bagBtn" aria-label="Bag">
+                <i data-art="icon_bag"></i>
+              </button>
+              <button class="btn" id="water">
+                <i data-art="icon_drop"></i>Water<span class="cost" id="wCost"
+                  ><i data-art="icon_energy" data-frame="light"></i>10</span
+                ><span class="cost free" id="wFree" hidden>Free</span>
+              </button>
+              <button class="rbtn sm" id="goHome" aria-label="Market">
+                <i data-art="icon_home"></i><b class="dot" id="homeDot" hidden></b>
+              </button>
+            </div>
+            <div id="bagP" hidden>
+              <button id="bagX" aria-label="Close">×</button>
+              <div id="slots"></div>
+            </div>
+            <div id="seedP" hidden></div>
+          </footer>
+        </div>
+      </div>
+      <div id="infoP" hidden>
+        <div class="panel" style="text-align: left">
+          <h2 style="text-align: center; font-size: 24px; margin-bottom: 10px">Picky plants</h2>
+          <div class="rows" id="infoRows"></div>
+          <div class="btns">
+            <button
+              class="btn"
+              id="infoClose"
+              style="background: #3c8a30; color: #fff; box-shadow: 0 4px 0 #2a6321"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="lvUp" hidden>
+        <div class="rays"></div>
+        <div id="lvRingBig"><b id="lvBig">1</b></div>
+        <div id="lvCards"></div>
+        <div id="lvTap">Tap to continue</div>
+      </div>
+      <div id="shopP" class="ovl" hidden>
+        <div class="shopbox">
+          <button class="xbtn" data-close>×</button>
+          <div class="tabs">
+            <button data-t="pack">Packs</button><button data-t="store">Store</button
+            ><button data-t="seeds">Seeds</button>
+          </div>
+          <div id="shopBody"></div>
+        </div>
+      </div>
+      <div id="noEnP" class="ovl" hidden>
+        <div class="shopbox">
+          <button class="xbtn" data-close>×</button>
+          <div class="enhead">
+            <i data-art="icon_energy" data-frame="normal"></i>
+            <div><b>Out of energy</b><span id="enTimer"></span></div>
+          </div>
+          <div id="noEnBody"></div>
+        </div>
+      </div>
+      <div id="payP" class="ovl" hidden>
+        <div class="paysheet">
+          <div id="payWhat"></div>
+          <div class="paynote">Test purchase – no real money</div>
+          <button class="btn" id="payBuy">Buy</button
+          ><button class="btn" id="payCancel">Cancel</button>
+        </div>
+      </div>
+      <div id="awayP" class="ovl" hidden>
+        <div class="shopbox" style="text-align: center">
+          <div class="enhead" style="justify-content: center; margin: 0 0 6px">
+            <i data-art="icon_coin"></i>
+            <div><b>While you were away</b><span id="awayTxt"></span></div>
+          </div>
+          <div class="big" id="awayAmt"></div>
+          <div class="btns2">
+            <button class="price" id="awayGet">Collect</button
+            ><button class="price gem" id="awayX2">×2 <i data-art="icon_gem"></i>10</button>
+          </div>
+        </div>
+      </div>
+      <div id="stallP" class="ovl" hidden>
+        <div class="shopbox stallbox">
+          <button class="xbtn" data-close>×</button>
+          <div id="stallBody"></div>
+        </div>
+      </div>
+      <div id="fullP" class="ovl" hidden>
+        <div class="popbox fullbox">
+          <button class="xgrey" id="fullX" aria-label="Close">×</button>
+          <div id="fullIc"></div>
+          <div id="fullTxt"></div>
+          <div class="btns2">
+            <button class="price sell" id="fullSell">Sell</button
+            ><button class="price gem" id="fullUp"></button>
+          </div>
+        </div>
+      </div>
+      <div id="pickP" class="ovl" hidden>
+        <div class="shopbox stallbox">
+          <div id="pickTitle">Pick your veggie</div>
+          <div id="pickBody"></div>
+        </div>
+      </div>
+      <div id="stockP" class="ovl" hidden>
+        <div class="shopbox">
+          <button class="xbtn" data-close>×</button>
+          <h2 class="ph">Stock</h2>
+          <div id="stockBody"></div>
+        </div>
+      </div>
+      <div id="passP" class="ovl" hidden>
+        <div class="shopbox passbox">
+          <button class="xbtn" data-close>×</button>
+          <div class="passhead"><b>Harvest Pass</b><span class="tm" id="passTm"></span></div>
+          <div class="passtracks"><span>FREE</span><span>PREMIUM</span></div>
+          <div id="passList"></div>
+          <div class="passbar" id="passBar"></div>
+          <div id="questRow"></div>
+        </div>
+      </div>
+      <div id="cheatP" hidden>
+        <div class="panel" style="text-align: left">
+          <h2 style="text-align: center; font-size: 22px; margin-bottom: 10px">
+            Cheat (test only)
+          </h2>
+          <div class="cgrid">
+            <button
+              class="btn"
+              data-c="reset"
+              style="
+                grid-column: 1/-1;
+                background: #d8402f;
+                color: #fff;
+                box-shadow: 0 4px 0 #9a2a1e;
+              "
+            >
+              Start over from the beginning
+            </button>
+            <button class="btn" data-c="stars">+10 ★</button
+            ><button class="btn" data-c="gems">+50 💎</button>
+            <button class="btn" data-c="coins">+500 coins</button
+            ><button class="btn" data-c="energy">Energy full</button>
+            <button class="btn" data-c="stock">+10 veg stock</button
+            ><button class="btn" data-c="seeds">+3 rare seeds</button>
+            <button class="btn" data-c="tools">+3 hoe +1 tractor</button
+            ><button class="btn" data-c="level">Level up</button>
+            <button class="btn" data-c="passpts">+250 pass pts</button
+            ><button class="btn" data-c="away">Away 1 hour</button>
+            <button class="btn" data-c="gens">Fill well</button
+            ><button class="btn" data-c="repair">Build next</button>
+            <label
+              style="
+                grid-column: 1/-1;
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                font-weight: 600;
+              "
+              >Go to plot
+              <select
+                id="cheatPlot"
+                style="font: inherit; flex: 1; padding: 6px; border-radius: 10px"
+              ></select
+              ><button class="btn" data-c="plot">Go</button></label
+            >
+            <button class="btn" data-c="unlockall">Unlock all systems</button
+            ><button class="btn" data-c="unrepair">Undo builds</button>
+          </div>
+          <div class="btns" style="margin-top: 12px">
+            <button
+              class="btn"
+              id="cheatClose"
+              style="background: #3c8a30; color: #fff; box-shadow: 0 4px 0 #2a6321"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+      <canvas id="ghost" hidden></canvas>
+      <div id="hand" hidden><canvas id="handSeed"></canvas><i data-art="fx_ghost_hand"></i></div>
+      <div id="intro">
+        <div id="load"><b>Picky Farm</b><canvas id="loadCv"></canvas></div>
+        <div id="tapStart">Tap to start</div>
+      </div>
+    </div>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
