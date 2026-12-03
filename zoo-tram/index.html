@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Zoo Tram</title>
-<link rel="stylesheet" href="./management.css">
+<link rel="stylesheet" href="./management.css?v=shadow50">
 <link rel="icon" href="data:,">
 <style>
 /*
@@ -336,7 +336,7 @@ function loadManifest() {
         if (k.startsWith('sfx_')) { SOUND_FILES[k] = f; continue; }
         const im = new Image();
         im.onload = () => { IMG[k] = im; CACHE.clear(); NINE.clear(); };
-        im.src = 'assets/' + f;
+        im.src = 'assets/' + f + '?v=shadow50';
       }
       Sound.loadFiles();
     })
@@ -547,13 +547,13 @@ const DRAW = {
   btn_arrow(c, f) {
     const p = f === 'pressed';
     rr(c, 1, 1, 62, 62, 18); fs(c, '#fff6d9', null);
-    rr(c, 5, 8, 54, 51, 14); fs(c, '#bb8d36', P.ink, P.stroke);
+    c.save(); c.globalAlpha *= 0.5; rr(c, 5, 8, 54, 51, 14); fs(c, '#bb8d36', P.ink, P.stroke); c.restore();
     rr(c, 5, p ? 8 : 5, 54, 50, 14); fs(c, p ? '#e7b93e' : '#f6ce52', P.ink, P.stroke);
     line(c, [27, p ? 22 : 18, 39, p ? 34 : 30, 27, p ? 46 : 42], P.ink, 4);
   },
   btn_trash(c, f) {
     rr(c, 1, 1, 50, 50, 15); fs(c, '#fff6d9', null);
-    rr(c, 4, 7, 44, 41, 12); fs(c, '#bb8d36', null);
+    c.save(); c.globalAlpha *= 0.5; rr(c, 4, 7, 44, 41, 12); fs(c, '#bb8d36', null); c.restore();
     rr(c, 4, 4, 44, 41, 12); fs(c, f === 'active' ? '#f3a776' : '#f6ce52', P.ink, P.stroke);
     rr(c, 17, 19, 18, 18, 3); fs(c, '#fff6d9', P.ink, P.stroke);
     line(c, [15, 16, 37, 16], P.ink, 2); line(c, [23, 13, 29, 13], P.ink, 2);
@@ -562,7 +562,7 @@ const DRAW = {
   btn_primary(c, f, w, h) {
     const top = f === 'disabled' ? '#e5dfc9' : f === 'pressed' ? '#e7b93e' : '#f6ce52', bot = f === 'disabled' ? '#c7bea1' : '#bb8d36';
     rr(c, 1, 1, w - 2, h - 2, 20); fs(c, '#fff6d9', null);
-    rr(c, 5, 8, w - 10, h - 13, 16); fs(c, bot, P.ink, P.stroke);
+    c.save(); c.globalAlpha *= 0.5; rr(c, 5, 8, w - 10, h - 13, 16); fs(c, bot, P.ink, P.stroke); c.restore();
     rr(c, 5, f === 'pressed' ? 8 : 5, w - 10, h - 16, 16); fs(c, top, P.ink, P.stroke);
   },
   panel_card(c, f, w, h) { rr(c, 2, 5, w - 4, h - 7, 22); fs(c, '#dfc7a8', null); rr(c, 2, 2, w - 4, h - 7, 22); fs(c, P.cream, P.ink, P.stroke); },
