@@ -2,6 +2,7 @@
 
 Small playable game prototypes, one folder per game. Each game has its own `index.html`; Picky Farm v5 loads its modular source from `src/`.
 
+- `zoo-tram/` — Zoo Tram: cook on a tram that rotates between enclosures and feed the animals; grill, chop, blend, poop cleanup, upgrades and automation, new zones and herds
 - `picky-farm-v5/` — Picky Farm v.5: refactored source, fixes for offline income and interrupted purchases/repairs, improved save recovery
 - `picky-farm-v4/` — Picky Farm v.4 market: puzzle plots grow stock, stalls sell it, grandma's requests, seed-packet swaps, level unlocks, BGM in `assets/`
 - `wad-da-frog-v4/` — Wad da Frog v.4: v.3 with new painted art (sprites in `assets/`, code-drawn fallback), new logo, cover/loading screen and cream-and-plum UI
