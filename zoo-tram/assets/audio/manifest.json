@@ -1,0 +1,12 @@
+{
+  "sfx_tap": "audio/ui-tap.mp3",
+  "sfx_coin": "audio/coins.mp3",
+  "sfx_buy": "audio/upgrade.mp3",
+  "sfx_grill": "audio/grill.mp3",
+  "sfx_blend": "audio/blender.mp3",
+  "sfx_chop": "audio/chop.mp3",
+  "sfx_tram": "audio/tram.mp3",
+  "sfx_eat": "audio/eat.mp3",
+  "sfx_clean": "audio/clean.mp3",
+  "sfx_serve": "audio/serve.mp3"
+}

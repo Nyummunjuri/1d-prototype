@@ -20,6 +20,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 </head>
 <body>
 <canvas id="c" aria-label="Zoo Tram game"></canvas>
+<script src="./audio-engine.js?v=audio1"></script>
 <script>
 {
 'use strict';
@@ -224,6 +225,36 @@ function normFrame(m, frame) {
   return fr.includes(frame) ? frame : fr[0];
 }
 const IMG = {};
+const ART_FILES = {}, ART_PENDING = new Map();
+let artQueue = [], artActive = 0;
+function invalidateArt(id) {
+  for (const cache of [CACHE, NINE]) for (const key of cache.keys()) {
+    const base = key.split('|')[0];
+    if (id === base || id.startsWith(base + '_')) cache.delete(key);
+  }
+}
+function queueArt(id) {
+  if (IMG[id] || ART_PENDING.has(id) || !ART_FILES[id]) return;
+  ART_PENDING.set(id, true); artQueue.push(id); pumpArt();
+}
+function pumpArt() {
+  while (artActive < 6 && artQueue.length) {
+    const id = artQueue.shift(), im = new Image(); artActive++; im.decoding = 'async';
+    const done = () => { artActive--; pumpArt(); wake(); };
+    im.onload = () => { IMG[id] = im; invalidateArt(id); done(); };
+    im.onerror = () => { ART_PENDING.delete(id); done(); };
+    im.src = 'assets/' + ART_FILES[id] + '?v=audio1';
+  }
+}
+function loadOwnedArt() {
+  for (const id of Object.keys(ART_FILES)) {
+    if (id.includes('__') && ART_FILES[id.split('__')[0]]) continue;
+    const animal = /^char_(lion|giraffe|zebra|hyrax|capybara|hippo)(_|$)/.exec(id);
+    if (animal && !save.owned.includes(animal[1])) continue;
+    if (id.startsWith('map_zoo') && window.__ZooManagement) continue;
+    queueArt(id);
+  }
+}
 function imgFor(id, frame) { return (frame && IMG[id + '_' + frame]) || IMG[id] || null; }
 const CACHE = new Map(), NINE = new Map();
 let viewS = 1, dpr = 1;
@@ -334,11 +365,9 @@ function loadManifest() {
       for (const [k, f] of Object.entries(man || {})) {
         if (typeof f !== 'string') continue;
         if (k.startsWith('sfx_')) { SOUND_FILES[k] = f; continue; }
-        const im = new Image();
-        im.onload = () => { IMG[k] = im; CACHE.clear(); NINE.clear(); };
-        im.src = 'assets/' + f + '?v=shadow50';
+        ART_FILES[k] = f;
       }
-      Sound.loadFiles();
+      loadOwnedArt(); Sound.loadFiles();
     })
     .catch(() => {});
 }
@@ -379,6 +408,7 @@ const SFX = [
   { id: 'sfx_trash', use: 'food thrown away' },
   { id: 'sfx_buy', use: 'upgrade or animal bought' },
   { id: 'sfx_day', use: 'day start / day end fanfare' },
+  ...Object.entries({order:'new food request',eat:'animal takes a bite',bored:'disappointed reaction',arrive:'tram reaches a habitat',warning:'last ten seconds',pause:'pause',resume:'resume',nav:'menu navigation',locked:'locked habitat',adopt:'new habitat',grow:'new herd member',topping:'sprinkle a topping',grill:'gentle grill loop',day_end:'day complete'}).map(([id,use])=>({id:'sfx_'+id,use})),
 ];
 const SOUND_FILES = {};
 let NOISE = null;
@@ -386,14 +416,14 @@ function tone(ac, out, t, f0, f1, dur, type = 'sine', vol = 0.3) {
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.03);
+  o.connect(g); g.connect(out); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + dur + 0.03);
 }
 function noise(ac, out, t, dur, vol = 0.2, freq = 1200, type = 'bandpass', f1) {
   if (!NOISE) { NOISE = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = NOISE; f.type = type; f.frequency.setValueAtTime(freq, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.03);
+  s.connect(f); f.connect(g); g.connect(out); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); }; s.start(t); s.stop(t + dur + 0.03);
 }
 const SYNTH = {
   sfx_tap:    (a, o, t) => tone(a, o, t, 660, 520, 0.06, 'triangle', 0.15),
@@ -418,7 +448,7 @@ const SYNTH = {
   sfx_buy:    (a, o, t) => { [784, 988, 1319].forEach((f, i) => tone(a, o, t + i * 0.06, f, f, 0.2, 'square', 0.07)); noise(a, o, t + 0.15, 0.2, 0.08, 6000, 'highpass'); },
   sfx_day:    (a, o, t) => [523, 659, 784, 1047].forEach((f, i) => tone(a, o, t + i * 0.11, f, f, 0.3, 'triangle', 0.16)),
 };
-const Sound = {
+const Sound = window.createZooAudio ? window.createZooAudio({isMuted:()=>save.muted, files:SOUND_FILES, synth:SYNTH, tone, noise}) : {
   ac: null, out: null, files: {}, last: {}, blend: null,
   unlock() {
     try {
@@ -461,7 +491,7 @@ const Sound = {
     }
   },
 };
-window.__SFX = { list: SFX, play: id => Sound.play(id, 0) };
+window.__SFX = { list: SFX, play: id => { Sound.unlock(); Sound.play(id, 0); } };
 
 /* =====================================================================
    5. ART — one draw function per piece (placeholders drawn in code)
@@ -1203,7 +1233,7 @@ function resize() {
   vTop = -oy / viewS; vBot = H + oy / viewS;
   CACHE.clear(); NINE.clear();
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); wake(); });
 function txt(s, x, y, size = 16, col = '#fff', align = 'center', stroke = P.ink, weight = 800) {
   ctx.font = `${weight} ${size}px "Baloo 2", "Nunito", system-ui, sans-serif`;
   ctx.textAlign = align; ctx.textBaseline = 'middle';
@@ -1234,13 +1264,13 @@ function drawDish(parts, x, y, s = 1) {
 
 /* ---- bus listeners: purely visual reactions ---- */
 function setAnim(c, name) { c.anim = { name, t: 0, dur: CONFIG.animDur[name] || 1 }; }
-bus.on('order', ({ cage }) => setAnim(cage, 'walk'));
+bus.on('order', ({ cage }) => { setAnim(cage, 'walk'); Sound.play('sfx_order', .45); });
 bus.on('serve', ({ parts, from, cage, k, launched }) => { const [x, y] = animalHead(cage, k); fx.push({ kind: 'dish', parts, x0: from[0], y0: from[1], x1: x, y1: y, t: 0, dur: launched ? 0.42 : 0.32 }); Sound.play(launched ? 'sfx_launch' : 'sfx_serve'); });
-bus.on('feed', ({ cage, k }) => { cage.eat[k] = CONFIG.animDur.portion; });
-bus.on('toPlate', ({ ing, p, from }) => { fx.push({ kind: 'fly', id: ING[ing].icon, frame: ING[ing].frame, x0: from[0], y0: from[1], x1: plateX(p), y1: PLATE_Y - 4, t: 0, dur: 0.22 }); Sound.play('sfx_plate'); });
+bus.on('feed', ({ cage, k }) => { cage.eat[k] = CONFIG.animDur.portion; Sound.later?.('sfx_eat', .16, {rate: 1 + k * .025}); });
+bus.on('toPlate', ({ ing, p, from }) => { fx.push({ kind: 'fly', id: ING[ing].icon, frame: ING[ing].frame, x0: from[0], y0: from[1], x1: plateX(p), y1: PLATE_Y - 4, t: 0, dur: 0.22 }); Sound.play(ING[ing].kind === 'topping' ? 'sfx_topping' : 'sfx_plate'); });
 bus.on('reaction', ({ cage, tier, coins, tip, dirty }) => {
   setAnim(cage, tier.anim);
-  Sound.play({ show: 'sfx_cheer', happy: 'sfx_happy', bored: 'sfx_coin', angry: 'sfx_angry' }[tier.id]); if (tier.id === 'show' || tier.id === 'happy') setTimeout(() => Sound.play('sfx_coin'), 250);
+  Sound.play({ show: 'sfx_cheer', happy: 'sfx_happy', bored: 'sfx_bored', angry: 'sfx_angry' }[tier.id]); if (coins + tip > 0) Sound.later?.('sfx_coin', .25);
   const d = cageDelta(run.cages.indexOf(cage)), cx = 180 + d * CONFIG.spacing;
   const cr = cage.crowd;
   if (tier.id === 'show') { cr.mood = 'cheer'; cr.t = 2; cr.n = Math.min(CONFIG.crowd.max, cr.n + 1); for (let i = 0; i < 10; i++) fx.push({ kind: 'spark', x: cx + rand(-90, 90), y: rand(220, 340), t: -i * 0.05, dur: 0.7 }); }
@@ -1254,12 +1284,12 @@ bus.on('reaction', ({ cage, tier, coins, tip, dirty }) => {
     if (dirty) fx.push({ kind: 'text', s: 'Stinky! -coins', x: cx, y: 266, t: -0.3, dur: 1.3, col: '#d9b48a', size: 14 });
   } else fx.push({ kind: 'text', s: tier.id === 'angry' ? 'Grrr!' : '+0', x: cx, y: 215, t: 0, dur: 1.3, col: '#ff8a80' });
 });
-bus.on('adopt', ({ def }) => { Sound.play('sfx_buy'); const i = save.owned.length - 1, [x, y] = MAP_CAGES[i] || [130, 150]; for (let k = 0; k < 12; k++) fx.push({ kind: 'spark', x: 20 + x + rand(-34, 34), y: 58 + y + rand(-30, 30), t: -k * 0.05, dur: 0.8 }); fx.push({ kind: 'text', s: 'Welcome, ' + ANIMALS[def.animal].name + '!', x: 180, y: 360, t: 0, dur: 1.8, col: '#ffe066', size: 26 }); });
-bus.on('grow', ({ def }) => { Sound.play('sfx_buy'); for (let k = 0; k < 10; k++) fx.push({ kind: 'spark', x: 180 + rand(-60, 60), y: 250 + rand(-30, 30), t: -k * 0.05, dur: 0.7 }); fx.push({ kind: 'text', s: '+1 ' + ANIMALS[def.animal].name + '!', x: 180, y: 200, t: 0, dur: 1.4, col: '#ffe066', size: 24 }); });
+bus.on('adopt', ({ def }) => { loadOwnedArt(); wake(); Sound.play('sfx_adopt'); const i = save.owned.length - 1, [x, y] = MAP_CAGES[i] || [130, 150]; for (let k = 0; k < 12; k++) fx.push({ kind: 'spark', x: 20 + x + rand(-34, 34), y: 58 + y + rand(-30, 30), t: -k * 0.05, dur: 0.8 }); fx.push({ kind: 'text', s: 'Welcome, ' + ANIMALS[def.animal].name + '!', x: 180, y: 360, t: 0, dur: 1.8, col: '#ffe066', size: 26 }); });
+bus.on('grow', ({ def }) => { Sound.play('sfx_grow'); for (let k = 0; k < 10; k++) fx.push({ kind: 'spark', x: 180 + rand(-60, 60), y: 250 + rand(-30, 30), t: -k * 0.05, dur: 0.7 }); fx.push({ kind: 'text', s: '+1 ' + ANIMALS[def.animal].name + '!', x: 180, y: 200, t: 0, dur: 1.4, col: '#ffe066', size: 24 }); });
 bus.on('clean', ({ cage, p, robot }) => { Sound.play(robot ? 'sfx_robot' : 'sfx_clean'); const cx = 180 + cageDelta(run.cages.indexOf(cage)) * CONFIG.spacing; for (let i = 0; i < 4; i++) fx.push({ kind: 'spark', x: cx + p.x + rand(-16, 16), y: p.y - 10 + rand(-10, 6), t: -i * 0.04, dur: 0.45 }); });
 bus.on('trash', ({ x, y }) => { fx.push({ kind: 'text', s: 'x', x, y: y - 10, t: 0, dur: 0.6, col: '#ff8a80', size: 22 }); Sound.play('sfx_trash'); });
-bus.on('spill', () => { const [x, y] = stationPos('blender'); fx.push({ kind: 'text', s: 'Spill!', x, y: y - 40, t: 0, dur: 0.9, col: '#ff7aa8', size: 20 }); shake('blender'); Sound.play('sfx_spill'); });
-bus.on('chop', ({ i }) => { const [x, y] = stationPos('board' + i); shake('board' + i); fx.push({ kind: 'spark', x: x + rand(-14, 14), y: y - 6, t: 0, dur: 0.3 }); Sound.play('sfx_chop'); });
+bus.on('spill', () => { const [x, y] = stationPos('blender'); fx.push({ kind: 'text', s: 'Spill!', x, y: y - 40, t: 0, dur: 0.9, col: '#ff7aa8', size: 20 }); run.shake.blender = .35; Sound.play('sfx_spill'); });
+bus.on('chop', ({ i }) => { const [x, y] = stationPos('board' + i); run.shake['board' + i] = .35; fx.push({ kind: 'spark', x: x + rand(-14, 14), y: y - 6, t: 0, dur: 0.3 }); Sound.play('sfx_chop'); });
 bus.on('cook', d => {
   if (d.state === 'cooked' || d.state === 'done') { const [x, y] = d.where === 'board' ? stationPos('board' + d.i) : d.where === 'blender' ? stationPos('blender') : grillSlot(d.i); fx.push({ kind: 'spark', x, y: y - 12, t: 0, dur: 0.5 }); Sound.play('sfx_ready'); }
   if (d.state === 'burnt') Sound.play('sfx_burn');
@@ -1270,8 +1300,8 @@ bus.on('wrong', () => Sound.play('sfx_wrong', 0.15));
 bus.on('poop', () => Sound.play('sfx_poop', 0.1));
 bus.on('auto', () => Sound.play('sfx_robot', 0.2));
 bus.on('buy', () => Sound.play('sfx_buy'));
-bus.on('dayStart', () => Sound.play('sfx_day'));
-bus.on('dayEnd', () => Sound.play('sfx_day'));
+bus.on('dayStart', () => { loadOwnedArt(); Sound.stopAll?.(); Sound.play('sfx_day'); wake(); });
+bus.on('dayEnd', () => { Sound.stopAll?.(); Sound.play('sfx_day_end'); });
 
 /* ---- world: gallery + crowd + enclosures + fence (parallax) ---- */
 function tile(id, y, factor, tw) { const off = -run.tram.pos * CONFIG.spacing * factor; let x = mod(off, tw) - tw; for (; x < W; x += tw) drawArt(ctx, id, x, y); }
@@ -1486,7 +1516,7 @@ function drawHUD(showClock = true) {
     drawArt(ctx, 'icon_clock', 144, y + 20, { scale: 0.9 });
     const s = Math.max(0, Math.ceil(run.time)), low = s <= 10 && game.state === 'play';
     txt(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), 180, y + 19, 19, low ? '#b3261e' : P.ink, 'center', null);
-    if (game.state === 'play') { drawArt(ctx, 'btn_pause', 227, y + 20, { scale: isPressed('pause') ? 0.9 : 1 }); if (!game.paused) hitC('pause', 227, y + 20, 22, () => { game.paused = true; Sound.play('sfx_tap'); }); }
+    if (game.state === 'play') { drawArt(ctx, 'btn_pause', 227, y + 20, { scale: isPressed('pause') ? 0.9 : 1 }); if (!game.paused) hitC('pause', 227, y + 20, 22, () => { game.paused = true; Sound.stopAll?.(); Sound.play('sfx_pause'); }); }
   }
   drawArt(ctx, 'ui_pill', 248, y, { w: 102, h: 40 });
   drawArt(ctx, 'icon_star', 268, y + 20);
@@ -1524,7 +1554,7 @@ function button(key, x, y, w, h, label, fn, disabled = false, coin = false) {
   const ty = y + h / 2 - 3 + (isPressed(key) ? 3 : 0);
     if (coin) { drawArt(ctx, 'icon_coin', x + w / 2 - 20, ty, { scale: 0.75 }); txt(label, x + w / 2 + 8, ty, 19, disabled ? '#9a8491' : P.ink, 'center', null); }
     else txt(label, x + w / 2, ty, Math.min(24, h * 0.42), disabled ? '#9a8491' : P.ink, 'center', null);
-  if (!disabled) hit(key, x, y, w, h, () => { Sound.play('sfx_tap'); fn(); });
+  if (!disabled) hit(key, x, y, w, h, () => { if(key !== 'quit') Sound.play(key === 'resume' ? 'sfx_resume' : 'sfx_tap'); fn(); });
 }
 function dim(a = 0.45) { ctx.fillStyle = `rgba(20,24,70,${a})`; ctx.fillRect(-ox / viewS, vTop, W + 2 * ox / viewS, vBot - vTop); }
 function drawCover() {
@@ -1586,9 +1616,10 @@ function drawSummary() {
   if (s.bonus) { txt('All happy bonus!', 180, by, 18, '#2e9b3a', 'center', null); txt('+' + CONFIG.allHappyBonus.coins + ' coins  +' + CONFIG.allHappyBonus.stars + ' star', 180, by + 24, 15, P.ink, 'center', null); }
   else if (s.rows.some(r => r.dirty)) txt('Messy enclosures lose a star. Clean the poop!', 180, by + 10, 13, '#8a7a9a', 'center', null);
   else txt('Make every enclosure happy for a bonus', 180, by + 10, 13, '#8a7a9a', 'center', null);
-  txt('Zoo rating', 104, 440, 12, '#8a7a9a', 'right', null, 600);
-  txt('+' + s.stars, 150, 438, 26, P.ink, 'right', null); drawArt(ctx, 'icon_star', 168, 438);
-  txt('+' + s.coins, 236, 438, 26, P.ink, 'right', null); drawArt(ctx, 'icon_coin', 254, 438);
+  drawArt(ctx, 'ui_pill', 52, 420, { w: 114, h: 36 });
+  drawArt(ctx, 'icon_star', 74, 438, { scale: .85 }); txt('+' + s.stars, 119, 438, 22, P.ink, 'center', null);
+  drawArt(ctx, 'ui_pill', 184, 420, { w: 124, h: 36 });
+  drawArt(ctx, 'icon_coin', 204, 438, { scale: .85 }); txt('+' + s.coins, 259, 438, String(s.coins).length > 4 ? 16 : 22, P.ink, 'center', null);
   button('next', 80, 464, 200, 56, 'Next', () => { game.state = 'manage'; });
 }
 function drawManage() {
@@ -1700,14 +1731,13 @@ function update(dt) {
     if (game.state !== 'play' && c.crowd.n < CONFIG.crowd.start && Math.random() < dt * 0.5) c.crowd.n++;
   }
   for (const k in run.shake) run.shake[k] = Math.max(0, run.shake[k] - dt);
-  Sound.loop(game.state === 'play' && !game.paused && run.blending);
   game.dispCoins += (save.coins - game.dispCoins) * Math.min(1, dt * 6);
   if (Math.abs(save.coins - game.dispCoins) < 0.5) game.dispCoins = save.coins;
   game.coinBump = Math.max(0, game.coinBump - dt * 4);
 }
 function render(dt) {
   hits = [];
-  if (window.__ZooManagement?.sync(window.__ZT)) return;
+  if (window.__ZooManagement?.sync(window.__ZT)) { fx.length = 0; return; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1d3f7a'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(viewS * dpr, 0, 0, viewS * dpr, ox * dpr, oy * dpr);
@@ -1732,37 +1762,44 @@ cv.addEventListener('pointerdown', e => {
   const [x, y] = toDesign(e);
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i];
-    if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { pressed = { key: h.key, t: T }; h.fn(); if (h.up) holding = h; break; }
+    if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { pressed = { key: h.key, t: T }; h.fn(); Sound.syncMute?.(); if (h.key === 'trash' || h.key === 'new' || h.key === 'mute') Sound.play('sfx_tap'); if (h.up) holding = h; wake(); break; }
   }
 });
-function release() { if (holding) { const h = holding; holding = null; h.up(); } }
+function release() { if (holding) { const h = holding; holding = null; h.up(); wake(); } }
 window.addEventListener('pointerup', release);
 window.addEventListener('pointercancel', release);
-document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play') game.paused = true; });
-window.addEventListener('blur', () => { if (game.state === 'play') game.paused = true; });
+function suspendGame() { release(); if (game.state === 'play') game.paused = true; Sound.suspend?.(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { suspendGame(); cancelAnimationFrame(rafId); rafId = 0; clearTimeout(idleTimer); } else { last = performance.now(); wake(); } });
+window.addEventListener('blur', suspendGame);
 window.addEventListener('keydown', e => {
   if (game.state !== 'play') return;
-  if (e.key === 'Escape' || e.key === 'p') { game.paused = !game.paused; return; }
+  if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); Sound.unlock(); game.paused = !game.paused; Sound.stopAll?.(); Sound.play(game.paused ? 'sfx_pause' : 'sfx_resume'); wake(); return; }
   if (game.paused) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); Sound.unlock(); wake(); }
   if (e.key === 'ArrowLeft') { pressed = { key: 'L', t: T }; Tram.roll(-1); }
   if (e.key === 'ArrowRight') { pressed = { key: 'R', t: T }; Tram.roll(1); }
 });
-let last = performance.now();
+let last = performance.now(), rafId = 0, idleTimer = 0;
+function wake() { clearTimeout(idleTimer); if (!rafId && !document.hidden) rafId = requestAnimationFrame(loop); }
 function loop(now) {
+  rafId = 0;
   const raw = Math.min(0.05, (now - last) / 1000); last = now;
   const dt = game.paused ? 0 : raw; T += dt;
-  update(dt); render(dt);
-  requestAnimationFrame(loop);
+  if (game.state !== 'manage') update(dt);
+  if (Sound.tick) Sound.tick(run, game, tramMoving()); else Sound.loop(game.state === 'play' && !game.paused && run.blending);
+  render(dt);
+  if (game.state === 'manage' || game.paused) idleTimer = setTimeout(wake, 200); else wake();
 }
 resize();
 run = initRobot(newRun());
 loadManifest();
-window.__ZT = { CONFIG, data: { ANIMALS, ZONES, UPGRADES, DISHES }, get save() { return save; }, get run() { return run; }, game, startDay, endDay, Orders, Kitchen, Tram, Poop, Economy, Auto, Robot, Sound, toggleSound() { save.muted = !save.muted; persist(); } };
+window.__ZT = { CONFIG, data: { ANIMALS, ZONES, UPGRADES, DISHES }, get save() { return save; }, get run() { return run; }, get hitTargets() { return hits.map(({key,x,y,w,h})=>({key,x,y,w,h})); }, game, startDay, endDay, Orders, Kitchen, Tram, Poop, Economy, Auto, Robot, Sound, wake, toggleSound() { save.muted = !save.muted; persist(); Sound.syncMute?.(); if (!save.muted) Sound.play('sfx_tap'); wake(); } };
 if (new URLSearchParams(location.search).get('view') === 'manage') game.state = 'manage';
-requestAnimationFrame(loop);
+document.fonts?.ready.then(wake);
+wake();
 }
 </script>
-<script src="./management.js"></script>
+<script src="./management.js?v=audio1"></script>
 </body>
 </html>
 

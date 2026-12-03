@@ -69,7 +69,8 @@
   }
   panel.addEventListener('click',e=>{
     const b=e.target.closest('button[data-action]');if(!b||b.disabled||!zt)return;
-    const {action,id}=b.dataset;zt.Sound.play('sfx_tap');
+    const {action,id}=b.dataset;zt.Sound.unlock();
+    if(!['mute','grow','adopt','upgrade','start'].includes(action))zt.Sound.play(action==='polar'?'sfx_locked':'sfx_nav');
     if(action==='tab')zt.game.manageTab=id;
     if(action==='enclosure'){zt.game.manageTab='animals';zt.game.manageSelection=id;}
     if(action==='polar'){zt.game.manageTab='animals';zt.game.manageSelection='polar';}
@@ -81,6 +82,7 @@
     if(action==='mute')zt.toggleSound();
     if(action==='start'){zt.startDay();panel.hidden=true;}
     signature='';
+    zt.wake();
     if(adopted||(action==='tab'&&id==='animals')){render();panel.querySelector('.z-scroll').scrollTop=0;}
     else if(['enclosure','expand','tab','polar'].includes(action)){render();revealDetails();}
   });
