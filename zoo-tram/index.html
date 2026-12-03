@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Zoo Tram</title>
-<link rel="stylesheet" href="./management.css?v=shadow50">
+<link rel="stylesheet" href="./management.css?v=grilltimer1">
 <link rel="icon" href="data:,">
 <style>
 /*
@@ -1435,6 +1435,28 @@ function edgeTab(c, x, side) {
   else if (dirtOf(c) >= 2) { drawArt(ctx, 'bubble_order', x, EDGE_Y, { scale: 0.72 }); drawArt(ctx, 'deco_poop', x, EDGE_Y - 18, { frame: 'lvl2', scale: 0.6 }); }
 }
 
+/* The same timer attachment is used on the upgrade ticket and the bought grill. */
+function drawGrillTimer(c, x, y, width = 40) {
+  c.save(); c.translate(x, y); c.scale(width / 40, width / 40);
+  c.lineWidth = 2; c.strokeStyle = P.ink; c.lineCap = 'round'; c.lineJoin = 'round';
+  rr(c, 16, 1, 8, 5, 2); c.fillStyle = '#f5cd53'; c.fill(); c.stroke();
+  line(c, [20, 6, 20, 10], P.ink, 2);
+  ell(c, 20, 25, 17, 17); c.fillStyle = '#f5cd53'; c.fill(); c.stroke();
+  ell(c, 20, 25, 13, 13); c.fillStyle = '#fff6df'; c.fill();
+  c.beginPath(); c.moveTo(20, 25); c.arc(20, 25, 12, -Math.PI / 2, 0); c.closePath(); c.fillStyle = '#a6c574'; c.fill();
+  line(c, [20, 16, 20, 25, 27, 28], P.ink, 2);
+  ell(c, 20, 25, 1.8, 1.8); c.fillStyle = P.ink; c.fill();
+  c.restore();
+}
+let grillTimerIconSrc = null;
+function grillTimerIcon() {
+  if (!grillTimerIconSrc) {
+    const icon = document.createElement('canvas'); icon.width = 80; icon.height = 88;
+    drawGrillTimer(icon.getContext('2d'), 0, 0, 80);
+    grillTimerIconSrc = icon.toDataURL('image/png');
+  }
+  return grillTimerIconSrc;
+}
 /* ---- kitchen ---- */
 function drawKitchen() {
   KL = kitchenLayout();
@@ -1460,7 +1482,6 @@ function drawKitchen() {
   // grill
   const g = KL.grill;
   drawArt(ctx, 'station_grill', g.x + shakeX('grill'), g.y, { scale: g.sc });
-  if (save.up.autogrill) drawArt(ctx, 'icon_auto', g.x + g.dw - 8, g.y + 6, { rot: T * 2 });
   for (let i = 0; i < 2; i++) {
     const it = run.grill[i], [gx, gy] = grillSlot(i), sx = gx + shakeX('grill') + shakeX('grill' + i), r = 26 * g.sc;
     if (it) {
@@ -1472,6 +1493,7 @@ function drawKitchen() {
     }
     if (play) hit('grill' + i, g.bx + (i ? g.bw / 2 : 0), ROW_A, g.bw / 2, 80, () => Kitchen.tapGrill(i));
   }
+  if (save.up.autogrill) drawGrillTimer(ctx, g.x + shakeX('grill') + g.dw - 25, g.y - 12, 28);
   // boards
   run.boards.forEach((b, i) => {
     const s = KL['board' + i], sh = shakeX('board') + shakeX('board' + i);
@@ -1811,13 +1833,13 @@ function loop(now) {
 resize();
 run = initRobot(newRun());
 loadManifest();
-window.__ZT = { CONFIG, data: { ANIMALS, ZONES, UPGRADES, DISHES }, get save() { return save; }, get run() { return run; }, get hitTargets() { return hits.map(({key,x,y,w,h})=>({key,x,y,w,h})); }, game, startDay, endDay, Orders, Kitchen, Tram, Poop, Economy, Auto, Robot, Sound, wake, toggleSound() { save.muted = !save.muted; persist(); Sound.syncMute?.(); if (!save.muted) Sound.play('sfx_tap'); wake(); } };
+window.__ZT = { CONFIG, data: { ANIMALS, ZONES, UPGRADES, DISHES }, get save() { return save; }, get run() { return run; }, get hitTargets() { return hits.map(({key,x,y,w,h})=>({key,x,y,w,h})); }, game, startDay, endDay, Orders, Kitchen, Tram, Poop, Economy, Auto, Robot, Sound, wake, grillTimerIcon, toggleSound() { save.muted = !save.muted; persist(); Sound.syncMute?.(); if (!save.muted) Sound.play('sfx_tap'); wake(); } };
 if (new URLSearchParams(location.search).get('view') === 'manage') game.state = 'manage';
 document.fonts?.ready.then(wake);
 wake();
 }
 </script>
-<script src="./management.js?v=audio1"></script>
+<script src="./management.js?v=grilltimer1"></script>
 </body>
 </html>
 

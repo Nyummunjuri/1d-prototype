@@ -6,7 +6,8 @@
   const coin=()=>img('icon_coin');
   const tramArt=()=>`<svg viewBox="0 0 76 55" aria-hidden="true"><circle cx="21" cy="46" r="7" fill="#654833" stroke="#493522" stroke-width="2"/><circle cx="57" cy="46" r="7" fill="#654833" stroke="#493522" stroke-width="2"/><rect x="5" y="12" width="66" height="30" rx="8" fill="#eec84f" stroke="#493522" stroke-width="2"/><rect x="3" y="6" width="70" height="9" rx="4" fill="#fff4bf" stroke="#493522" stroke-width="2"/><rect x="11" y="19" width="15" height="14" rx="3" fill="#e0ead3" stroke="#493522" stroke-width="2"/><rect x="31" y="19" width="15" height="14" rx="3" fill="#e0ead3" stroke="#493522" stroke-width="2"/><rect x="51" y="19" width="14" height="14" rx="3" fill="#e0ead3" stroke="#493522" stroke-width="2"/><path d="M11 38H65" stroke="#d59c3c" stroke-width="2"/></svg>`;
   const habitat={lion:'#ffe7b5',giraffe:'#f4e9bb',zebra:'#e3ecc9',hyrax:'#eee0d1',capybara:'#e0edd9',hippo:'#e4e4f3'};
-  const icons={grill:'station_grill',autogrill:'station_grill',plate:'plate',board2:'station_board',topper:'src_vitamin',launcher:'prop_launcher',robot:'char_robot'};
+  const icons={grill:'station_grill',plate:'plate',board2:'station_board',topper:'src_vitamin',launcher:'prop_launcher',robot:'char_robot'};
+  const grillTimerArt=()=>`<span class="z-grill-timer-art" aria-hidden="true">${img('station_grill','z-timer-grill')}<img class="z-timer-clock" src="${zt.grillTimerIcon()}" alt="" draggable="false"></span>`;
   const descriptions={grill:'Cook faster and keep food from burning.',autogrill:'Move cooked food onto a plate automatically.',plate:'Keep one more dish ready to serve.',board2:'Prepare two dishes at the same time.',topper:'Add the right toppings automatically.',tram:'Travel between enclosures faster.',launcher:'Serve the enclosure in front automatically.',robot:'Keep your enclosures clean.'};
   const plots=[[50,56],[148,56],[246,56],[246,254],[148,254],[50,254]];
   const number=n=>n.toLocaleString('en-US');
@@ -24,7 +25,7 @@
   }
   function upgradeTicket(u) {
     const lvl=zt.save.up[u.id],full=lvl>=u.max,cost=full?null:u.cost[lvl];
-    return ticketLayout(u.id==='tram'?tramArt():img(icons[u.id]),u.name,full?'Every upgrade is complete.':descriptions[u.id],progress(lvl,u.max,full?'Fully upgraded':`Level ${lvl} / ${u.max}`),moneyButton('upgrade',u.id,cost,full||zt.save.coins<cost,full?'MAX':null),`data-upgrade="${u.id}"`);
+    return ticketLayout(u.id==='tram'?tramArt():u.id==='autogrill'?grillTimerArt():img(icons[u.id]),u.name,full?'Every upgrade is complete.':descriptions[u.id],progress(lvl,u.max,full?'Fully upgraded':`Level ${lvl} / ${u.max}`),moneyButton('upgrade',u.id,cost,full||zt.save.coins<cost,full?'MAX':null),`data-upgrade="${u.id}"`);
   }
   function adoptionTicket(d) {
     const a=zt.data.ANIMALS[d.animal],locked=zt.save.stars<d.unlock.stars;
