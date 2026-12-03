@@ -1,0 +1,86 @@
+/* Holding trays are nearest the habitat; ingredients and equipment stay near the player. */
+body{touch-action:auto}
+#minimap{cursor:pointer;touch-action:manipulation}
+#minimap .map-dot{pointer-events:none}
+.route-animal{font-size:9cqw;line-height:1.2}
+.shop-row small,.result-card>small{font-size:max(12px,2.7cqw)!important}
+.shop-row b{font-size:max(14px,3.5cqw)!important}
+.shop-row button{font-size:max(12px,3.2cqw)!important}
+#food-picker small{font-size:max(11px,2.5cqw)}
+#scene{touch-action:none}
+.park-overlay .result-card::before{display:none}
+.park-mode #orders,.park-mode #poops,.park-mode #effects,.park-mode #touch-targets{display:none!important}
+.park-side{top:19%!important;gap:2cqw!important}
+[hidden]{display:none!important}
+.world-button{touch-action:none}
+.world-button.has-food{cursor:grab}
+.world-button.has-food:active{cursor:grabbing}
+.plate-button{border-radius:12%}
+.plate-badge{bottom:-2%;right:8%;font-size:3.3cqw!important}
+.world-button.plate-button{min-height:44px}
+#trash.drop-target{outline:2px dashed #ffb49c;background:#f9936e66}
+#trash.drop-hover{outline:3px solid #fff;background:#ef614ac9;box-shadow:0 0 24px #ff927d}
+.cook-meter.burn-warning i{background:#ff7c46}
+#recipe-hint:not([hidden]){display:flex;top:80.5%;font-size:3cqw}
+#pantry{position:absolute;left:67%;bottom:1.7%;width:9cqw;height:9cqw;min-width:44px;min-height:44px;z-index:5;color:#185b7b}
+#pantry svg{width:60%;height:60%}
+#food-picker{position:absolute;left:8%;right:8%;bottom:21%;z-index:12;border:1px solid #fffd;border-radius:5cqw;padding:3cqw;background:#eaf7ffed;backdrop-filter:blur(18px);color:#1c4965;box-shadow:0 10px 30px #13436955;font-size:3.5cqw}
+#food-picker>div{display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw;margin-top:2cqw}
+#food-picker button{display:flex;align-items:center;flex-direction:column;gap:.5cqw;min-height:60px;background:#fff9;border:1px solid #fff;border-radius:3cqw;color:#27516b;font:inherit}
+#food-picker svg{width:10cqw;height:10cqw}#food-picker small{font-size:2.5cqw;opacity:.65}
+#notice{position:absolute;top:59%;left:50%;transform:translateX(-50%);z-index:16;width:max-content;max-width:88%;padding:2cqw 3cqw;border-radius:4cqw;background:#163e62e6;color:white;font-size:3.4cqw;pointer-events:none;text-align:center}
+.poop-target{position:absolute;transform:translate(-50%,-50%);min-width:44px;min-height:44px;width:10cqw;height:10cqw;background:transparent;border:1.5px solid transparent;border-radius:50%;color:#655a48;text-shadow:0 1px 1px #ffffffe0;font-size:2.6cqw;font-weight:650;z-index:5;padding:0;display:grid;place-items:end center}
+.poop-target:hover,.poop-target:focus-visible{border-color:#fff8}.poop-target:active{background:#ffffff45}
+#audience{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:4;font-size:2.8cqw;padding:1.4cqw 2cqw;gap:1cqw}
+#audience svg{width:4.5cqw;height:4.5cqw}#audience small{font-size:2.5cqw}
+.map-dot{transform:translate(-50%,-50%)!important;width:18%!important;height:18%!important;min-width:0!important;min-height:0!important}
+.secondary-action{width:100%;min-height:44px;padding:2.5cqw;border:1px solid #fff9;border-radius:4cqw;background:#ffffff5c;color:#24506b;font:inherit;font-size:3.7cqw;display:flex;justify-content:center;align-items:center;gap:2cqw}
+.secondary-action svg{width:5cqw;height:5cqw}
+.result-card>small{font-size:2.8cqw;color:#476b83}
+.animal-portrait svg{width:10cqw;height:10cqw}
+.park-mode .navigation,.park-mode #touch-targets,.park-mode #orders,.park-mode #pause,.park-mode #sound,.park-mode #round-info,.park-mode #minimap,.park-mode .day-progress,.park-mode #trash,.park-mode #pantry,.park-mode #audience,.park-mode #recipe-hint,.park-mode #food-picker,.park-mode #effects,.park-mode #poops{visibility:hidden!important;pointer-events:none!important}
+.park-mode .timer{visibility:hidden}
+#overlay.park-overlay{background:transparent;backdrop-filter:none;pointer-events:none}
+.park-overlay .result-card{position:absolute;inset:0;width:100%;height:100%;max-height:100%;margin:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;overflow:hidden;pointer-events:none;display:block}
+.park-title{position:absolute;top:11%;left:5%;color:#fff;text-shadow:0 2px 12px #17518477}
+.park-title h1{font-size:6cqw}.park-title p{font-size:3.4cqw}
+.park-side{position:absolute;left:3%;top:26%;display:flex;flex-direction:column;gap:3cqw}
+.park-side button{pointer-events:auto;width:14cqw;min-width:50px;min-height:56px;border-radius:4cqw;border:1px solid #fff9;background:#e8f8ffb8;backdrop-filter:blur(12px);color:#275670;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:1cqw;padding:1.8cqw;font:inherit;font-size:3cqw;box-shadow:0 4px 10px #24576d22}
+.park-side svg{width:7cqw;height:7cqw}
+.map-hit{position:absolute;transform:translate(-50%,-50%);width:18cqw;height:18cqw;min-width:50px;min-height:50px;pointer-events:auto;background:none;border:2px solid #ffffff88;border-radius:30%;box-shadow:0 0 20px #fff5;animation:map-glow 2s infinite alternate}
+@keyframes map-glow{to{border-color:#fff;box-shadow:0 0 25px #fff9}}
+.park-bottom{position:absolute;bottom:4%;left:6%;right:6%;display:flex;align-items:center;flex-direction:column;gap:3cqw;pointer-events:auto}
+.park-bottom p{font-size:3.2cqw;background:#e6f7ffb0;padding:2cqw 3cqw;border-radius:4cqw;backdrop-filter:blur(12px)}
+#shop-sheet{position:absolute;bottom:0;left:0;right:0;height:53%;border-radius:7cqw 7cqw 0 0;border:1px solid #fff9;background:#e8f5ffed;backdrop-filter:blur(22px);pointer-events:auto;padding:3cqw;box-shadow:0 -8px 40px #17455a44;display:flex;flex-direction:column;gap:2cqw}
+.close-shop{position:absolute;right:3cqw;top:2cqw;width:44px;height:44px;border:0;border-radius:50%;background:#c9dfe9a0;font-size:26px;color:#2b556c}
+.shop-balance{display:flex;align-items:center;gap:1cqw;font-size:5cqw;font-weight:750;min-height:44px}.shop-balance svg{width:6cqw;height:6cqw}
+.shop-scroll{overflow-y:auto;min-height:0;padding-bottom:5cqw;overscroll-behavior:contain;touch-action:pan-y}.shop-scroll h2{font-size:4.8cqw}.shop-scroll>p{font-size:3cqw;margin:1cqw 0 2cqw}
+.shop-row{display:grid;grid-template-columns:12cqw 1fr 19cqw;gap:2cqw;align-items:center;min-height:19cqw;margin-top:2cqw;padding:2cqw;background:#fff8;border:1px solid #fff9;border-radius:4cqw;color:#214c65}
+.shop-icon{font-size:9cqw;display:grid;place-items:center}.shop-icon svg{width:11cqw;height:11cqw}
+.shop-row b{display:block;font-size:3.5cqw}.shop-row small{display:block;font-size:2.7cqw;line-height:1.4;font-weight:400;color:#53778d}.shop-row b small{display:inline;color:#207a9d;font-weight:700}.shop-row small svg{display:inline-block;vertical-align:middle;width:4cqw;height:4cqw}
+.shop-row button{min-height:44px;min-width:44px;background:#228fcb;color:white;border:1px solid #fff8;border-radius:3cqw;font:inherit;font-weight:700;font-size:3.2cqw;padding:1.4cqw;cursor:pointer}.shop-row button svg{width:4cqw;height:4cqw;vertical-align:middle}
+.shop-row button:disabled{opacity:.42;cursor:default;background:#769fb4}
+@media(prefers-reduced-motion:reduce){.map-hit{animation:none}}
+.park-mode #scene{cursor:grab}.park-mode #scene:active{cursor:grabbing}
+.map-hit{width:13cqw;height:13cqw;touch-action:none}
+.zone-label{position:absolute;left:0;top:0;visibility:hidden;display:flex;align-items:center;gap:.7cqw;padding:1cqw 1.7cqw;border:1px solid #ffffffa8;border-radius:3cqw;background:#e8f8ffda;color:#25506a;font-size:max(12px,2.7cqw);font-weight:700;line-height:1.15;white-space:nowrap;pointer-events:none;box-shadow:0 2px 7px #173e6c20}
+.zone-label span{font-size:.9em}
+.active-zone-label{position:absolute;left:0;top:0;visibility:hidden;color:#185473;font-size:max(12px,3cqw);font-weight:800;pointer-events:none;text-shadow:0 1px #ffffff70}
+.park-side{top:20%!important;left:5%;flex-direction:row}
+.park-side button{flex-direction:row;width:25cqw;min-width:100px;min-height:50px;gap:1.5cqw;font-size:max(12px,3cqw);padding:1.8cqw}
+.park-side svg{width:6cqw;height:6cqw}
+#water-care{position:absolute;z-index:6;min-width:50px;min-height:48px;width:10cqw;padding:.7cqw;border:1px solid #e6faffcf;border-radius:3cqw;background:#daf6ffb8;color:#1e6381;display:flex;align-items:center;justify-content:center;gap:.4cqw;flex-wrap:wrap;touch-action:manipulation;box-shadow:0 2px 6px #23465a25;font-size:max(11px,2.4cqw)}
+#water-care>span{width:4cqw;min-width:18px;height:4cqw;min-height:18px}#water-care svg{width:100%;height:100%}#water-care small{display:none;font-size:max(11px,2.4cqw);white-space:nowrap}#water-care.needs-care small,#water-care.working small{display:block}
+#water-care.needs-care{background:#ffe7bce8;border-color:#fff3d1;color:#8d5b27;width:16cqw}#water-care.working{width:16cqw}
+#water-care>i{width:85%;height:3px;background:#28648733;border-radius:3px;overflow:hidden}#water-fill{display:block;height:100%;background:#33abe1;border-radius:3px}#water-care.needs-care #water-fill{background:#e8a241}
+/* Animate fill on the compositor instead of reflowing the game every frame. */
+.order .patience i,.cook-meter i,.progress-track>i,#water-fill{width:100%;transform-origin:left center}
+.cook-meter i,.progress-track>i{transform:scaleX(0)}
+.progress-track>i{transition:transform .4s}
+.park-mode #water-care{display:none!important}
+.coin-particle{animation-duration:1.05s;width:4.5cqw;height:4.5cqw}
+.reaction-pop{font-size:4cqw;padding:.8cqw 1.5cqw}.reaction-pop svg{width:6cqw;height:6cqw}
+#hay[data-locked="true"]{background:#e1edf385}#hay[data-locked="true"]:after{content:'🔒';position:absolute;inset:0;display:grid;place-items:center;font-size:max(20px,4.5cqw);pointer-events:none}
+
+
+.paused .coin-particle{animation-play-state:paused}

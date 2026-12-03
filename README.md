@@ -2,6 +2,7 @@
 
 Small playable game prototypes, one folder per game. Each game has its own `index.html`; Picky Farm v5 loads its modular source from `src/`.
 
+- `zoo-tram-v2/` — Zoo Tram v2 (3D, v2.7.0): Three.js tram kitchen with prep phase, 4 trays, Monday–Sunday week, LiveOps events (Chef Rat, school trip, Zoo Race, Keeper Goals), food boxes and shared costumes
 - `zoo-tram/` — Zoo Tram: cook on a tram that rotates between enclosures and feed the animals; grill, chop, blend, poop cleanup, upgrades and automation, new zones and herds
 - `picky-farm-v5/` — Picky Farm v.5: refactored source, fixes for offline income and interrupted purchases/repairs, improved save recovery
 - `picky-farm-v4/` — Picky Farm v.4 market: puzzle plots grow stock, stalls sell it, grandma's requests, seed-packet swaps, level unlocks, BGM in `assets/`

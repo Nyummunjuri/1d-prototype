@@ -1,0 +1,527 @@
+// 2.7 · LiveOps layer: timed events stacked on top of normal days.
+// Food boxes, Michelin Chef, School trip, Zoo Race, Keeper Goals and costumes.
+import { BALANCE as B } from "./balance.js";
+
+const L = B.live;
+const DAY = 86400000;
+const clone = (v) => JSON.parse(JSON.stringify(v));
+export const dayStartMs = (now) => {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const dayKey = (now) => new Date(dayStartMs(now)).toISOString().slice(0, 10);
+function hash(text) {
+  let v = 2166136261;
+  for (const c of String(text)) v = Math.imul(v ^ c.charCodeAt(0), 16777619);
+  return v >>> 0;
+}
+export const RACERS = [
+  { name: "Mochi", avatar: "lion" },
+  { name: "Bamboo", avatar: "raccoon" },
+  { name: "Poppy", avatar: "giraffe" },
+  { name: "Kai", avatar: "zebra" },
+  { name: "Luna", avatar: "hyrax" },
+];
+export const GOAL_TEXT = {
+  login: (n) => `Log in ${n} day${n > 1 ? "s" : ""}`,
+  served: (n) => `Serve ${n} meals`,
+  shows: (n) => `Get ${n} animal shows`,
+  poop: (n) => `Clean ${n} poops`,
+  stars: (n) => `Earn ${n} stars`,
+  chests: (n) => `Open ${n} chests`,
+  gems: (n) => `Spend ${n} gems`,
+  paws: (n) => `Collect ${n} paws`,
+  water: (n) => `Care for water ${n} times`,
+};
+export const GOAL_ICON = {
+  login: "calendar",
+  served: "steak",
+  shows: "star",
+  poop: "broom",
+  stars: "star",
+  chests: "chestwood",
+  gems: "gem",
+  paws: "paw",
+  water: "water",
+};
+export const COSTUMES = L.costumes.items;
+export const costumeById = (id) => COSTUMES.find((c) => c.id === id);
+
+export class ZooLive {
+  constructor(meta) {
+    this.meta = meta;
+    const d = (meta.data.live ||= {});
+    d.ads ||= { key: "", used: 0 };
+    d.boxes ||= { basic: 0, smart: 0 };
+    d.michelin ||= { startAt: null, endAt: null, level: 0, nextAt: 0, wins: 0 };
+    d.school ||= {
+      startAt: null,
+      endAt: null,
+      nextAt: 0,
+      candy: 0,
+      double: false,
+      piles: {},
+      tiers: [],
+    };
+    d.race ||= {
+      startAt: null,
+      endAt: null,
+      nextAt: 0,
+      round: 0,
+      paws: 0,
+      orders: 0,
+      results: [],
+    };
+    d.goals ||= null;
+    d.costumes ||= {};
+    d.costumeLog ||= null;
+    this.migrateAccessories();
+    this.ensureGoals();
+  }
+  get d() {
+    return this.meta.data.live;
+  }
+  get game() {
+    return this.meta.game;
+  }
+  now() {
+    return this.meta.now();
+  }
+  notify(text) {
+    this.meta.notify(text);
+  }
+  changed() {
+    this.meta.changed();
+  }
+  // ---------------- rewards ----------------
+  grant(reward = {}) {
+    const parts = [],
+      m = this.meta;
+    if (reward.coins) {
+      this.game.coins += reward.coins;
+      parts.push(`+${reward.coins} coins`);
+    }
+    if (reward.gems) {
+      m.data.gems += reward.gems;
+      parts.push(`+${reward.gems} gems`);
+    }
+    if (reward.stars) {
+      this.game.stars += reward.stars;
+      parts.push(`+${reward.stars} stars`);
+    }
+    if (reward.foodBox) {
+      this.d.boxes.smart += reward.foodBox;
+      parts.push(`+${reward.foodBox} food box`);
+    }
+    if (reward.costumeBox)
+      for (let k = 0; k < reward.costumeBox; k++) {
+        const id = this.rollCostume(hash(this.now() + ":" + k + ":" + parts.length));
+        this.addCostume(id);
+        parts.push(costumeById(id).name);
+      }
+    if (reward.costume) {
+      this.addCostume(reward.costume);
+      parts.push(costumeById(reward.costume).name);
+    }
+    if (reward.boost) {
+      m.data.boosts[reward.boost]++;
+      parts.push(B.boosts[reward.boost].name);
+    }
+    if (reward.chest) {
+      if (m.addChest(reward.chest)) parts.push(`${reward.chest} chest`);
+    }
+    this.changed();
+    return parts.join(" · ");
+  }
+  // ---------------- scheduling ----------------
+  update(round = this.game.round || 1) {
+    const now = this.now(),
+      d = this.d;
+    this.ensureGoals();
+    // Michelin: a 30-minute visit; closes early once all five levels are done.
+    const mi = d.michelin;
+    if (mi.startAt !== null && (now >= mi.endAt || mi.level >= 5)) {
+      mi.nextAt = Math.max(now, mi.endAt) + L.michelin.cooldownHours * 3600000;
+      mi.startAt = mi.endAt = null;
+      mi.level = 0;
+      this.changed();
+    }
+    const sc = d.school;
+    if (sc.startAt !== null && now >= sc.endAt) {
+      sc.nextAt = sc.endAt + L.school.restDays * DAY;
+      sc.startAt = sc.endAt = null;
+      sc.piles = {};
+      sc.double = false;
+      this.changed();
+    }
+    if (sc.startAt === null && round >= L.school.unlockDay && now >= sc.nextAt)
+      this.startSchool(now);
+    const ra = d.race;
+    if (ra.startAt !== null && (now >= ra.endAt || ra.round >= L.race.targets.length)) {
+      ra.nextAt = Math.max(Math.min(now, ra.endAt), now) + L.race.restHours * 3600000;
+      ra.startAt = ra.endAt = null;
+      this.changed();
+    }
+    if (ra.startAt === null && round >= L.race.unlockDay && now >= ra.nextAt)
+      this.startRace(now);
+  }
+  startSchool(now = this.now()) {
+    Object.assign(this.d.school, {
+      startAt: now,
+      endAt: now + L.school.hours * 3600000,
+      candy: 0,
+      piles: {},
+      tiers: [],
+      double: false,
+    });
+    this.notify("School trip! Students throw lollipops for 24h");
+  }
+  startRace(now = this.now()) {
+    Object.assign(this.d.race, {
+      startAt: now,
+      endAt: now + L.race.days * DAY,
+      round: 0,
+      paws: 0,
+      orders: 0,
+      results: [],
+    });
+    this.notify("Zoo Race started! Earn paws by serving meals");
+  }
+  startMichelin(now = this.now()) {
+    Object.assign(this.d.michelin, {
+      startAt: now,
+      endAt: now + L.michelin.minutes * 60000,
+      level: 0,
+    });
+    this.notify("Chef Rat is visiting for 30 minutes!");
+  }
+  get michelinActive() {
+    const m = this.d.michelin;
+    return m.startAt !== null && this.now() < m.endAt && m.level < 5;
+  }
+  get michelinReady() {
+    return (
+      this.d.michelin.startAt === null &&
+      (this.game.round || 1) >= L.michelin.unlockDay &&
+      this.now() >= this.d.michelin.nextAt
+    );
+  }
+  get schoolActive() {
+    const s = this.d.school;
+    return s.startAt !== null && this.now() < s.endAt;
+  }
+  get raceActive() {
+    const r = this.d.race;
+    return r.startAt !== null && this.now() < r.endAt && r.round < L.race.targets.length;
+  }
+  // Called by the model whenever a day begins (also on restart).
+  onRoundStart(game) {
+    this.update(game.round);
+    // The chef visit starts with the first day you play once it is available.
+    if (this.michelinReady) this.startMichelin();
+    game.rat = this.michelinActive ? this.makeRat(game) : null;
+    game.schoolTrip = this.schoolActive;
+  }
+  // ---------------- Michelin Chef ----------------
+  makeRat(game) {
+    const level = this.d.michelin.level,
+      owned = game.owned,
+      seed = hash(game.round + ":" + level + ":" + this.d.michelin.startAt);
+    const station = owned[seed % owned.length];
+    return {
+      station,
+      level,
+      dishes: this.ratDishes(game, level, seed),
+      served: [],
+      done: false,
+      left: 0,
+    };
+  }
+  ratDishes(game, level, seed) {
+    const pool = game.availableFoods
+      .filter((f) => game.servable(f))
+      .sort((a, b) => (L.race.paws[b] || 1) - (L.race.paws[a] || 1));
+    const count = L.michelin.dishes[level],
+      out = [];
+    // Higher levels lean on the slow dishes: fish skewers, chicken, smoothies.
+    const hardShare = [0, 0.34, 0.5, 0.6, 0.72][level];
+    for (let k = 0; k < count; k++) {
+      const r = hash(seed + ":" + k) / 4294967296;
+      const hard = r < hardShare,
+        part = hard ? pool.slice(0, Math.max(1, Math.ceil(pool.length / 2))) : pool;
+      out.push(part[hash(seed + "f" + k) % part.length]);
+    }
+    return out.sort((a, b) => pool.indexOf(a) - pool.indexOf(b));
+  }
+  ratLevelDone(level) {
+    const m = this.d.michelin;
+    if (m.level !== level) return null;
+    m.level++;
+    if (m.level >= 5) m.wins++;
+    const text = this.grant(L.michelin.rewards[level]);
+    this.addPaws(L.michelin.levelPaws, false);
+    this.notify(`Chef Rat level ${level + 1} complete! ${text}`);
+    return text;
+  }
+  // ---------------- School trip ----------------
+  pile(station) {
+    return this.d.school.piles[station] || 0;
+  }
+  dropCandy(station) {
+    if (!this.schoolActive) return 0;
+    const s = this.d.school,
+      n = L.school.perFeed * (s.double ? 2 : 1),
+      before = this.pile(station);
+    s.piles[station] = Math.min(L.school.maxPile, before + n);
+    this.changed();
+    return s.piles[station] - before;
+  }
+  collectCandy(station) {
+    if (!this.pile(station)) return false;
+    const s = this.d.school;
+    s.piles[station]--;
+    s.candy++;
+    L.school.tiers.forEach((t, i) => {
+      if (s.candy >= t.need && !s.tiers.includes(i)) {
+        s.tiers.push(i);
+        this.notify(`School trip tier ${i + 1}! ${this.grant(t.reward)}`);
+      }
+    });
+    this.changed();
+    return true;
+  }
+  // ---------------- Zoo Race + paws ----------------
+  pawsFor(food, mood) {
+    return (L.race.paws[food] || 1) + (mood === "show" ? L.race.showBonus : 0);
+  }
+  addPaws(n, order = true) {
+    this.count("paws", n);
+    if (!this.raceActive) return;
+    const r = this.d.race;
+    r.paws += n;
+    if (order) r.orders++;
+    const target = L.race.targets[r.round];
+    if (r.paws >= target) {
+      const place = this.standings().findIndex((x) => x.player) + 1;
+      const reward = L.race.rewards(r.round)[place - 1];
+      r.results.push({ round: r.round, place });
+      const text = this.grant(reward);
+      this.notify(`Race ${r.round + 1}: ${["1st", "2nd", "3rd"][place - 1]} place! ${text}`);
+      r.round++;
+      r.paws = 0;
+      r.orders = 0;
+    }
+    this.changed();
+  }
+  // Bots move with your orders, so leaving the game never loses a race.
+  standings() {
+    const r = this.d.race,
+      target = L.race.targets[Math.min(r.round, L.race.targets.length - 1)];
+    const rows = RACERS.map((bot, k) => {
+      const wobble =
+          ((hash(r.startAt + bot.name + r.round + ":" + r.orders) % 100) / 100 - 0.5) *
+          2,
+        raw = Math.floor(
+          L.race.factors[k] * r.orders * L.race.perOrder + wobble + k * 0.01,
+        );
+      let paws = Math.max(0, Math.min(target, raw));
+      // Only the two fastest bots can ever finish ahead of you.
+      if (k >= 2) paws = Math.min(paws, Math.max(0, Math.min(r.paws, target) - 1));
+      return { ...bot, paws, key: k };
+    });
+    rows.push({ name: "You", avatar: "tram", paws: Math.min(r.paws, target), player: true, key: -1 });
+    return rows.sort((a, b) => b.paws - a.paws || (a.player ? -1 : b.player ? 1 : a.key - b.key));
+  }
+  // ---------------- Keeper Goals (7 days) ----------------
+  ensureGoals() {
+    const now = this.now();
+    let g = this.d.goals;
+    if (!g || now >= g.start + L.goals.days * DAY) {
+      g = this.d.goals = {
+        start: dayStartMs(now),
+        c: { login: 0, served: 0, shows: 0, poop: 0, stars: 0, chests: 0, gems: 0, paws: 0, water: 0 },
+        logins: [],
+        claimed: {},
+        points: 0,
+        track: [],
+      };
+    }
+    const key = dayKey(now);
+    if (!g.logins.includes(key)) {
+      g.logins.push(key);
+      g.c.login = g.logins.length;
+      this.meta.revision++;
+    }
+  }
+  count(id, n = 1) {
+    this.ensureGoals();
+    const c = this.d.goals.c;
+    if (id in c) c[id] += n;
+  }
+  get goalDay() {
+    return Math.min(L.goals.days, Math.floor((this.now() - this.d.goals.start) / DAY) + 1);
+  }
+  goalEndsAt() {
+    return this.d.goals.start + L.goals.days * DAY;
+  }
+  task(day, i) {
+    const [id, need, points, reward] = L.goals.tasks[day - 1][i];
+    const value = this.d.goals.c[id] || 0;
+    return {
+      id,
+      need,
+      points,
+      reward,
+      value: Math.min(need, value),
+      done: value >= need,
+      claimed: !!this.d.goals.claimed[day + ":" + i],
+      locked: day > this.goalDay,
+    };
+  }
+  claimGoal(day, i) {
+    const t = this.task(day, i);
+    if (!t.done || t.claimed || t.locked) return false;
+    const g = this.d.goals;
+    g.claimed[day + ":" + i] = true;
+    g.points += t.points;
+    const text = this.grant(t.reward);
+    this.notify(`+${t.points} goal points · ${text}`);
+    L.goals.track.forEach((m, k) => {
+      if (g.points >= m.need && !g.track.includes(k)) {
+        g.track.push(k);
+        this.notify(`Goal reward! ${this.grant(m.reward)}`);
+      }
+    });
+    this.changed();
+    return true;
+  }
+  get goalBadges() {
+    let n = 0;
+    for (let day = 1; day <= this.goalDay; day++)
+      for (let i = 0; i < 5; i++) {
+        const t = this.task(day, i);
+        if (t.done && !t.claimed) n++;
+      }
+    return n;
+  }
+  // ---------------- ads: only to extend a running day ----------------
+  get adsLeft() {
+    const key = dayKey(this.now());
+    if (this.d.ads.key !== key) this.d.ads = { key, used: 0 };
+    return L.ads.perDay - this.d.ads.used;
+  }
+  useAd() {
+    if (this.adsLeft <= 0) return false;
+    this.d.ads.used++;
+    this.changed();
+    return true;
+  }
+  // ---------------- food boxes ----------------
+  get boxCount() {
+    return this.d.boxes.basic + this.d.boxes.smart;
+  }
+  takeBox() {
+    const b = this.d.boxes;
+    if (b.smart > 0) {
+      b.smart--;
+      this.changed();
+      return "smart";
+    }
+    if (b.basic > 0) {
+      b.basic--;
+      this.changed();
+      return "basic";
+    }
+    return null;
+  }
+  buyBox() {
+    if (!this.meta.spend(L.foodBox.gems)) return false;
+    this.d.boxes.basic++;
+    this.changed();
+    return true;
+  }
+  // ---------------- costumes ----------------
+  migrateAccessories() {
+    const d = this.meta.data,
+      c = this.d.costumes;
+    if (this.d.migrated) return;
+    const map = { crown: "crown", "raccoon-scarf": "party", "giraffe-scarf": "flower", yuzu: "yuzu", bow: "bow", glasses: "glasses" };
+    for (const id of d.accessories || []) if (map[id]) c[map[id]] ||= { copies: 0 };
+    for (const [species, id] of Object.entries(d.equipped || {}))
+      d.equipped[species] = id && map[id] ? map[id] : id && costumeById(id) ? id : null;
+    this.d.migrated = true;
+  }
+  rollCostume(seed) {
+    const pool = COSTUMES.filter((c) => c.odds > 0),
+      total = pool.reduce((n, c) => n + c.odds, 0);
+    let r = seed % total;
+    for (const c of pool) {
+      if (r < c.odds) return c.id;
+      r -= c.odds;
+    }
+    return pool[0].id;
+  }
+  addCostume(id) {
+    const c = this.d.costumes;
+    if (c[id]) c[id].copies++;
+    else c[id] = { copies: 0 };
+    this.changed();
+  }
+  level(id) {
+    const c = this.d.costumes[id];
+    if (!c) return 0;
+    const levels = L.costumes.levels;
+    let lv = 1;
+    for (let k = 1; k < levels.length; k++) if (c.copies >= levels[k]) lv = k + 1;
+    return lv;
+  }
+  get maxLevel() {
+    return L.costumes.levels.length;
+  }
+  buyCostumeBox() {
+    if (!this.meta.spend(L.costumes.boxGems)) return false;
+    const id = this.rollCostume(hash(this.now() + ":box:" + Object.keys(this.d.costumes).length + ":" + this.meta.revision));
+    const fresh = !this.d.costumes[id];
+    this.addCostume(id);
+    this.d.costumeLog = { id, fresh, level: this.level(id), at: this.now() };
+    this.notify(`${costumeById(id).name}${fresh ? " · new!" : " · +1 copy"}`);
+    return id;
+  }
+  wear(id, species) {
+    const eq = this.meta.data.equipped;
+    if (!this.d.costumes[id] || !(species >= 0 && species < 6)) return false;
+    eq[species] = eq[species] === id ? null : id;
+    this.changed();
+    return true;
+  }
+  hasTrick(species) {
+    const id = this.meta.data.equipped[species];
+    return !!id && this.level(id) >= this.maxLevel;
+  }
+  // ---------------- packages (prototype purchases) ----------------
+  purchase(id) {
+    if (id === L.school.pack.id) {
+      if (!this.schoolActive || this.d.school.double) return false;
+      this.d.school.double = true;
+      this.notify("Lollipops ×2 for this school trip (prototype)");
+      return true;
+    }
+    if (id === L.foodBox.pack.id) {
+      this.d.boxes.smart += L.foodBox.pack.count;
+      this.notify(`+${L.foodBox.pack.count} chef food boxes (prototype)`);
+      return true;
+    }
+    return false;
+  }
+  // Test helper: start any event right now.
+  force(kind) {
+    if (kind === "michelin") this.startMichelin();
+    if (kind === "school") this.startSchool();
+    if (kind === "race") this.startRace();
+    this.changed();
+  }
+  snapshot() {
+    return clone(this.d);
+  }
+}

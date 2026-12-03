@@ -1,0 +1,1505 @@
+import { ZooMeta } from "./meta.js";
+import { BALANCE as B, dayInfo, dayEvent, dayLabel } from "./balance.js";
+import {
+  META_PHASE,
+  metaContent,
+  metaNav,
+  chestDock,
+  metaSummary,
+  updateDeadlines,
+} from "./meta-ui.js";
+import { welcome } from "./load-state.js";
+import { INGREDIENTS, ingredientById } from "./kitchen-layout.js";
+import {
+  ZooGame,
+  SETTINGS,
+  MOODS,
+  moodFor,
+  SPECIES,
+  FOODS,
+  ingredientTarget,
+  hasPond,
+} from "./model.js";
+import {
+  DELIVERY_SECONDS,
+  FEEDING,
+  feedingPhase,
+  showLead,
+} from "./feeding.js";
+import { createScene } from "./scene.js";
+import { icon, fillIcons } from "./icons.js";
+import { ZooSound } from "./sound.js";
+import { installKitchenDrag } from "./drag.js";
+import { createHud } from "./hud.js";
+import { PARK_ZONES } from "./park-map.js";
+import { GAME_VERSION, SAVE_KEY } from "./version.js";
+fillIcons();
+const $ = (id) => document.getElementById(id),
+  game = new ZooGame(),
+  root = $("game"),
+  testMode = new URLSearchParams(location.search).has("test");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  sound = new ZooSound();
+root.addEventListener("pointerdown", () => sound.unlock(), { passive: true });
+const moodIcon = (mood) => (mood === "show" ? "star" : mood);
+let meta,
+  savedMeta,
+  metaModal,
+  adPending = false,
+  view,
+  hud,
+  dragController,
+  lastTime = performance.now(),
+  clock = 0,
+  overlayKey = "",
+  shopTab = "tram",
+  shopOpen = false,
+  campaignReady = testMode,
+  noticeTimeout;
+const orderButtons = [],
+  animalButtons = [],
+  mapDots = [];
+for (let i = 0; i < SPECIES.length; i++) {
+  const button = document.createElement("button");
+  button.className = "order";
+  button.id = "order-" + i;
+  button.dataset.station = i;
+  button.setAttribute("aria-label", "Go to " + SPECIES[i].id);
+  button.innerHTML =
+    '<span class="bubble"></span><span class="patience"><i></i></span>';
+  $("orders").append(button);
+  button.addEventListener("click", () => visit(i));
+  orderButtons.push(button);
+  const target = document.createElement("button");
+  target.id = "enclosure-" + i;
+  target.className = "animal-target";
+  target.setAttribute("aria-label", "Visit " + SPECIES[i].id + " enclosure");
+  target.addEventListener("click", () => visit(i));
+  $("orders").append(target);
+  animalButtons.push(target);
+  const dot = document.createElement("span");
+  dot.className = "map-dot";
+  dot.dataset.station = i;
+  dot.setAttribute("aria-label", "Go to " + SPECIES[i].id);
+  $("minimap").append(dot);
+  mapDots.push(dot);
+}
+function save() {
+  if (testMode || !campaignReady) return;
+  try {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        meta: meta?.serialize(),
+        coins: game.coins,
+        totalEarned: game.totalEarned,
+        stars: game.stars,
+        upgrades: game.upgrades,
+        animalCounts: game.animalCounts,
+        rosterVersion: 3,
+        nextDay: game.nextDay,
+        history: game.history.slice(-20),
+      }),
+    );
+  } catch {}
+}
+function restore() {
+  if (testMode) return;
+  try {
+    const p = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!p) return;
+    if (
+      !Array.isArray(p.animalCounts) ||
+      p.animalCounts.length !== 6 ||
+      p.animalCounts.some(
+        (n, i) => !Number.isInteger(n) || n < 0 || n > SPECIES[i].capacity,
+      ) ||
+      [0, 2].some((i) => p.animalCounts[i] < 1) ||
+      (p.animalCounts[1] < 1 && p.animalCounts[5] < 1)
+    )
+      return;
+    if (
+      !Number.isFinite(p.coins) ||
+      p.coins < 0 ||
+      !Number.isInteger(p.nextDay) ||
+      p.nextDay < 1
+    )
+      return;
+    savedMeta = p.meta;
+    game.coins = p.coins;
+    game.totalEarned = p.totalEarned || 0;
+    game.stars = p.stars || 0;
+    game.animalCounts = p.animalCounts;
+    if ((p.rosterVersion || 2) < 3 && game.animalCounts[5] === 0) {
+      game.animalCounts[5] = game.animalCounts[1];
+      game.animalCounts[1] = 0;
+    }
+    for (const kind of Object.keys(game.upgrades))
+      game.upgrades[kind] = Math.min(
+        SETTINGS.upgradePrices[kind].length,
+        Math.max(0, Number(p.upgrades?.[kind]) || 0),
+      );
+    game.history = p.history || [];
+    game.beginRound(p.nextDay);
+    game.nextDay = p.nextDay;
+    game.mode = "upgrades";
+    return true;
+  } catch {}
+}
+const hasSavedGame = restore() === true;
+meta = new ZooMeta(game, savedMeta);
+game.meta = meta;
+if (game.mode === "playing")
+  game.dayStart.daily = structuredClone(meta.data.daily);
+if (META_PHASE >= 3) meta.collectOfflineOnReturn();
+function floatEffect(symbol, x, y, number = "") {
+  const el = document.createElement("div");
+  el.className = "float-effect";
+  el.innerHTML = icon(symbol) + (number ? `<b>${number}</b>` : "");
+  el.style.left = `${x * 100}%`;
+  el.style.top = `${y * 100}%`;
+  $("effects").append(el);
+  setTimeout(() => el.remove(), 1200);
+  return el;
+}
+function shake(el) {
+  el.classList.remove("shake");
+  void el.offsetWidth;
+  el.classList.add("shake");
+  setTimeout(() => el.classList.remove("shake"), 300);
+}
+function reactionEffect(mood, station, reward = 0, multiplier = 0, tip = 0) {
+  const p = view.orderPositions()[station],
+    x = Math.max(0.14, Math.min(0.86, p.x));
+  const el = document.createElement("div");
+  el.className = `reaction-pop ${mood}`;
+  el.dataset.reaction = mood;
+  el.dataset.effectStation = station;
+  el.dataset.effectOffset = 0.07;
+  el.innerHTML = `${icon(moodIcon(mood))}<b>${mood === "angry" ? "0" : `×${multiplier}`}</b>${tip ? `<small>+${tip}</small>` : ""}`;
+  el.style.left = `${x * 100}%`;
+  el.style.top = `${(p.y + 0.07) * 100}%`;
+  $("effects").append(el);
+  setTimeout(() => el.remove(), 2400);
+  if (reward) {
+    const money = floatEffect("coin", x, p.y + 0.025, `+${reward}`);
+    money.dataset.effectStation = station;
+    money.dataset.effectOffset = 0.025;
+    sound.reward(mood, station, station === game.station && game.travel === 0);
+  }
+  if (reward && !reducedMotion) {
+    const count = mood === "show" ? 18 : mood === "happy" ? 8 : 3;
+    const spread = mood === "show" ? 1 : mood === "happy" ? 0.65 : 0.35;
+    const audience = view.audiencePositions(station).filter((p) => p.visible);
+    for (let i = 0; i < count; i++) {
+      const origin = audience.length
+        ? audience[i % audience.length]
+        : { x, y: p.y + 0.13 };
+      const coin = document.createElement("div");
+      coin.className = "coin-particle";
+      coin.dataset.effectStation = station;
+      coin.dataset.effectOffset = audience.length ? 0 : 0.13;
+      if (audience.length) coin.dataset.effectVisitor = origin.slot;
+      coin.innerHTML = icon(mood === "show" && i % 5 === 0 ? "star" : "coin");
+      coin.style.left = `${origin.x * 100}%`;
+      coin.style.top = `${origin.y * 100}%`;
+      coin.style.setProperty(
+        "--dx",
+        `${Math.cos(i * 2.4) * (38 + i * 5) * spread}px`,
+      );
+      coin.style.setProperty(
+        "--dy",
+        `${(-40 - Math.sin(i * 1.7) * 70) * spread}px`,
+      );
+      coin.style.setProperty("--rot", `${i * 48}deg`);
+      coin.style.setProperty(
+        "--to-x",
+        `${(0.14 - origin.x) * root.clientWidth}px`,
+      );
+      coin.style.setProperty(
+        "--to-y",
+        `${(0.052 - origin.y) * root.clientHeight}px`,
+      );
+      coin.style.animationDelay = `${(mood === "bored" ? 0.08 : 0.3) + i * 0.018}s`;
+      $("effects").append(coin);
+      coin.addEventListener(
+        "animationend",
+        () => {
+          coin.remove();
+          pulseCoins();
+        },
+        { once: true },
+      );
+    }
+  }
+  if (mood === "angry") {
+    const run = document.createElement("div");
+    run.className = "reaction-pop visitor-effect";
+    run.innerHTML = icon("run");
+    run.style.left = `${x * 100}%`;
+    run.style.top = "35%";
+    $("effects").append(run);
+    setTimeout(() => run.remove(), 1900);
+  }
+}
+
+function notice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = false;
+  clearTimeout(noticeTimeout);
+  noticeTimeout = setTimeout(() => ($("notice").hidden = true), 2300);
+}
+function flyFood(food, source, station, slot) {
+  const from = view.project(
+      view.anchors[source] || view.machineAnchors[source],
+    ),
+    to =
+      slot === undefined
+        ? view.feedingPositions()[station]
+        : view.project(view.anchors["plate-" + slot]);
+  const el = document.createElement("div");
+  el.className = "flying-food";
+  el.innerHTML = icon(food);
+  el.style.left = "0px";
+  el.style.top = "0px";
+  el.style.transition = "none";
+  $("effects").append(el);
+  const transform = (x, y, scale) =>
+    `translate3d(${x * root.clientWidth}px,${y * root.clientHeight}px,0) translate(-50%,-50%) scale(${scale})`;
+  const duration = reducedMotion ? 80 : DELIVERY_SECONDS * 1000;
+  el.animate(
+    [
+      { transform: transform(from.x, from.y, 1), opacity: 1 },
+      {
+        transform: transform(
+          (from.x + to.x) / 2,
+          (from.y + to.y) / 2 - 0.035,
+          0.8,
+        ),
+        opacity: 1,
+      },
+      { transform: transform(to.x, to.y, 0.48), opacity: 0.9 },
+    ],
+    { duration, easing: "cubic-bezier(.2,.75,.3,1)", fill: "forwards" },
+  ).onfinish = () => el.remove();
+}
+function showMetaModal(html) {
+  metaModal?.remove();
+  metaModal = document.createElement("div");
+  metaModal.id = "meta-modal";
+  metaModal.innerHTML =
+    '<section role="dialog" aria-modal="true">' + html + "</section>";
+  root.append(metaModal);
+}
+function showOffline() {
+  if (META_PHASE < 3 || !meta.data.offlineOffer || adPending || metaModal)
+    return;
+  showMetaModal(
+    '<span class="away-icon">' +
+      icon("cart") +
+      '</span><h2>While you were away</h2><p>Your visitors kept shopping.</p><strong>' +
+      icon("coin") +
+      " " +
+      meta.data.offlineOffer +
+      '</strong><button data-away="collect">Collect</button>',
+  );
+  metaModal.addEventListener("click", (e) => {
+    const action = e.target.closest("[data-away]")?.dataset.away;
+    if (action === "collect") {
+      meta.claimOffline();
+      metaModal.remove();
+      metaModal = null;
+      save();
+      sync();
+    }
+    if (action === "double") playAd("offline");
+  });
+}
+async function playAd(kind, id) {
+  if (adPending || !meta.canAd) return;
+  // 2.7: the only ad in the game buys one more minute of the current day.
+  if (kind === "extend") {
+    if (!game.canExtend) return;
+    if (meta.data.purchases.removeAds) {
+      if (game.extendTime()) extendFeedback();
+      return;
+    }
+    game.paused = true;
+  }
+  adPending = true;
+  showMetaModal(
+    '<span class="away-icon">▶</span><h2>Prototype ad</h2><p>No real ad is being shown.</p><strong id="ad-count">3</strong><button id="cancel-ad">Cancel</button>',
+  );
+  let cancelled = false;
+  metaModal.querySelector("#cancel-ad").onclick = () => {
+    cancelled = true;
+  };
+  const until = Date.now() + B.adSeconds * 1000;
+  while (!cancelled && Date.now() < until) {
+    const label = document.getElementById("ad-count");
+    if (label) label.textContent = Math.ceil((until - Date.now()) / 1000);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (kind === "extend") {
+    game.paused = false;
+    if (!cancelled && game.extendTime()) extendFeedback();
+  } else if (!cancelled) {
+    meta.adReward(kind, id);
+    save();
+  }
+  adPending = false;
+  metaModal?.remove();
+  metaModal = null;
+  overlayKey = "";
+  sync();
+  if (kind === "offline" && cancelled) showOffline();
+}
+function extendFeedback() {
+  notice("+1:00 · no new guests, finish your orders!");
+  floatEffect("clock", 0.5, 0.12, "+1:00");
+  save();
+  sync();
+}
+function flyFromBox(food, slot) {
+  const a = $("box-tram").getBoundingClientRect(),
+    rect = root.getBoundingClientRect(),
+    to = view.project(view.anchors["plate-" + slot]);
+  const el = document.createElement("div");
+  el.className = "flying-food box-flight";
+  el.innerHTML = icon(food);
+  el.style.left = a.x + a.width / 2 - rect.x + "px";
+  el.style.top = a.y - rect.y + "px";
+  el.style.setProperty("--dx", to.x * rect.width - (a.x + a.width / 2 - rect.x) + "px");
+  el.style.setProperty("--dy", to.y * rect.height - (a.y - rect.y) + "px");
+  root.append(el);
+  setTimeout(() => el.remove(), 700);
+}
+function foodFeedback(result, source) {
+  if (result?.ok && result.source === "food-box") {
+    flyFromBox(result.food, result.slot);
+    sound.play("place", 0.3);
+    sync();
+    return;
+  }
+  if (result?.ok && result.rat) {
+    flyFood(result.food, result.source || source, result.station);
+    sound.play("coin", 0.35);
+    const p = view.orderPositions()[result.station];
+    floatEffect("paw", Math.max(0.15, Math.min(0.85, p.x)), Math.max(0.25, p.y), "+" + result.paws);
+    if (result.ratDone) {
+      notice("Chef Rat level " + (result.ratLevel + 1) + " done! " + (result.ratReward || ""));
+      sound.play("cheer", 0.5);
+      floatEffect("chef", 0.5, 0.32, "★");
+    }
+    save();
+    sync();
+    return;
+  }
+  if (result?.kind === "transferred" && result.ok)
+    flyIngredient("fillet", source, "grill");
+  if (result?.kind === "discarded") {
+    const p = view.project(view.anchors[source]);
+    const puff = floatEffect("smoke", p.x, p.y);
+    puff.classList.add("smoke-puff");
+  }
+  if (result?.ok) {
+    if (result.kind === "served") {
+      flyFood(result.food, result.source || source, result.station);
+      sound.play("place", 0.25);
+      if (result.waterIssue)
+        notice(
+          hasPond(result.station)
+            ? "Dirty pond · clean it for happier animals"
+            : "Drinking water low · refill for happier animals",
+        );
+    } else if (result.kind === "stored") {
+      flyFood(result.food, result.source || source, null, result.slot);
+      if (result.food === "fillet") notice("Raw skewer · tap it to grill");
+    }
+  } else {
+    const reason = result?.reason || result;
+    if (reason === "full") {
+      for (let i = 0; i < B.trays; i++) shake($("plate-" + i));
+      notice("Trays full · food stays on the station");
+    }
+    if (reason === "burnt") {
+      shake($("trash"));
+      notice("Burnt food · drag it to the bin");
+    }
+    if (reason === "ingredient") {
+      $(source === "grill" ? "raw-steak" : "leaves").classList.add("drag-hint");
+      setTimeout(
+        () =>
+          document
+            .querySelectorAll(".drag-hint")
+            .forEach((el) => el.classList.remove("drag-hint")),
+        1400,
+      );
+    }
+    if (["wrong", "waiting", "blocked", "busy"].includes(reason)) {
+      shake($(source) || orderButtons[game.station]);
+      sound.play("busy", 0.35);
+    }
+  }
+  sync();
+}
+function flyIngredient(food, source, target) {
+  const a = $(source)?.getBoundingClientRect(),
+    b = $(target)?.getBoundingClientRect(),
+    rect = root.getBoundingClientRect();
+  if (!a || !b) return;
+  const el = document.createElement("div");
+  el.className = "ingredient-flight";
+  el.innerHTML = icon(
+    ({ steak: "raw", fish: "raw-fish", chicken: "raw-chicken", smoothie: "fruit" })[food] || food,
+  );
+  root.append(el);
+  const x = a.x + a.width / 2 - rect.x,
+    y = a.y + a.height / 2 - rect.y,
+    tx = b.x + b.width / 2 - rect.x,
+    ty = b.y + b.height / 2 - rect.y;
+  el.animate(
+    [
+      { transform: "translate(" + x + "px," + y + "px) translate(-50%,-50%)" },
+      {
+        transform:
+          "translate(" +
+          (x + tx) / 2 +
+          "px," +
+          (Math.min(y, ty) - 28) +
+          "px) translate(-50%,-50%)",
+      },
+      {
+        transform:
+          "translate(" +
+          tx +
+          "px," +
+          ty +
+          "px) translate(-50%,-50%) scale(.65)",
+      },
+    ],
+    { duration: 200, easing: "ease-out" },
+  ).onfinish = () => el.remove();
+}
+function tapIngredient(item) {
+  if (!game.active) return;
+  if (item.food === "hay") return foodFeedback(game.takeFood("hay"), item.id);
+  const target = ingredientTarget(item.food),
+    result = game.dropIngredient(item.food, target);
+  if (result.ok) {
+    flyIngredient(item.food, item.id, target);
+    sound.play("place", 0.2);
+  } else {
+    shake($(target));
+    sound.play("busy", 0.35);
+  }
+  sync();
+}
+function select(food) {
+  foodFeedback(game.selectIngredient(food), "hay");
+}
+function station(source) {
+  foodFeedback(game.useStation(source), source);
+}
+function serve(slot) {
+  foodFeedback(
+    slot === undefined ? game.serveAny() : game.serve(slot),
+    "plate-" + slot,
+  );
+}
+function visit(index) {
+  if (!game.active) return;
+  game.moveTo(index);
+  const food = SPECIES[index].food;
+  if (FOODS[food].station) game.chooseFood(food);
+  sync();
+}
+function pause() {
+  if (game.ended) return;
+  dragController?.cancel();
+  game.paused = !game.paused;
+  if (game.paused) sound.stop();
+  $("food-picker").hidden = true;
+  sync();
+}
+const pendingReactions = [];
+function flushReactions() {
+  for (let k = pendingReactions.length - 1; k >= 0; k--) {
+    const { at, event } = pendingReactions[k];
+    if (clock < at) continue;
+    pendingReactions.splice(k, 1);
+    reactionEffect(
+      event.mood,
+      event.station,
+      event.reward,
+      event.multiplier,
+      event.tip,
+    );
+  }
+}
+let coinPulse = 0;
+function pulseCoins() {
+  const now = performance.now();
+  if (now - coinPulse < 90) return;
+  coinPulse = now;
+  const pill = $("coins").parentElement;
+  pill.classList.remove("coin-hit");
+  void pill.offsetWidth;
+  pill.classList.add("coin-hit");
+}
+function resetView() {
+  pendingReactions.length = 0;
+  dragController?.cancel();
+  sound.stop();
+  clock = 0;
+  view.reset();
+  $("effects").replaceChildren();
+  overlayKey = "";
+  $("notice").hidden = true;
+}
+function reset() {
+  metaModal?.remove();
+  metaModal = null;
+  game.meta = null;
+  game.reset();
+  meta = new ZooMeta(game);
+  game.meta = meta;
+  game.dayStart.daily = structuredClone(meta.data.daily);
+  shopOpen = false;
+  game.shopOpen = false;
+  resetView();
+  sync();
+}
+function handleEvents(events) {
+  for (const event of events) {
+    if (event.type === "food") {
+      // Automation is shown by the machine on the tram doing the work.
+      if (event.auto && event.ok) view.machine(event.auto);
+      foodFeedback(
+        event.auto === "launcher" && event.kind === "served"
+          ? { ...event, source: "launcher" }
+          : event,
+        event.source,
+      );
+    }
+    if (event.type === "bite")
+      sound.play(
+        "bite",
+        event.station === game.station ? 0.25 : 0.07,
+        0,
+        event.station === 4 ? 1.2 : 1,
+      );
+    if (event.type === "reacted") {
+      // The lion leaps onto its rock first; crowd, sound and coins follow the roar.
+      const lead = showLead(event.station, event.mood);
+      if (lead > 0) pendingReactions.push({ at: clock + lead, event });
+      else
+        reactionEffect(
+          event.mood,
+          event.station,
+          event.reward,
+          event.multiplier,
+          event.tip,
+        );
+    }
+    if (event.type === "facility") {
+      const p = view.facilityPosition(event.facility);
+      if (p?.visible)
+        floatEffect("coin", p.x, p.y, "+" + event.coins).classList.add(
+          "facility-coin",
+        );
+    }
+    if (event.type === "water") sound.play("place", 0.22, 0, 1.2);
+    if (event.type === "ready") {
+      const p = view.project(view.anchors[event.source]);
+      floatEffect("check", p.x, p.y - 0.04);
+    }
+    if (event.type === "burnt")
+      notice("Food burnt! Tap it to clear the grill.");
+    if (event.type === "prepEnd") notice("Prep over · the tram is leaving!");
+    if (event.type === "angry") reactionEffect("angry", event.station);
+    if (event.type === "end") {
+      dragController?.cancel();
+      sound.stop();
+      save();
+    }
+  }
+  if (events.length) sync();
+}
+for (const item of INGREDIENTS)
+  $(item.id).addEventListener("click", () => tapIngredient(item));
+$("grill").addEventListener("click", () => station("grill"));
+$("binder").addEventListener("click", () => station("binder"));
+$("blender").addEventListener("click", () => station("blender"));
+for (let i = 0; i < B.trays; i++)
+  $("plate-" + i).addEventListener("click", () => serve(i));
+$("prep-go").addEventListener("click", () => {
+  if (game.skipPrep()) {
+    sound.play("place", 0.3, 0, 1.3);
+    notice("All aboard · orders incoming!");
+  }
+  sync();
+});
+$("left").addEventListener("click", () => {
+  game.move(-1);
+  sync();
+});
+$("right").addEventListener("click", () => {
+  game.move(1);
+  sync();
+});
+$("sound").addEventListener("click", () => {
+  const muted = sound.toggle();
+  $("sound").innerHTML = icon(muted ? "mute" : "sound");
+  $("sound").setAttribute("aria-pressed", String(muted));
+});
+$("pause").addEventListener("click", pause);
+$("trash").addEventListener("click", () =>
+  notice("Drag the food you want to discard into this bin."),
+);
+$("pantry").addEventListener("click", () => {
+  if (!game.active) return;
+  const el = $("food-picker");
+  el.hidden = !el.hidden;
+  if (!el.hidden)
+    el.innerHTML =
+      "<b>Choose ingredients</b><div>" +
+      game.owned
+        .filter((i) => FOODS[SPECIES[i].food].station)
+        .map((i) => {
+          const f = SPECIES[i].food;
+          return (
+            '<button data-food="' +
+            f +
+            '">' +
+            icon(f) +
+            "<span>" +
+            FOODS[f].name +
+            "</span><small>" +
+            FOODS[f].method +
+            "</small></button>"
+          );
+        })
+        .join("") +
+      "</div>";
+});
+function routePicker() {
+  if (!game.active) return;
+  const el = $("food-picker");
+  el.hidden = false;
+  el.innerHTML =
+    "<b>Choose a destination</b><div>" +
+    game.owned
+      .map(
+        (i) =>
+          '<button data-route="' +
+          i +
+          '">' +
+          (i < 3
+            ? '<span class="route-animal">' + SPECIES[i].emoji + "</span>"
+            : icon(SPECIES[i].id)) +
+          "<span>" +
+          SPECIES[i].name +
+          "</span><small>" +
+          (game.orders[i].active ? "Hungry" : "Resting") +
+          (game.orders[i].dirty ? " · Needs cleaning" : "") +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>";
+}
+$("minimap").addEventListener("click", routePicker);
+$("minimap").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    e.stopPropagation();
+    routePicker();
+  }
+});
+// Capture the dismissal gesture before kitchen drag or button handlers see it.
+// Keep the following click consumed even though the panel is already hidden.
+let dismissPickerClick = false;
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    dismissPickerClick = false;
+    const picker = $("food-picker");
+    if (picker.hidden || picker.contains(event.target)) return;
+    picker.hidden = true;
+    dismissPickerClick = true;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },
+  { capture: true },
+);
+document.addEventListener(
+  "click",
+  (event) => {
+    const picker = $("food-picker");
+    if (!dismissPickerClick && (picker.hidden || picker.contains(event.target)))
+      return;
+    dismissPickerClick = false;
+    picker.hidden = true;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },
+  { capture: true },
+);
+document.addEventListener(
+  "pointercancel",
+  () => {
+    dismissPickerClick = false;
+  },
+  { capture: true },
+);
+$("food-picker").addEventListener("click", (event) => {
+  const data = event.target.closest("button")?.dataset;
+  if (data?.food) {
+    game.chooseFood(data.food);
+    $("food-picker").hidden = true;
+    sync();
+  }
+  if (data?.route !== undefined) {
+    visit(Number(data.route));
+    $("food-picker").hidden = true;
+  }
+});
+$("poops").addEventListener("click", (event) => {
+  const id = event.target.closest("button")?.dataset.poop;
+  if (id && game.clean(Number(id))) {
+    floatEffect("check", 0.5, 0.55);
+    sync();
+  }
+});
+// 2.7 LiveOps controls in the play HUD.
+$("candies").addEventListener("click", (event) => {
+  const el = event.target.closest("button");
+  if (!el) return;
+  if (game.collectCandy()) {
+    const r = el.getBoundingClientRect(),
+      box = root.getBoundingClientRect();
+    floatEffect(
+      "lollipop",
+      (r.x + r.width / 2 - box.x) / box.width,
+      (r.y - box.y) / box.height,
+      "+1",
+    );
+    sound.play("coin", 0.18, 0, 1.4);
+    sync();
+    layout();
+  }
+});
+$("box-tram").addEventListener("click", () => {
+  const result = game.useFoodBox();
+  if (!result.ok) {
+    shake($("box-tram"));
+    if (result.reason === "full") {
+      for (let i = 0; i < B.trays; i++) shake($("plate-" + i));
+      notice("Trays full · the box waits on the tram");
+    }
+    return;
+  }
+  foodFeedback(result, "food-box");
+  save();
+});
+$("extend-time").addEventListener("click", () => playAd("extend"));
+$("water-care").addEventListener("click", () => {
+  if (game.maintainWater()) sync();
+});
+$("overlay").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const action = button.dataset.action;
+  const m = button.dataset.meta,
+    id = button.dataset.id;
+  if (m) {
+    if (m === "quest") meta.claimQuest(id);
+    if (m === "goal") meta.live.claimGoal(Number(button.dataset.day), Number(id));
+    if (m === "goal-day") {
+      meta.live.viewDay = Number(id);
+      meta.changed();
+    }
+    if (m === "box-buy") meta.live.buyBox();
+    if (m === "costume-box") meta.live.buyCostumeBox();
+    if (m === "wear") meta.live.wear(id, Number(button.dataset.species));
+    if (
+      m === "force" &&
+      (new URLSearchParams(location.search).has("debug") || testMode)
+    )
+      meta.live.force(id);
+    if (m === "weekly") meta.claimWeekly(Number(id));
+    if (m === "polar") meta.unlockPolar();
+    if (m === "boost-buy") meta.buyBoost(id);
+    if (m === "boost-select") meta.selectBoost(id);
+    if (m === "purchase") meta.purchase(id);
+    if (m === "accessory") meta.buyAccessory(id);
+    if (m === "craft") meta.buyAccessory(id, true);
+    if (m === "equip") meta.equip(id);
+    if (m === "start-chest") meta.startChest(Number(id));
+    if (m === "open-chest") meta.openChest(Number(id));
+    if (m === "speed-chest") meta.speedChest(Number(id));
+    if (m === "facility") meta.buyFacility(id);
+    if (m === "speed-facility") meta.speedFacility(id);
+    if (m === "ad") {
+      playAd(
+        button.dataset.kind,
+        button.dataset.kind === "chest" ? Number(id) : id,
+      );
+      return;
+    }
+    if (m === "skip" && new URLSearchParams(location.search).has("debug"))
+      meta.skip(Number(id) * 60000);
+    if (
+      m === "debug-funds" &&
+      new URLSearchParams(location.search).has("debug")
+    ) {
+      game.coins += 50000;
+      game.stars += 60;
+      meta.data.gems += 100;
+      meta.changed();
+    }
+    if (meta.notices.length) {
+      notice(meta.notices.at(-1));
+      meta.notices.length = 0;
+    }
+    overlayKey = "";
+    save();
+    sync();
+    return;
+  }
+  if (action === "resume") pause();
+  if (action === "restart") {
+    game.restartDay();
+    resetView();
+  }
+  if (action === "end-day") {
+    dragController?.cancel();
+    sound.stop();
+    game.endDay();
+    shopOpen = false;
+    save();
+  }
+  if (action === "upgrades") {
+    game.openUpgrades();
+    shopOpen = false;
+    save();
+  }
+  if (action === "next" && game.nextRound()) {
+    game.shopOpen = false;
+    resetView();
+  }
+  if (action === "tab") {
+    shopTab = button.dataset.tab;
+    shopOpen = true;
+    game.shopOpen = true;
+  }
+  if (action === "close-shop") {
+    shopOpen = false;
+    game.shopOpen = false;
+  }
+  if (action === "buy") {
+    game.buyUpgrade(button.dataset.kind);
+    save();
+  }
+  if (action === "animal") {
+    game.buyAnimal(Number(button.dataset.species));
+    save();
+  }
+  overlayKey = "";
+  sync();
+});
+document.addEventListener("keydown", (event) => {
+  dismissPickerClick = false;
+  if (event.key === "Escape" && shopOpen && game.mode === "upgrades") {
+    shopOpen = false;
+    game.shopOpen = false;
+    overlayKey = "";
+    sync();
+    event.preventDefault();
+    return;
+  }
+  if (event.key === "Escape" && !$("food-picker").hidden) {
+    $("food-picker").hidden = true;
+    event.preventDefault();
+    return;
+  }
+  if (
+    event.repeat ||
+    (event.target.closest?.("button") &&
+      [" ", "enter"].includes(event.key.toLowerCase()))
+  )
+    return;
+  const key = event.key.toLowerCase();
+  if (
+    ["arrowleft", "arrowright", " ", "1", "2", "3", "q", "w", "p"].includes(key)
+  )
+    event.preventDefault();
+  if (key === "p" || key === "escape") {
+    pause();
+    return;
+  }
+  if (!game.active) return;
+  if (key === "arrowleft") game.move(-1);
+  if (key === "arrowright") game.move(1);
+  if (key === " ") serve();
+  if (key === "1") select(game.pantry.grill);
+  if (key === "2") select(game.pantry.binder);
+  if (key === "3") select("hay");
+  if (key === "q") station("grill");
+  if (key === "w") station("binder");
+  sync();
+});
+document.addEventListener("visibilitychange", () => {
+  lastTime = performance.now();
+  if (!document.hidden && META_PHASE >= 3) {
+    meta.collectOfflineOnReturn();
+    showOffline();
+  }
+  if (document.hidden) {
+    meta.heartbeat();
+    save();
+    dragController?.cancel();
+    sound.stop();
+    sound.stopMusic(0.1);
+    if (game.started && game.active) {
+      game.paused = true;
+      sync();
+    }
+  }
+});
+window.addEventListener("pagehide", () => {
+  meta.heartbeat();
+  save();
+});
+const starRow = (count) =>
+  [0, 1, 2]
+    .map(
+      (i) =>
+        '<span class="' +
+        (i < count ? "" : "star-off") +
+        '">' +
+        icon("star") +
+        "</span>",
+    )
+    .join("");
+const animalPortrait = (i) =>
+  i < 3 ? "<span>" + SPECIES[i].emoji + "</span>" : icon(SPECIES[i].id);
+const upgradeInfo = {
+  grill: ["fire", "Grill", "Cook steak and fish faster."],
+  tram: ["tram", "Tram", "Reach every enclosure faster."],
+  prep: ["bundle", "Prep board", "Bundle, chop and mix faster."],
+  timer: [
+    "clock",
+    "Grill timer",
+    "Moves cooked food to a free tray. Full trays? Food can still burn.",
+  ],
+  launcher: [
+    "launcher",
+    "Food launcher",
+    "Auto-serves ready food when parked at a matching order.",
+  ],
+};
+function shopContent() {
+  const content = metaContent(shopTab, meta, game);
+  if (content !== null) return content;
+  if (shopTab === "zoo")
+    return (
+      "<h2>Grow your zoo</h2><p>New species add an enclosure and expand the track.</p>" +
+      SPECIES.map((s, i) => ({ ...s, index: i }))
+        .sort(
+          (a, b) =>
+            Number(game.animalCounts[a.index] > 0) -
+            Number(game.animalCounts[b.index] > 0),
+        )
+        .map((s) => {
+          const i = s.index,
+            count = game.animalCounts[i],
+            cost = game.animalCost(i),
+            full = count >= s.capacity;
+          return (
+            '<div class="shop-row"><div class="shop-icon">' +
+            animalPortrait(i) +
+            "</div><div><b>" +
+            s.name +
+            " <small>" +
+            count +
+            "/" +
+            s.capacity +
+            "</small></b><small>" +
+            s.habitat +
+            "</small><small>" +
+            '<span class="diet-icons">' +
+            s.diet.map((f) => icon(f)).join("") +
+            "</span> " +
+            s.diet.map((f) => FOODS[f].name).join(" · ") +
+            '</small></div><button id="buy-animal-' +
+            i +
+            '" data-action="animal" data-species="' +
+            i +
+            '" ' +
+            (full || game.coins < cost ? "disabled" : "") +
+            ">" +
+            (full
+              ? "MAX"
+              : (count ? "+1 animal" : "Buy habitat") +
+                "<br>" +
+                icon("coin") +
+                cost) +
+            "</button></div>"
+          );
+        })
+        .join("")
+    );
+  return (
+    "<h2>Tram upgrades</h2>" +
+    Object.entries(upgradeInfo)
+      .map(([kind, [symbol, title, detail]]) => {
+        const cost = game.upgradeCost(kind),
+          level = game.upgrades[kind];
+        return (
+          '<div class="shop-row"><div class="shop-icon">' +
+          icon(symbol) +
+          "</div><div><b>" +
+          title +
+          " <small>" +
+          level +
+          "/" +
+          SETTINGS.upgradePrices[kind].length +
+          "</small></b><small>" +
+          detail +
+          '</small></div><button id="upgrade-' +
+          kind +
+          '" data-action="buy" data-kind="' +
+          kind +
+          '" ' +
+          (cost === null || game.coins < cost ? "disabled" : "") +
+          ">" +
+          (cost === null ? "MAX" : icon("coin") + cost) +
+          "</button></div>"
+        );
+      })
+      .join("")
+  );
+}
+function renderOverlay() {
+  const key =
+    (game.paused ? "paused" : game.mode) +
+    ":" +
+    shopTab +
+    ":" +
+    shopOpen +
+    ":" +
+    game.coins +
+    ":" +
+    game.animalCounts.join(",") +
+    ":" +
+    meta.revision;
+  if (key === overlayKey) return;
+  overlayKey = key;
+  const mode = game.paused ? "paused" : game.mode;
+  $("overlay").hidden = mode === "playing";
+  root.classList.toggle("park-mode", mode === "upgrades");
+  root.classList.toggle("paused", mode === "paused");
+  $("overlay").classList.toggle("park-overlay", mode === "upgrades");
+  if (mode === "playing") return;
+  const card = $("overlay-card");
+  card.classList.toggle("summary-card", mode === "summary");
+  if (mode === "paused") {
+    card.innerHTML =
+      '<div class="round-eyebrow">' +
+      icon("pause") +
+      "</div><h1>Paused</h1><p>" +
+      dayLabel(game.round) +
+      ' · Time and cooking are paused</p><button id="resume" class="primary-action" data-action="resume">Resume</button><button id="restart-day" class="secondary-action" data-action="restart">' +
+      icon("replay") +
+      ' Restart day</button><small>Resets today’s earnings. Keeps earlier upgrades.</small><button id="end-day" class="secondary-action" data-action="end-day">' +
+      icon("tram") +
+      " End day · return to upgrades</button><small>Keeps earned coins. No end-of-day stars.</small>";
+    return;
+  }
+  if (mode === "summary") {
+    const s = game.summary;
+    card.innerHTML =
+      '<div class="summary-scroll"><div class="round-eyebrow">' +
+      icon("flag") +
+      " " +
+      dayLabel(s.round) +
+      "</div><h1>" +
+      (s.weekEnd ? "Week " + s.week + " complete!" : s.dayName + " done!") +
+      '</h1><div class="summary-animals">' +
+      s.enclosures
+        .map(
+          (o) =>
+            '<div class="animal-result"><div class="animal-portrait">' +
+            animalPortrait(o.index) +
+            '</div><b class="animal-name">' +
+            SPECIES[o.index].name +
+            '</b><div class="animal-stars">' +
+            starRow(o.stars) +
+            '</div><div class="animal-money">' +
+            icon("coin") +
+            o.earnings +
+            "</div></div>",
+        )
+        .join("") +
+      '</div><div class="results-money">' +
+      icon("coin") +
+      " +" +
+      s.earned +
+      "</div><p>Served " +
+      s.served +
+      " · Missed " +
+      s.missed +
+      " · Tips " +
+      s.tips +
+      '</p><div class="bonus-line">' +
+      icon("star") +
+      " " +
+      (s.bonus
+        ? "Every enclosure happy · +1 bonus star"
+        : "2+ stars in every enclosure → +1 bonus") +
+      "</div><p>Today +" +
+      s.roundStars +
+      " ⭐ · Total " +
+      game.stars +
+      " ⭐</p>" +
+      metaSummary(s, meta) +
+      '</div><button id="to-upgrades" class="primary-action" data-action="upgrades">Return to zoo · upgrades</button>';
+    return;
+  }
+  if (mode === "upgrades") {
+    card.innerHTML =
+      '<div class="park-title"><h1>Your zoo</h1><p>' +
+      game.owned.length +
+      " habitats · " +
+      game.animalCounts.reduce((n, c) => n + c, 0) +
+      ' animals</p></div><div class="park-side"><button id="park-zoo" data-action="tab" data-tab="zoo">' +
+      icon("paw") +
+      '<span>Animals</span></button><button id="park-tram" data-action="tab" data-tab="tram">' +
+      icon("tram") +
+      "<span>Tram</span></button>" +
+      (META_PHASE >= 3
+        ? '<button id="park-facilities" data-action="tab" data-tab="facilities">' + icon("cart") + "<span>Facilities</span></button>"
+        : "") +
+      "</div>" +
+      (META_PHASE >= 4
+        ? '<div class="map-gems">' + icon("gem") + "<b>" + meta.data.gems + "</b></div>"
+        : "") +
+      '<button id="mini-tram" class="map-hit" data-action="tab" data-tab="tram" aria-label="Upgrade miniature tram"></button>' +
+      PARK_ZONES.map(
+        (z) =>
+          '<div id="zone-' +
+          z.id +
+          '" class="zone-label" aria-label="' +
+          z.name +
+          (z.id === "polar" && meta.data.polar
+            ? ', unlocked"><span aria-hidden="true">✨</span>'
+            : ', locked"><span class="zone-lock" aria-hidden="true">' + icon("lock") + "</span>") +
+          z.name +
+          "</div>",
+      ).join("") +
+      (new URLSearchParams(location.search).has("debug")
+        ? '<button class="debug-clock" data-action="tab" data-tab="debug">Test clock</button>'
+        : "") +
+      '<div id="zone-savanna" class="active-zone-label">Savanna</div><div class="park-bottom">' +
+      chestDock(meta) +
+      metaNav(meta) +
+      '<button id="next-round" class="primary-action" data-action="next">Start ' +
+      dayInfo(game.nextDay).name +
+      (dayEvent(game.nextDay)
+        ? " " + B.events[dayEvent(game.nextDay)].symbol
+        : "") +
+      (meta.data.selectedBoost
+        ? " · " + B.boosts[meta.data.selectedBoost].symbol
+        : "") +
+      "</button></div>" +
+      (shopOpen
+        ? '<button class="shop-scrim" data-action="close-shop" aria-label="Close panel"></button><section id="shop-sheet" role="dialog" aria-label="Zoo management"><button class="close-shop" data-action="close-shop" aria-label="Close upgrades">×</button><div class="shop-balance">' +
+          icon("coin") +
+          " " +
+          game.coins +
+          " · " +
+          icon("gem") +
+          " " +
+          meta.data.gems +
+          '</div><div class="shop-scroll">' +
+          shopContent() +
+          "</div></section>"
+        : "");
+  }
+}
+function sync() {
+  hud?.sync();
+}
+function layout() {
+  hud?.layout();
+}
+try {
+  view = await createScene($("scene"));
+  hud = createHud({
+    root,
+    game,
+    view,
+    orderButtons,
+    animalButtons,
+    mapDots,
+    renderOverlay,
+  });
+  hud.resize();
+  sync();
+  dragController = installKitchenDrag({
+    root,
+    game,
+    onLift(id) {
+      game.dragSource = id;
+      view.setDragSource(id);
+    },
+    onTapHint(id) {
+      // Click handlers handle taps. This hook only distinguishes tap from drag.
+    },
+    onDrop(id, target, food) {
+      if (target === "trash") {
+        const ok = game.discard(id);
+        if (ok) floatEffect("trash", 0.88, 0.93);
+        sync();
+        return ok;
+      }
+      const result = ingredientById(id)
+        ? game.dropIngredient(food, target)
+        : game.transferPrepared(id, target);
+      sync();
+      return result.ok;
+    },
+  });
+  new ResizeObserver(() => {
+    view.resize();
+    hud.resize();
+  }).observe(root);
+  await view.prepare(game);
+  await welcome(sound, testMode, {
+    hasSave: hasSavedGame,
+    async onNewGame() {
+      reset();
+      campaignReady = true;
+      save();
+      await view.prepare(game);
+    },
+  });
+  campaignReady = true;
+  save();
+  lastTime = performance.now();
+  let lastUi = 0,
+    lastMeta = 0;
+  function frame(now) {
+    const dt = Math.min((now - lastTime) / 1000, 1);
+    lastTime = now;
+    if (!document.hidden) {
+      if (game.active) clock += dt;
+      handleEvents(game.tick(dt));
+      flushReactions();
+      sound.updateMusic(!game.paused);
+      const rendered = view.update(dt, reducedMotion ? 0 : clock, game);
+      if (now - lastMeta >= 1000) {
+        meta.update();
+        updateDeadlines(root, meta.now());
+        if (
+          game.mode === "upgrades" &&
+          shopTab === "league" &&
+          shopOpen &&
+          Math.floor(now / 30000) !== meta.leagueRenderAt
+        ) {
+          meta.leagueRenderAt = Math.floor(now / 30000);
+          meta.changed();
+        }
+        if (meta.notices.length) {
+          notice(meta.notices.at(-1));
+          meta.notices.length = 0;
+        }
+        showOffline();
+        meta.heartbeat();
+        if (game.mode !== "playing") save();
+        lastMeta = now;
+      }
+      if (now - lastUi >= 50) {
+        sync();
+        lastUi = now;
+      }
+      if (rendered) layout();
+      dragController.refresh();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__zoo = {
+    version: GAME_VERSION,
+    ready: true,
+    snapshot: () =>
+      JSON.parse(
+        JSON.stringify({
+          round: game.round,
+          mode: game.mode,
+          coins: game.coins,
+          earned: game.earned,
+          stars: game.stars,
+          served: game.served,
+          missed: game.missed,
+          time: game.time,
+          started: game.started,
+          paused: game.paused,
+          ended: game.ended,
+          station: game.station,
+          travel: game.travel,
+          travelDuration: game.travelDuration,
+          drag: dragController.snapshot(),
+          grill: game.grill,
+          binder: game.binder,
+          grillFood: game.grillFood,
+          binderFood: game.binderFood,
+          pantry: game.pantry,
+          burn: game.burn,
+          plates: game.plates,
+          orders: game.orders,
+          upgrades: game.upgrades,
+          animalCounts: game.animalCounts,
+          trackLength: game.trackLength,
+          activeBoost: game.activeBoost,
+          summary: game.summary,
+          meta: meta.serialize(),
+          scene: {
+            route: view.stations.map((g) => ({
+              x: g.position.x,
+              z: g.position.z,
+              yaw: g.rotation.y,
+              visible: g.visible,
+            })),
+            crowd: view.stations.map((g) =>
+              g.userData.visitors.map((v) => v.userData.response || "watch"),
+            ),
+            feeding: game.orders.map((o, i) => ({
+              style: FEEDING[i].style,
+              ...feedingPhase(o, i),
+              foodVisible:
+                view.stations[i].userData.animal.userData.mealFood.visible,
+              head: view.stations[
+                i
+              ].userData.animal.userData.head.position.toArray(),
+            })),
+            animals: view.stations.map((g, i) => game.animalCounts[i]),
+            artModels: view.stations.map((g) =>
+              g.userData.animal.userData.blob ? "glb" : "procedural",
+            ),
+            penWidths: view.stations.map((g) => g.userData.width),
+            poses: view.stations.map((g) =>
+              g.userData.animals
+                .filter((a) => a.visible)
+                .map((a) => ({
+                  x: a.position.x,
+                  z: a.position.z,
+                  walking: a.userData.walking,
+                  heading: a.rotation.y,
+                  gaze: a.userData.head.rotation.y,
+                  legs: (a.userData.legs || []).map((l) => l.rotation.x),
+                })),
+            ),
+            roaring: view.stations[0].userData.animals
+              .filter((a) => a.visible)
+              .map((a) => !!a.userData.roarMouth?.visible),
+          },
+          audio: {
+            ready: sound.ready,
+            muted: sound.muted,
+            error: sound.error || null,
+            played: sound.played,
+            active: sound.sources.size,
+            music: !!sound.musicSource,
+            errors: sound.errors,
+            loaded: Object.keys(sound.buffers),
+          },
+          renderStats: { ...view.stats, domWrites: hud.writes },
+          drawCalls: view.drawCalls,
+        }),
+      ),
+    map: () => view.mapPositions(),
+    feedingTargets: () => view.feedingPositions(),
+    audience: (station) => view.audiencePositions(station),
+    project: () =>
+      Object.fromEntries(
+        Object.entries(view.anchors).map(([id, v]) => [id, view.project(v)]),
+      ),
+  };
+  if (testMode)
+    window.__zoo.test = {
+      meta: () => meta,
+      metaSet(values) {
+        Object.assign(meta.data, values);
+        meta.changed();
+        sync();
+      },
+      skip(ms) {
+        meta.skip(ms);
+        sync();
+      },
+      tick: (dt) => handleEvents(game.tick(dt)),
+      reset,
+      patience(i, r) {
+        game.orders[i].patience = game.orders[i].maxPatience * r;
+      },
+      hungry(i, animalIndex = 0) {
+        game.orders.forEach((o) => (o.active = false));
+        const o = game.orders[i];
+        o.active = true;
+        o.patience = o.maxPatience;
+        o.animalIndex = animalIndex;
+        o.feed = null;
+        o.reactionLeft = 0;
+        o.reaction = null;
+        o.cooldown = 0;
+        sync();
+      },
+      round(n) {
+        game.beginRound(n);
+        resetView();
+        sync();
+      },
+      coins(n) {
+        game.coins = n;
+        overlayKey = "";
+        sync();
+      },
+      poop(i, angry) {
+        game.addPoop(i, angry);
+        sync();
+      },
+      water(i, value) {
+        game.orders[i].waterLevel = value;
+        game.orders[i].waterClean = value;
+        sync();
+      },
+      set(values) {
+        Object.assign(game, values);
+        sync();
+      },
+      live(kind) {
+        meta.live.force(kind);
+        overlayKey = "";
+        sync();
+      },
+      liveData: () => meta.live.snapshot(),
+      boxes(n) {
+        meta.live.d.boxes.smart = n;
+        meta.changed();
+        sync();
+      },
+      costume(id, copies = 0, species) {
+        meta.live.d.costumes[id] = { copies };
+        if (species !== undefined) meta.data.equipped[species] = id;
+        meta.changed();
+        sync();
+      },
+      rat: () => game.rat,
+    };
+} catch (error) {
+  console.error(error);
+  $("loading")?.remove();
+  $("error").hidden = false;
+}

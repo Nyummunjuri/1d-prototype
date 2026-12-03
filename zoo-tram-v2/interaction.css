@@ -1,0 +1,11 @@
+/* Drag preparation; plates remain click/tap to serve. */
+#raw-steak,#leaves{touch-action:none;cursor:grab}
+.dragging-food #raw-steak,.dragging-food #leaves{cursor:grabbing}
+.action-badge[hidden]{display:none}
+.drop-target{outline:2px dashed #fff6a0;outline-offset:-3px;background:#ffed6114;box-shadow:inset 0 0 14px #ffed6130}
+.drop-hover{outline:3px solid #b6ffb2;background:#a5ff9e33;box-shadow:0 0 18px #9af78555,inset 0 0 16px #d1ffab55}
+.drag-origin{opacity:.65}
+.drag-food{position:absolute;z-index:15;width:13cqw;height:13cqw;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 7px 5px #173d6855)}
+.drag-food svg{display:block;width:100%;height:100%}
+.drag-food.returning{transition:left .15s ease-out,top .15s ease-out,opacity .15s;opacity:.35}
+.world-button.drag-hint{outline:2px dashed #fff6c1;outline-offset:-3px;animation:target-glow .8s ease-in-out 2}

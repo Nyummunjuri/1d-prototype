@@ -1,0 +1,514 @@
+import { BALANCE as B } from "./balance.js";
+import { ZooLive } from "./live.js";
+const clone = (value) => JSON.parse(JSON.stringify(value));
+export function dayKey(now) {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export function weekStart(now) {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+}
+function hash(text) {
+  let v = 2166136261;
+  for (const c of String(text)) v = Math.imul(v ^ c.charCodeAt(0), 16777619);
+  return v >>> 0;
+}
+export const QUESTS = B.dailyQuests;
+const NAMES = [
+  "Mochi",
+  "Oliver",
+  "Bamboo",
+  "Mia",
+  "Coco",
+  "Theo",
+  "Poppy",
+  "Leo",
+  "Maple",
+  "Isla",
+  "Sunny",
+  "Kai",
+  "Peanut",
+  "Ava",
+  "Otis",
+  "Luna",
+  "Milo",
+  "Willow",
+  "Pip",
+];
+const AVATARS = [
+  "🐨",
+  "🐼",
+  "🦊",
+  "🐱",
+  "🐻",
+  "🐸",
+  "🐹",
+  "🐰",
+  "🐥",
+  "🦉",
+  "🐶",
+  "🐯",
+  "🐵",
+  "🦦",
+  "🐧",
+  "🐳",
+  "🦋",
+  "🐢",
+  "🐝",
+];
+export class ZooMeta {
+  constructor(game, saved, clock = () => Date.now()) {
+    this.game = game;
+    this.clock = clock;
+    this.notices = [];
+    this.revision = 0;
+    this.offset = Number(saved?.debugOffset) || 0;
+    const now = clock();
+    this.data = {
+      version: 1,
+      gems: B.gemsStart,
+      daily: null,
+      weekly: null,
+      chests: [],
+      nextChest: 1,
+      facilities: {},
+      boosts: { snack: 0, broom: 0, bell: 0, turbo: 0 },
+      selectedBoost: null,
+      accessories: [],
+      equipped: {},
+      parts: 0,
+      polar: false,
+      purchases: {},
+      leagueTier: 0,
+      leagueReward: null,
+      lastSeen: now,
+      offlineOffer: 0,
+      lastClock: now,
+    };
+    if (saved && typeof saved === "object") {
+      Object.assign(this.data, clone(saved));
+      this.data.facilities = { ...saved.facilities };
+      this.data.boosts = {
+        snack: 0,
+        broom: 0,
+        bell: 0,
+        turbo: 0,
+        ...saved.boosts,
+      };
+      this.data.equipped = { ...saved.equipped };
+      this.data.purchases = { ...saved.purchases };
+    }
+    this.data.gems = Math.max(0, Number(this.data.gems) || 0);
+    this.rollover();
+    this.live = new ZooLive(this);
+  }
+  // Every gem sink goes through here so Keeper Goals can count spending.
+  spend(gems) {
+    if (gems < 0 || this.data.gems < gems) return false;
+    this.data.gems -= gems;
+    this.live?.count("gems", gems);
+    this.changed();
+    return true;
+  }
+  now() {
+    const n = this.clock() + this.offset;
+    return Math.max(n, this.data.lastClock || n);
+  }
+  changed() {
+    this.revision++;
+  }
+  notify(text) {
+    this.notices.push(text);
+    this.changed();
+  }
+  rollover() {
+    const n = this.now(),
+      today = dayKey(n),
+      week = weekStart(n);
+    if (this.data.daily?.key !== today) {
+      const quests = [...QUESTS]
+        .sort((a, b) => hash(today + a.id) - hash(today + b.id))
+        .slice(0, 3)
+        .map((q) => ({ ...q, value: 0, claimed: false }));
+      this.data.daily = { key: today, quests, allReward: false, ads: 0 };
+      this.changed();
+    }
+    if (this.data.weekly?.start !== week) {
+      this.data.weekly = { start: week, stars: 0, claimed: [] };
+      this.changed();
+    }
+    this.data.lastClock = n;
+  }
+  record(id, amount = 1) {
+    this.rollover();
+    this.live?.count(id, amount);
+  }
+  claimQuest(id) {
+    this.rollover();
+    const q = this.data.daily.quests.find((q) => q.id === id);
+    if (!q || q.claimed || q.value < q.target) return false;
+    q.claimed = true;
+    this.game.coins += B.questReward.coins;
+    this.data.gems += B.questReward.gems;
+    if (
+      this.data.daily.quests.every((q) => q.claimed) &&
+      !this.data.daily.allReward
+    ) {
+      this.data.daily.allReward = true;
+      this.addChest("silver");
+    }
+    this.changed();
+    return true;
+  }
+  claimWeekly(target) {
+    this.rollover();
+    const w = this.data.weekly;
+    if (
+      !B.weeklyGoals.includes(target) ||
+      w.stars < target ||
+      w.claimed.includes(target)
+    )
+      return false;
+    w.claimed.push(target);
+    if (target === B.weeklyGoals[0]) {
+      const item = B.accessories.find(
+        (a) => !this.data.accessories.includes(a.id),
+      );
+      if (item) this.data.accessories.push(item.id);
+      else this.data.parts += B.accessoryParts;
+    } else this.data.gems += B.weeklyGems;
+    this.changed();
+    return true;
+  }
+  get badges() {
+    return (
+      this.data.daily.quests.filter((q) => q.value >= q.target && !q.claimed)
+        .length +
+      B.weeklyGoals.filter(
+        (n) =>
+          this.data.weekly.stars >= n && !this.data.weekly.claimed.includes(n),
+      ).length
+    );
+  }
+  finish(summary) {
+    this.rollover();
+    if (summary.early) return;
+    this.data.weekly.stars += summary.roundStars;
+    this.live.count("stars", summary.roundStars);
+    if (summary.enclosures.every((e) => e.stars >= 2)) this.record("happyDay");
+    const stars = Math.round(
+      summary.enclosures.reduce((n, e) => n + e.stars, 0) /
+        summary.enclosures.length,
+    );
+    // Sunday's night zoo closes the week with a giant chest.
+    const type = summary.weekEnd
+      ? "giant"
+      : stars >= 3
+        ? "gold"
+        : stars >= 2
+          ? "silver"
+          : stars >= 1
+            ? "wood"
+            : null;
+    summary.chest = type ? this.addChest(type) : null;
+    summary.chestFull = !!type && !summary.chest;
+    const race = this.live.d.race;
+    summary.race = this.live.raceActive
+      ? { round: race.round, paws: race.paws, place: this.live.standings().findIndex((r) => r.player) + 1 }
+      : null;
+    this.changed();
+  }
+  canUnlockPolar() {
+    const p = B.polar;
+    return (
+      !this.data.polar &&
+      this.game.owned.length >= p.species &&
+      this.game.stars >= p.stars &&
+      this.game.coins >= p.coins
+    );
+  }
+  unlockPolar() {
+    if (!this.canUnlockPolar()) return false;
+    this.game.coins -= B.polar.coins;
+    this.data.polar = true;
+    this.notify("Polar unlocked! A new adventure is coming soon.");
+    return true;
+  }
+  addChest(type) {
+    if (!B.chests[type] || this.data.chests.length >= B.chestSlots) {
+      this.notify("Chest slots full · make room for the next reward");
+      return false;
+    }
+    this.data.chests.push({ id: this.data.nextChest++, type, finishAt: null });
+    this.changed();
+    return type;
+  }
+  startChest(id) {
+    const c = this.data.chests.find((c) => c.id === id),
+      now = this.now();
+    if (
+      !c ||
+      c.finishAt !== null ||
+      this.data.chests.some((c) => c.finishAt > now)
+    )
+      return false;
+    c.finishAt = now + B.chests[c.type].minutes * 60000;
+    this.changed();
+    return true;
+  }
+  chestCost(c) {
+    return Math.ceil(
+      Math.max(
+        0,
+        (c.finishAt ?? this.now() + B.chests[c.type].minutes * 60000) -
+          this.now(),
+      ) /
+        60000 /
+        B.gemMinutes,
+    );
+  }
+  speedChest(id, ad = false) {
+    const c = this.data.chests.find((c) => c.id === id);
+    if (!c || c.finishAt === null || c.finishAt <= this.now()) return false;
+    const cost = this.chestCost(c);
+    if (ad) c.finishAt -= B.adMinutes * 60000;
+    else if (this.spend(cost)) c.finishAt = this.now();
+    else return false;
+    this.changed();
+    return true;
+  }
+  openChest(id) {
+    const c = this.data.chests.find((c) => c.id === id);
+    if (!c || c.finishAt === null || c.finishAt > this.now()) return false;
+    this.data.chests = this.data.chests.filter((x) => x !== c);
+    this.live.count("chests");
+    const reward = B.chests[c.type];
+    this.game.coins += reward.coins;
+    this.data.gems += reward.gems;
+    const boost = Object.keys(B.boosts)[hash(c.id + c.type) % 4];
+    this.data.boosts[boost]++;
+    // Gold and giant chests carry a costume instead of the old accessory parts.
+    const costume =
+      c.type === "gold" || c.type === "giant"
+        ? " · " + this.live.grant({ costumeBox: c.type === "giant" ? 2 : 1 })
+        : "";
+    this.notify(
+      `${c.type} chest · +${reward.coins} coins · +${reward.gems} gems · ${B.boosts[boost].name}${costume}`,
+    );
+    return { ...reward, boost };
+  }
+  facilityCost(type) {
+    return Math.round(
+      B.facilities[type].cost *
+        B.facilityGrowth ** (this.data.facilities[type]?.level || 0),
+    );
+  }
+  buyFacility(type) {
+    const spec = B.facilities[type],
+      f = this.data.facilities[type],
+      cost = spec && this.facilityCost(type);
+    if (
+      !spec ||
+      this.game.stars < spec.stars ||
+      this.game.coins < cost ||
+      f?.finishAt ||
+      f?.level >= spec.max
+    )
+      return false;
+    this.game.coins -= cost;
+    this.data.facilities[type] = {
+      ...f,
+      level: f?.level || 0,
+      finishAt: this.now() + spec.minutes * 60000,
+    };
+    this.changed();
+    return true;
+  }
+  speedFacility(type, ad = false) {
+    const f = this.data.facilities[type];
+    if (!f?.finishAt || f.finishAt <= this.now()) return false;
+    const cost = Math.ceil((f.finishAt - this.now()) / 60000 / B.gemMinutes);
+    if (ad) f.finishAt -= B.adMinutes * 60000;
+    else if (this.spend(cost)) f.finishAt = this.now();
+    else return false;
+    this.update();
+    this.changed();
+    return true;
+  }
+  update() {
+    this.rollover();
+    this.live?.update(this.game.round || 1);
+    for (const [type, f] of Object.entries(this.data.facilities))
+      if (f.finishAt && f.finishAt <= this.now()) {
+        f.level++;
+        f.completedAt = f.finishAt;
+        f.finishAt = null;
+        this.notify(B.facilities[type].name + " is ready!");
+      }
+    const ready = this.data.chests
+      .map((c) => c.finishAt !== null && c.finishAt <= this.now())
+      .join();
+    if (ready !== this.readyKey) {
+      this.readyKey = ready;
+      this.changed();
+    }
+  }
+  collectOfflineOnReturn() {
+    const now = this.now(),
+      last = Math.max(
+        this.data.lastSeen || now,
+        now - B.offlineHours * 3600000,
+      ),
+      before = clone(this.data.facilities);
+    this.update();
+    let coins = 0;
+    for (const [type, f] of Object.entries(this.data.facilities)) {
+      const old = before[type],
+        finish = old.finishAt;
+      if (finish && finish <= now) {
+        coins +=
+          (Math.max(0, finish - last) / 3600000) *
+          B.facilities[type].offline *
+          old.level;
+        coins +=
+          ((now - Math.max(last, finish)) / 3600000) *
+          B.facilities[type].offline *
+          f.level;
+      } else if (f.level)
+        coins +=
+          (Math.max(0, now - Math.max(last, f.completedAt || last)) / 3600000) *
+          B.facilities[type].offline *
+          f.level;
+    }
+    this.data.offlineOffer += Math.floor(coins);
+    this.data.lastSeen = now;
+    this.changed();
+    return this.data.offlineOffer;
+  }
+  claimOffline(double = false) {
+    const coins = this.data.offlineOffer;
+    if (!coins) return false;
+    this.data.offlineOffer = 0;
+    this.game.coins += coins * (double ? 2 : 1);
+    this.changed();
+    return true;
+  }
+  heartbeat() {
+    this.data.lastSeen = this.now();
+  }
+  buyBoost(id) {
+    const b = B.boosts[id];
+    if (!b || !this.spend(b.price)) return false;
+    this.data.boosts[id]++;
+    this.changed();
+    return true;
+  }
+  selectBoost(id) {
+    if (id && (!B.boosts[id] || this.data.boosts[id] < 1)) return false;
+    this.data.selectedBoost = this.data.selectedBoost === id ? null : id;
+    this.changed();
+    return true;
+  }
+  consumeBoost() {
+    const id = this.data.selectedBoost;
+    if (!id || this.data.boosts[id] < 1) return null;
+    this.data.boosts[id]--;
+    this.data.selectedBoost = null;
+    this.changed();
+    return id;
+  }
+  purchase(id) {
+    const pack = B.packs.find((p) => p.id === id);
+    if (pack) this.data.gems += pack.gems;
+    else if (id === "starter" && !this.data.purchases.starter) {
+      this.game.coins += B.starter.coins;
+      this.data.gems += B.starter.gems;
+      if (!this.live.d.costumes.crown) this.live.addCostume("crown");
+    } else if (id === "removeAds" && !this.data.purchases.removeAds) {
+    } else if (this.live.purchase(id)) return true;
+    else return false;
+    this.data.purchases[id] = true;
+    this.notify("Purchased (prototype)");
+    return true;
+  }
+  buyAccessory(id, parts = false) {
+    const a = B.accessories.find((a) => a.id === id);
+    if (!a || this.data.accessories.includes(id)) return false;
+    if (parts) {
+      if (this.data.parts < B.accessoryParts) return false;
+      this.data.parts -= B.accessoryParts;
+    } else {
+      if (!this.spend(a.price)) return false;
+    }
+    this.data.accessories.push(id);
+    this.changed();
+    return true;
+  }
+  equip(id) {
+    const a = B.accessories.find((a) => a.id === id);
+    if (!a || !this.data.accessories.includes(id)) return false;
+    this.data.equipped[a.species] =
+      this.data.equipped[a.species] === id ? null : id;
+    this.changed();
+    return true;
+  }
+  get canAd() {
+    return this.live.adsLeft > 0;
+  }
+  adReward(kind, id) {
+    if (!this.canAd) return false;
+    let ok = false;
+    if (kind === "chest") ok = this.speedChest(id, true);
+    if (kind === "facility") ok = this.speedFacility(id, true);
+    if (kind === "offline") ok = this.claimOffline(true);
+    if (!ok) return false;
+    this.data.daily.ads++;
+    this.changed();
+    return true;
+  }
+  ranking(now = this.now(), weekly = this.data.weekly) {
+    const elapsed = Math.max(
+      0,
+      Math.min(1, (now - weekly.start) / (7 * 86400000)),
+    );
+    const rows = NAMES.map((name, i) => {
+      const seed = hash(weekly.start + name),
+        target =
+          B.league.botMin +
+          (seed % (B.league.botMax - B.league.botMin)) *
+            (1 + this.data.leagueTier * 0.35);
+      const schedule = elapsed ** (0.7 + (seed % 65) / 100);
+      return {
+        name,
+        avatar: AVATARS[i],
+        stars: Math.floor(target * schedule),
+        key: i,
+      };
+    });
+    rows.push({
+      name: "You",
+      avatar: "🚋",
+      stars: weekly.stars,
+      player: true,
+      key: -1,
+    });
+    rows.sort((a, b) => b.stars - a.stars || a.key - b.key);
+    return [rows];
+  }
+  rank() {
+    return this.ranking()[0].findIndex((r) => r.player) + 1;
+  }
+  skip(ms) {
+    if (!Number.isFinite(ms) || ms < 0) return;
+    this.offset += ms;
+    this.data.debugOffset = this.offset;
+    this.update();
+    this.changed();
+  }
+  serialize() {
+    return clone(this.data);
+  }
+}

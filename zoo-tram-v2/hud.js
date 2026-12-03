@@ -1,0 +1,640 @@
+import {
+  SPECIES,
+  FOODS,
+  SETTINGS,
+  moodFor,
+  ingredientTarget,
+  hasPond,
+} from "./model.js";
+import { BALANCE as B, dayInfo, weekNumber } from "./balance.js";
+import { STATIONS } from "./model.js";
+import {
+  INGREDIENTS,
+  ingredientById,
+  unlockedIngredients,
+} from "./kitchen-layout.js";
+import { icon } from "./icons.js";
+
+// UI owns its DOM cache. Model values are sampled at 20 Hz; input feedback is immediate.
+export function createHud({
+  root,
+  game,
+  view,
+  orderButtons,
+  animalButtons,
+  mapDots,
+  renderOverlay,
+}) {
+  const elements = new Map(),
+    values = new WeakMap(),
+    labelSizes = new WeakMap(),
+    poopButtons = new Map(),
+    candyButtons = [];
+  let writes = 0,
+    width = 0,
+    height = 0,
+    positionedMapTram = null;
+  const $ = (id) => {
+    if (!elements.has(id)) elements.set(id, document.getElementById(id));
+    return elements.get(id);
+  };
+  function put(el, key, value, apply) {
+    let cache = values.get(el);
+    if (!cache) {
+      cache = new Map();
+      values.set(el, cache);
+    }
+    if (cache.get(key) === value) return;
+    cache.set(key, value);
+    apply(value);
+    writes++;
+  }
+  const text = (el, value) =>
+    put(el, "text", String(value), (v) => (el.textContent = v));
+  const html = (el, value) => put(el, "html", value, (v) => (el.innerHTML = v));
+  const style = (el, key, value) =>
+    put(el, "style:" + key, value, (v) =>
+      key.startsWith("--") ? el.style.setProperty(key, v) : (el.style[key] = v),
+    );
+  const attr = (el, key, value) =>
+    put(el, "attr:" + key, String(value), (v) => el.setAttribute(key, v));
+  const prop = (el, key, value) =>
+    put(el, "prop:" + key, value, (v) => (el[key] = v));
+  const toggle = (el, key, value) => {
+    value = !!value;
+    if (el.classList.contains(key) !== value) {
+      el.classList.toggle(key, value);
+      writes++;
+    }
+  };
+  const percent = (n) => (n * 100).toFixed(2) + "%";
+  const fillScale = (el, value) =>
+    style(
+      el,
+      "transform",
+      "scaleX(" + Math.max(0, Math.min(1, value)).toFixed(4) + ")",
+    );
+  const moodIcon = (m) => (m === "show" ? "star" : m);
+  const meterId = { grill: "cook-meter", binder: "bind-meter", blender: "blend-meter" };
+  const stations = Object.keys(STATIONS).map((id) => ({
+    id,
+    el: $(id),
+    badge: $(id).querySelector(".action-badge"),
+    meter: $(meterId[id]),
+    fill: $(meterId[id]).firstElementChild,
+  }));
+  const trays = Array.from({ length: B.trays }, (_, i) => i).map((i) => ({
+    el: $("plate-" + i),
+    badge: $("plate-" + i).querySelector(".plate-badge"),
+  }));
+  const orders = orderButtons.map((el, i) => ({
+    el,
+    bubble: el.querySelector(".bubble"),
+    bar: el.querySelector(".patience i"),
+    patience: el.querySelector(".patience"),
+    target: animalButtons[i],
+    dot: mapDots[i],
+  }));
+  const anchors = Object.entries(view.anchors).map(([id, anchor]) => ({
+    id,
+    anchor,
+    el: $(id),
+  }));
+  for (const { id, el } of anchors) {
+    const ingredient = !!ingredientById(id);
+    style(
+      el,
+      "width",
+      id === "grill"
+        ? "30%"
+        : id.startsWith("plate")
+          ? "21%"
+          : ingredient
+            ? "20%"
+            : id === "blender"
+              ? "18%"
+              : "24%",
+    );
+    style(
+      el,
+      "height",
+      id.startsWith("plate")
+        ? "7%"
+        : ingredient
+          ? "7%"
+          : id === "binder"
+            ? "8%"
+            : id === "blender"
+              ? "10%"
+              : "8.5%",
+    );
+  }
+  function sync() {
+    text($("coins"), game.mode === "playing" ? game.displayCoins : game.coins);
+    const sec = Math.ceil(game.inPrep ? game.prep : game.time);
+    text(
+      $("timer"),
+      Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"),
+    );
+    text($("rating"), game.stars);
+    const info = dayInfo(game.round);
+    text(
+      $("round-number"),
+      info.short + (game.event ? " " + B.events[game.event].symbol : ""),
+    );
+    attr($("round-info"), "aria-label", info.name + ", week " + weekNumber(game.round));
+    // Prep banner: the depot countdown with a Go button.
+    prop($("prep-banner"), "hidden", !game.inPrep);
+    if (game.inPrep) {
+      const left = Math.ceil(game.prep);
+      text($("prep-left"), "0:" + String(left).padStart(2, "0"));
+    }
+    toggle(root, "prepping", game.inPrep);
+    text($("served"), game.served);
+    prop(
+      $("active-boost"),
+      "hidden",
+      !game.activeBoost || game.mode !== "playing",
+    );
+    text(
+      $("active-boost"),
+      game.activeBoost ? B.boosts[game.activeBoost].symbol : "",
+    );
+    attr(
+      $("active-boost"),
+      "aria-label",
+      game.activeBoost
+        ? B.boosts[game.activeBoost].name +
+            ": " +
+            B.boosts[game.activeBoost].detail
+        : "No boost",
+    );
+    fillScale($("progress-fill"), game.elapsed / game.dayLength);
+    toggle(root, "traveling", game.travel > 0);
+    for (const { id, el, badge, meter, fill } of stations) {
+      const status = game[id],
+        food =
+          game[id + "Food"] ||
+          game.pantry[id] ||
+          { grill: "steak", binder: "leaves", blender: "smoothie" }[id],
+        total = game.foodSeconds(food),
+        progress = game[STATIONS[id]];
+      toggle(meter, "visible", status !== "empty");
+      toggle(
+        meter,
+        "burn-warning",
+        id === "grill" && ["ready", "burnt"].includes(status),
+      );
+      fillScale(
+        fill,
+        id === "grill" && status === "ready"
+          ? 1 - game.burn / game.burnSeconds(game.grillFood)
+          : status === "burnt"
+            ? 1
+            : progress / total,
+      );
+      prop(badge, "hidden", status === "empty");
+      const symbol =
+        status === "burnt" ? "trash" : status === "ready" ? "check" : "clock";
+      html(badge, icon(symbol));
+      attr(badge, "data-icon", symbol);
+      toggle(
+        el,
+        "destination",
+        status === "empty" && game.held && FOODS[game.held]?.station === id,
+      );
+      toggle(el, "has-food", status !== "empty");
+    }
+    trays.forEach(({ el, badge }, i) => {
+      const food = game.plates[i];
+      toggle(el, "filled", !!food);
+      toggle(el, "has-food", !!food);
+      text(badge, food === "fillet" ? "→" : food ? "↑" : i + 1);
+      attr(
+        el,
+        "aria-label",
+        food
+          ? (food === "fillet"
+              ? "Tap raw fish skewer to grill from tray "
+              : "Serve " + food + " from tray ") +
+              (i + 1)
+          : "Empty holding tray " + (i + 1),
+      );
+    });
+    attr(
+      $("raw-steak"),
+      "aria-label",
+      "Drag " +
+        game.pantry.grill +
+        " to " +
+        (ingredientTarget(game.pantry.grill) === "binder"
+          ? "preparation board"
+          : "grill"),
+    );
+    attr(
+      $("leaves"),
+      "aria-label",
+      "Drag " + game.pantry.binder + " to preparation board",
+    );
+    const fishRecipe = game.pantry.grill === "fish";
+    prop($("recipe-hint"), "hidden", true);
+    html(
+      $("recipe-hint"),
+      game.held
+        ? icon(FOODS[game.held].raw) +
+            " › " +
+            icon(FOODS[game.held].station === "grill" ? "fire" : "bundle")
+        : fishRecipe
+          ? icon("fish") + " <span>Prep → Grill</span> " + icon("fire")
+          : "",
+    );
+    const owned = game.owned;
+    prop($("pantry"), "hidden", true);
+    const sources = unlockedIngredients(game);
+    for (const item of INGREDIENTS) {
+      const el = $(item.id),
+        visible = sources.includes(item);
+      prop(el, "hidden", !visible);
+      style(el, "width", Math.min(22, 92 / sources.length) + "%");
+      style(el, "height", "44px");
+      attr(el, "aria-label", "Tap or drag " + item.food);
+      toggle(
+        el,
+        "first-tap",
+        item.food === "steak" && game.round === 1 && !game.started,
+      );
+    }
+    prop($("hay"), "disabled", game.animalCounts[1] === 0 || !game.active);
+    attr($("hay"), "data-locked", String(game.animalCounts[1] === 0));
+    attr(
+      $("hay"),
+      "aria-label",
+      game.animalCounts[1] ? "Take hay" : "Hay · add zebras to unlock",
+    );
+    const water = game.orders[game.station],
+      pond = hasPond(game.station),
+      value = pond ? water.waterClean : water.waterLevel;
+    prop($("water-care"), "hidden", game.mode !== "playing" || game.travel > 0);
+    prop($("water-care"), "disabled", !game.active || water.waterTask > 0);
+    toggle($("water-care"), "needs-care", value < 0.35);
+    toggle($("water-care"), "working", water.waterTask > 0);
+    text($("water-value"), Math.round(value * 100) + "%");
+    text(
+      $("water-action"),
+      water.waterTask > 0
+        ? pond
+          ? "Cleaning"
+          : "Filling"
+        : pond
+          ? "Clean pond"
+          : "Refill",
+    );
+    attr(
+      $("water-care"),
+      "aria-label",
+      (pond ? "Clean pond" : "Refill drinking water") +
+        ", " +
+        Math.round(value * 100) +
+        "%",
+    );
+    fillScale(
+      $("water-fill"),
+      water.waterTask > 0 ? 1 - water.waterTask / water.waterDuration : value,
+    );
+    toggle($("raw-steak"), "selected", game.held === game.pantry.grill);
+    toggle($("leaves"), "selected", game.held === game.pantry.binder);
+    orders.forEach(({ el, bubble, bar, patience, target, dot }, i) => {
+      const o = game.orders[i],
+        eating = !!o.feed,
+        isOwned = game.animalCounts[i] > 0,
+        mood = o.active ? moodFor(o.patience / o.maxPatience) : o.reaction,
+        symbol =
+          o.reactionLeft > 0
+            ? moodIcon(o.reaction)
+            : o.active
+              ? o.food
+              : "clock";
+      html(bubble, icon(symbol));
+      attr(bubble, "data-food", symbol);
+      prop(
+        el,
+        "hidden",
+        !isOwned || eating || (!o.active && o.reactionLeft === 0),
+      );
+      prop(target, "hidden", !isOwned);
+      prop(dot, "hidden", !isOwned);
+      attr(el, "data-mood", mood || "");
+      toggle(el, "neighbor", i !== game.station);
+      fillScale(bar, o.patience / o.maxPatience);
+      style(
+        bar,
+        "background",
+        mood === "show"
+          ? "linear-gradient(90deg,#ffe95b,#ffbd29)"
+          : mood === "happy"
+            ? "linear-gradient(90deg,#8bea53,#31bf58)"
+            : mood === "angry"
+              ? "#fa655f"
+              : "linear-gradient(90deg,#ffd85c,#f9943e)",
+      );
+      style(patience, "opacity", o.active ? "1" : "0");
+      toggle(dot, "active", i === game.station);
+      toggle(dot, "rat", !!game.rat && !game.rat.done && game.rat.station === i);
+      style(
+        dot,
+        "background",
+        o.dirty ? "#f76762" : o.active ? "#ffd440" : "#8adcb1",
+      );
+      const a = (owned.indexOf(i) / owned.length) * Math.PI * 2;
+      style(dot, "left", percent(0.5 + 0.34 * Math.sin(a)));
+      style(dot, "top", percent(0.5 - 0.34 * Math.cos(a)));
+      style(dot, "right", "auto");
+      style(dot, "bottom", "auto");
+    });
+    syncLive();
+    const o = game.orders[game.station];
+    prop($("audience"), "hidden", !o.dirty && o.visitors > 0.99);
+    html(
+      $("audience"),
+      icon("run") +
+        "<b>" +
+        Math.round(o.visitors * 100) +
+        "%</b><small>Income ×" +
+        (0.4 + 0.6 * o.visitors).toFixed(2) +
+        "</small>",
+    );
+    for (const id of ["left", "right"])
+      prop($(id), "disabled", game.travel > 0 || !game.active);
+    renderOverlay();
+    // Shop changes replace the overlay while the static 3D scene does not redraw.
+    if (
+      game.mode === "upgrades" &&
+      document.getElementById("mini-tram") !== positionedMapTram
+    )
+      layout();
+  }
+  // ---- 2.7 LiveOps HUD: ad extension, mini tram boxes, chef rat, event chips ----
+  const clockText = (ms) => {
+    const t = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  };
+  function syncLive() {
+    const live = game.meta?.live,
+      playing = game.mode === "playing";
+    if (!live) return;
+    prop($("extend-time"), "hidden", !game.canExtend);
+    text($("extend-left"), live.adsLeft + " left today");
+    // Food boxes ride as cars behind a tiny tram on the day track.
+    const n = live.boxCount;
+    html(
+      $("box-cars"),
+      n
+        ? Array.from({ length: Math.min(3, n) }, () => '<i class="car">' + icon("foodbox") + "</i>").join("") +
+            (n > 3 ? "<b>×" + n + "</b>" : "")
+        : "",
+    );
+    toggle($("box-tram"), "loaded", n > 0);
+    // The engine rides the day progress; its cars never fall off the start.
+    style($("box-tram"), "--p", percent(Math.min(1, game.elapsed / game.dayLength)));
+    prop($("box-tram"), "disabled", !n || !playing || game.inPrep);
+    // Event chips: never more than two at once.
+    const chips = [];
+    if (game.rat || live.michelinActive)
+      chips.push(
+        '<span class="live-chip chef">' + icon("chef") + "<b>" + clockText(live.d.michelin.endAt - live.now()) + "</b><small>Lv" + Math.min(5, live.d.michelin.level + 1) + "</small></span>",
+      );
+    if (live.schoolActive)
+      chips.push('<span class="live-chip candy">' + icon("lollipop") + "<b>" + live.d.school.candy + "</b></span>");
+    if (live.raceActive && chips.length < 2) {
+      const r = live.d.race;
+      chips.push(
+        '<span class="live-chip race">' + icon("race") + "<b>" + r.paws + "/" + B.live.race.targets[r.round] + "</b><small>#" + (live.standings().findIndex((x) => x.player) + 1) + "</small></span>",
+      );
+    }
+    html($("live-chips"), playing ? chips.slice(0, 2).join("") : "");
+    // Chef Rat order card.
+    const rat = game.rat,
+      ratEl = $("chef-rat");
+    prop(ratEl, "hidden", !playing || !rat || game.inPrep);
+    if (rat) {
+      text($("rat-level"), rat.done ? "✓" : "Lv" + (rat.level + 1));
+      const left = rat.dishes.length - rat.served.length;
+      html(
+        $("rat-dishes"),
+        rat.done
+          ? '<i class="done">' + icon("chef") + "</i>"
+          : '<i class="now">' + icon(rat.dishes[rat.served.length]) + "</i>" +
+              (left > 1 ? '<i class="next">?</i>' : "") +
+              '<span class="rat-count">' + rat.served.length + "/" + rat.dishes.length + "</span>",
+      );
+      toggle(ratEl, "here", rat.station === game.station);
+      toggle(ratEl, "done", rat.done);
+    }
+  }
+  function position(el, x, y, anchor = "-50%,-50%") {
+    style(el, "left", "0px");
+    style(el, "top", "0px");
+    style(
+      el,
+      "transform",
+      "translate3d(" +
+        (x * width).toFixed(2) +
+        "px," +
+        (y * height).toFixed(2) +
+        "px,0) translate(" +
+        anchor +
+        ")",
+    );
+  }
+  function layout() {
+    if (game.mode === "upgrades") {
+      const map = view.mapPositions(),
+        p = map.tram,
+        el = document.getElementById("mini-tram");
+      positionedMapTram = el;
+      if (el) {
+        style(el, "visibility", p?.visible ? "visible" : "hidden");
+        if (p) position(el, p.x, p.y);
+      }
+      const placed = [];
+      const sprites = [...(map.pens || []), p]
+        .filter((point) => point?.visible)
+        .map((point) => ({
+          x: point.x - 0.06,
+          y: point.y - 0.035,
+          w: 0.12,
+          h: 0.07,
+        }));
+      const overlap = (a, b) =>
+        Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+        Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      for (const z of map.zones) {
+        const label = document.getElementById("zone-" + z.id);
+        if (!label) continue;
+        style(label, "visibility", z.visible ? "visible" : "hidden");
+        if (!z.visible) continue;
+        let size = labelSizes.get(label);
+        if (!size || size.viewport !== width) {
+          size = {
+            w: label.offsetWidth / width,
+            h: label.offsetHeight / height,
+            viewport: width,
+          };
+          labelSizes.set(label, size);
+        }
+        const dy = z.y < 0.48 ? -0.05 : 0.05;
+        const candidates = [
+          [0, dy],
+          [0, -dy],
+          [-0.12, 0],
+          [0.12, 0],
+          [0, dy * 1.8],
+          [0, -dy * 1.8],
+        ];
+        let best = null;
+        for (let i = 0; i < candidates.length; i++) {
+          const [dx, offset] = candidates[i],
+            x = Math.max(
+              size.w / 2 + 0.03,
+              Math.min(0.97 - size.w / 2, z.x + dx),
+            ),
+            y = Math.max(0.29, Math.min(0.66, z.y + offset)),
+            rect = {
+              x: x - size.w / 2,
+              y: y - size.h / 2,
+              w: size.w,
+              h: size.h,
+            };
+          const score =
+            [...sprites, ...placed].reduce(
+              (sum, r) => sum + overlap(rect, r),
+              0,
+            ) *
+              10000 +
+            i;
+          if (!best || score < best.score) best = { x, y, rect, score };
+        }
+        placed.push(best.rect);
+        position(label, best.x, best.y);
+      }
+      const active = document.getElementById("zone-savanna");
+      if (active) {
+        style(active, "visibility", map.active.visible ? "visible" : "hidden");
+        if (map.active.visible) position(active, map.active.x, map.active.y);
+      }
+      return;
+    }
+    for (const { el, anchor } of anchors) {
+      const p = view.project(anchor);
+      style(el, "left", percent(p.x));
+      style(el, "top", percent(p.y));
+    }
+    const positions = view.orderPositions(),
+      targets = view.enclosurePositions();
+    const audience = new Map();
+    for (const el of $("effects").querySelectorAll("[data-effect-station]")) {
+      const station = Number(el.dataset.effectStation);
+      let p = positions[station];
+      if (el.dataset.effectVisitor !== undefined) {
+        if (!audience.has(station))
+          audience.set(station, view.audiencePositions(station));
+        p = audience.get(station)[Number(el.dataset.effectVisitor)];
+        style(el, "--to-x", `${(0.14 - p.x) * width}px`);
+        style(el, "--to-y", `${(0.052 - p.y) * height}px`);
+      }
+      // Keep the projected anchor separate from each effect's CSS transform animation.
+      // Otherwise coin-burst replaces translate3d and launches coins from screen (0, 0).
+      style(el, "left", "0px");
+      style(el, "top", "0px");
+      style(
+        el,
+        "translate",
+        `${(p.x * width).toFixed(2)}px ${((p.y + Number(el.dataset.effectOffset)) * height).toFixed(2)}px`,
+      );
+      style(el, "visibility", p.x < -0.15 || p.x > 1.15 ? "hidden" : "visible");
+    }
+    orders.forEach(({ el, target }, i) => {
+      const p = positions[i],
+        visible = game.animalCounts[i] > 0 && p.x > -0.14 && p.x < 1.14;
+      style(el, "visibility", visible ? "visible" : "hidden");
+      style(target, "visibility", visible ? "visible" : "hidden");
+      if (!visible) return;
+      position(
+        el,
+        Math.max(0.045, Math.min(0.955, p.x)),
+        Math.max(0.2, p.y),
+        "-50%,-100%",
+      );
+      style(el, "pointerEvents", game.travel > 0 ? "none" : "auto");
+      const a = targets[i];
+      position(target, Math.max(0.025, Math.min(0.975, a.x)), a.y);
+      style(target, "width", i === game.station ? "27%" : "13%");
+      style(target, "height", "18%");
+      prop(target, "disabled", !game.active || game.travel > 0);
+    });
+    const rat = game.rat;
+    if (rat) {
+      const p = positions[rat.station],
+        visible = p.x > -0.1 && p.x < 1.1 && game.travel === 0 && rat.station === game.station;
+      style($("chef-rat"), "visibility", visible ? "visible" : "hidden");
+      if (visible)
+        position($("chef-rat"), Math.max(0.2, Math.min(0.8, p.x + (p.x > 0.5 ? -0.3 : 0.3))), Math.max(0.24, p.y + 0.02), "-50%,-100%");
+    }
+    const live = game.meta?.live,
+      candyCount =
+        live && game.active && game.travel === 0 && game.mode === "playing"
+          ? live.pile(game.station)
+          : 0,
+      sweets = candyCount ? view.candyPositions(game, candyCount) : [];
+    while (candyButtons.length < sweets.length) {
+      const el = document.createElement("button");
+      el.className = "candy-target";
+      el.innerHTML = icon("lollipop");
+      el.setAttribute("aria-label", "Pick up lollipop");
+      $("candies").append(el);
+      candyButtons.push(el);
+    }
+    while (candyButtons.length > sweets.length) candyButtons.pop().remove();
+    sweets.forEach((p, k) => {
+      const el = candyButtons[k];
+      el.dataset.candy = k;
+      style(el, "--tilt", ((k * 47) % 70) - 35 + "deg");
+      // Keep every lollipop on screen and above the counter.
+      position(el, Math.max(0.07, Math.min(0.93, p.x)), Math.max(0.3, Math.min(0.6, p.y)));
+    });
+    const piles =
+      game.active && game.travel === 0 ? view.poopPositions(game) : [];
+    // Keep care controls in the HUD, clear of animal performances and cleanup targets.
+    position($("water-care"), 0.875, 0.255);
+    for (const [id, el] of poopButtons)
+      if (!piles.some((p) => p.id === id)) {
+        el.remove();
+        poopButtons.delete(id);
+      }
+    for (const p of piles) {
+      let el = poopButtons.get(p.id);
+      if (!el) {
+        el = document.createElement("button");
+        el.className = "poop-target";
+        el.dataset.poop = p.id;
+        $("poops").append(el);
+        poopButtons.set(p.id, el);
+      }
+      attr(el, "aria-label", "Clean poop, " + p.hits + " taps remaining");
+      text(el, p.hits);
+      position(el, p.x, p.y);
+    }
+  }
+  return {
+    sync,
+    layout,
+    resize() {
+      width = root.clientWidth;
+      height = root.clientHeight;
+      layout();
+    },
+    get writes() {
+      return writes;
+    },
+  };
+}

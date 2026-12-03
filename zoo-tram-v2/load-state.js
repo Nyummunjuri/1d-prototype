@@ -1,0 +1,62 @@
+import { icon } from "./icons.js";
+const completed = new Set();
+const failures = [];
+const total = 19; // Six animals + habitat kit + twelve audio downloads.
+const el = document.getElementById("loading");
+if (el)
+  el.innerHTML = `<h1>Zoo Tram</h1><p>A little kindness. A big adventure.</p><div class="loading-paw" aria-hidden="true">${icon("paw")}</div><b id="loading-percent" role="status">0%</b><div id="loading-actions" class="loading-actions"><button id="loading-start" class="loading-action" disabled>Loading your zoo…</button><button id="loading-new-game" class="loading-action secondary" hidden>New Game</button></div><section id="loading-confirm" class="loading-confirm" role="alertdialog" aria-modal="true" aria-labelledby="loading-confirm-title" aria-describedby="loading-confirm-detail" hidden><h2 id="loading-confirm-title">Start a new zoo?</h2><p id="loading-confirm-detail">Return to Day 1. This replaces your saved zoo, upgrades and rewards.</p><button id="loading-cancel" class="loading-action secondary">Cancel</button><button id="loading-confirm-new" class="loading-action">Start New Game</button></section>`;
+export function loaded(key) {
+  completed.add(key);
+  const p = Math.min(1, completed.size / total);
+  const label = document.getElementById("loading-percent");
+  if (label) label.textContent = Math.round(p * 100) + "%";
+}
+export function loadFailed(key, error) {
+  failures.push({ key, error });
+}
+export async function welcome(sound, testMode, {hasSave=false,onNewGame=()=>{}}={}) {
+  await Promise.all(sound.downloads);
+  if (failures.length)
+    throw new Error("Unable to load " + failures.map((f) => f.key).join(", "));
+  el?.classList.add("load-ready");
+  const button = document.getElementById("loading-start");
+  const actions = document.getElementById("loading-actions"),
+    newGame = document.getElementById("loading-new-game"),
+    confirm = document.getElementById("loading-confirm"),
+    cancel = document.getElementById("loading-cancel"),
+    confirmNew = document.getElementById("loading-confirm-new");
+  button.disabled = false;
+  button.textContent = hasSave ? "Continue" : "New Game";
+  newGame.hidden = !hasSave;
+  if (!testMode) {
+    const choice = await new Promise(resolve => {
+      const listeners = new AbortController();
+      const listen = (target,type,fn) => target.addEventListener(type,fn,{signal:listeners.signal});
+      const choose = action => {listeners.abort();resolve(action);};
+      const closeConfirm = () => {
+        confirm.hidden=true;actions.hidden=false;newGame.focus();
+      };
+      listen(button,'click',()=>choose(hasSave?'continue':'new'));
+      listen(newGame,'click',()=>{actions.hidden=true;confirm.hidden=false;cancel.focus();});
+      listen(cancel,'click',closeConfirm);
+      listen(confirmNew,'click',()=>choose('new'));
+      listen(el,'click',event=>{if(event.target===el&&!confirm.hidden)closeConfirm();});
+      listen(el,'keydown',event=>{
+        if(confirm.hidden)return;
+        if(event.key==='Escape'){event.preventDefault();closeConfirm();}
+        if(event.key==='Tab'){
+          event.preventDefault();(document.activeElement===cancel?confirmNew:cancel).focus();
+        }
+      });
+    });
+    button.disabled=newGame.disabled=confirmNew.disabled=cancel.disabled=true;
+    if(choice==='new')await onNewGame();
+  }
+  if (!testMode) {
+    await sound.unlock();
+    sound.updateMusic(true);
+  }
+  el?.classList.add("load-exit");
+  await new Promise((resolve) => setTimeout(resolve, testMode ? 0 : 400));
+  el?.remove();
+}

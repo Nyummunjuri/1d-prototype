@@ -1,0 +1,20 @@
+// One stable source per recipe. Scene, hit targets and drag use the same order.
+export const INGREDIENTS = [
+  { food: "steak", id: "raw-steak", symbol: "raw" },
+  { food: "chicken", id: "chicken-source", symbol: "raw-chicken" },
+  { food: "fish", id: "fish-source", symbol: "raw-fish" },
+  { food: "smoothie", id: "fruit-source", symbol: "fruit" },
+  { food: "leaves", id: "leaves", symbol: "leaves" },
+  { food: "vegetables", id: "vegetables-source", symbol: "vegetables" },
+  { food: "salad", id: "salad-source", symbol: "salad" },
+  { food: "hay", id: "hay", symbol: "hay" },
+];
+export const ingredientById = (id) =>
+  INGREDIENTS.find((item) => item.id === id);
+// Only dishes an owned animal can eat today appear on the counter.
+export const unlockedIngredients = (state) =>
+  INGREDIENTS.filter((item) =>
+    state.availableFoods
+      ? state.availableFoods.includes(item.food)
+      : false,
+  );

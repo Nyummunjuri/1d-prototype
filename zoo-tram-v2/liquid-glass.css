@@ -1,0 +1,69 @@
+/* Web interpretation of Apple's Liquid Glass: translucent controls over a vivid scene. */
+:root{
+  --glass-fill:linear-gradient(145deg,rgba(255,255,255,.37),rgba(241,250,255,.13) 42%,rgba(210,237,255,.23));
+  --glass-edge:rgba(255,255,255,.66);
+  --glass-shadow:0 6px 18px rgba(14,45,72,.14),0 1px 3px rgba(10,48,77,.08),inset 0 1.5px 1px rgba(255,255,255,.85),inset 1px 0 1px rgba(255,255,255,.34),inset 0 -1px 1px rgba(255,255,255,.4);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#153d59}
+.pill,.round,#minimap,.route-pips,.action-badge,.day-progress,.result-card{
+  background:var(--glass-fill);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(12px) saturate(1.55) brightness(1.08);
+  backdrop-filter:blur(12px) saturate(1.55) brightness(1.08);
+  color:#173c56;
+}
+.pill,.arrow,.big,.result-card{position:relative}
+.pill::before,.round::before,#minimap::before,.day-progress::before,.result-card::before{
+  content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(125deg,rgba(255,255,255,.28),transparent 32%,transparent 76%,rgba(255,255,255,.12));
+  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.24);
+}
+.pill{font-size:4.3cqw;letter-spacing:-.1cqw}
+.pill b{font-weight:650;text-shadow:0 1px 1px #ffffff40}
+.pill small{font-weight:500;color:#285775;opacity:.72}
+.pill svg{filter:drop-shadow(0 1px 1px #ffffff66)}
+.timer{font-size:3.9cqw}
+.round{transition:background .18s,scale .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s;color:#123953}
+.arrow{background:linear-gradient(140deg,#ffffff52,#e4f6ff13 55%,#ffffff33);border-color:#ffffffad;box-shadow:var(--glass-shadow);color:#fff}
+.arrow svg{filter:drop-shadow(0 1px 2px #173d7377)}
+.arrow svg path{stroke-width:6.5}
+.pause{opacity:1;background:linear-gradient(140deg,#ffffff69,#c0eaff20);color:#164865}
+.pause svg path{stroke-width:8}
+.round:hover{background:linear-gradient(140deg,#ffffff6b,#ffffff2a)}
+.round:active{transform:translateY(1px);scale:.94;box-shadow:0 2px 8px #163f6626,inset 0 1px 2px #ffffffb3}
+.round:focus-visible,.world-button:focus-visible,.order:focus-visible{outline:2px solid #fff;outline-offset:4px}
+#minimap{background:linear-gradient(145deg,#ffffff6b,#d3f3ff24);border-color:#ffffffab;box-shadow:var(--glass-shadow)}
+.map-track{stroke:#ffffffc4;stroke-width:5}.map-inner{fill:#65b97066;stroke:#ffffff80;stroke-width:2}
+.map-dot{border:1.5px solid #fff;box-shadow:0 1px 4px #17415b44}
+.map-dot.active{outline:2px solid #fff;outline-offset:3px}
+.route-pips{background:#ffffff40;border-color:#ffffff66;padding:1.5cqw 2.4cqw;box-shadow:0 2px 8px #214f6530,inset 0 1px 1px #ffffff66}
+.route-pips i{background:#ffffff80}.route-pips i.active{background:#fff;box-shadow:0 0 5px #ffffff80}
+.order{filter:drop-shadow(0 4px 6px #123e6125)}
+.order .bubble{
+  border:1px solid #ffffffb8;background:linear-gradient(145deg,#ffffffb8,#f2fbff66 70%,#ffffff88);
+  box-shadow:var(--glass-shadow);-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);
+}
+.order .bubble:after{background:#eefaffb3;border-right:1px solid #ffffff80;border-bottom:1px solid #ffffff80}
+.order svg{filter:drop-shadow(0 2px 1px #213a4f18)}
+.order.ready .bubble{box-shadow:0 0 0 2px #ffffffce,0 0 18px #80f97677,inset 0 1.5px 1px #ffffffce}
+.order.satisfied .bubble{background:linear-gradient(145deg,#ffffffa0,#caffdf60)}
+.order .patience{height:2.3cqw;border:1px solid #ffffffd0;background:#172e3a55;box-shadow:0 2px 5px #14384f22}
+.order.neighbor .patience{height:1.9cqw}
+.action-badge{background:linear-gradient(140deg,#ffffffbd,#ffffff5c);border-color:#ffffffbd;box-shadow:0 3px 8px #203e6126,inset 0 1px 1px #fff}
+.action-badge svg{width:68%;height:68%}
+.plate-button.filled .plate-badge{background:linear-gradient(#55dc8abf,#20b75a9e);backdrop-filter:blur(10px);border:1px solid #ffffffc4;box-shadow:0 3px 9px #163b5b33;font-weight:500}
+.cook-meter{border:1px solid #ffffffb0;background:#18364966;box-shadow:0 2px 6px #1a3c5c33}
+.day-progress{background:linear-gradient(145deg,#ffffffe0,#e4f7ff8c);font-size:2.9cqw;gap:1.3cqw;font-weight:550;border-color:#ffffffb8;box-shadow:var(--glass-shadow)}
+.day-progress b{font-weight:600}.progress-track{background:#2c6d9840;height:2cqw}.progress-track>i{background:#49cf65}
+.trash{opacity:1;color:#fff;background:#e4f7ff29}.trash svg{filter:drop-shadow(0 1px 1px #1d487344)}
+#overlay{background:#1741621c;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.result-card{background:linear-gradient(145deg,#ffffffc2,#dff3ffa1);border:1px solid #ffffffc4;backdrop-filter:blur(28px) saturate(1.5);border-radius:9cqw;box-shadow:0 20px 70px #0c2b4c40,inset 0 1px 2px #fff}
+.big{background:linear-gradient(145deg,#38c5f2a0,#178ce48a);color:#fff;border-color:#ffffffa0}
+#result-score{font-weight:650;letter-spacing:-.2cqw}
+@supports not (backdrop-filter:blur(1px)){
+  .pill,.round,#minimap,.route-pips,.action-badge,.day-progress,.result-card,.order .bubble{background:#eaf7fff0;color:#153d59}
+}
+@media(prefers-reduced-transparency:reduce){
+  .pill,.round,#minimap,.route-pips,.action-badge,.day-progress,.result-card,.order .bubble{background:#eef8ff;backdrop-filter:none;color:#153d59}
+}

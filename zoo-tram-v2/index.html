@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#a9c4a1" />
+  <title>Zoo Tram v2 · 3D Prototype</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E🦁%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./color-theme.css" />
+  <link rel="stylesheet" href="./liquid-glass.css" />
+  <link rel="stylesheet" href="./campaign.css" />
+  <link rel="stylesheet" href="./composition.css" />
+  <link rel="stylesheet" href="./interaction.css" />
+  <link rel="stylesheet" href="./expansion.css" />
+  <link rel="stylesheet" href="./journey.css" />
+</head>
+<body>
+  <main id="game" aria-label="Zoo Tram v2 3D cooking game">
+    <canvas id="scene" aria-label="3D zoo enclosure and tram kitchen"></canvas>
+    <div class="sun-wash" aria-hidden="true"></div>
+    <header class="hud">
+      <div class="pill coins" aria-label="Coins"><span data-icon="coin"></span><b id="coins">0</b></div>
+      <div class="pill timer" aria-label="Day time remaining"><span data-icon="sun"></span><b id="timer">1:30</b></div>
+      <div class="pill rating" aria-label="Collected stars"><span data-icon="star"></span><b id="rating">0</b></div>
+    </header>
+    <button id="pause" class="round pause" aria-label="Pause game"><span data-icon="pause"></span></button>
+    <button id="sound" class="round" aria-label="Mute sounds" aria-pressed="false"><span data-icon="sound"></span></button>
+    <div id="round-info" class="pill"><span data-icon="flag"></span><b id="round-number">1</b></div>
+    <nav id="minimap" role="button" tabindex="0" aria-label="Open enclosure destinations">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="31" class="map-track"/><circle cx="50" cy="50" r="22" class="map-inner"/><path d="M42 56V44Q50 38 58 44V56Z" fill="#e2a767"/><rect x="43" y="43" width="14" height="7" rx="2" fill="#fff2d0"/><circle cx="45" cy="58" r="3" fill="#71523b"/><circle cx="55" cy="58" r="3" fill="#71523b"/></svg>
+    </nav>
+    <div id="orders" aria-label="Animal orders"></div>
+    <div class="navigation">
+      <button id="left" class="round arrow" aria-label="Previous enclosure"><span data-icon="left"></span></button>
+      <div class="route-pips" aria-hidden="true"><i></i><i class="active"></i><i></i></div>
+      <button id="right" class="round arrow" aria-label="Next enclosure"><span data-icon="right"></span></button>
+    </div>
+    <div id="touch-targets">
+      <button id="raw-steak" class="world-button source-button" aria-label="Drag raw steak onto the grill"></button>
+      <button id="grill" class="world-button" aria-label="Grill steak"><span class="action-badge" data-icon="fire"></span><span id="cook-meter" class="cook-meter"><i></i></span></button>
+      <button id="chicken-source" class="world-button source-button" aria-label="Grill chicken"></button>
+      <button id="fish-source" class="world-button source-button" aria-label="Prepare fish"></button>
+      <button id="fruit-source" class="world-button source-button" aria-label="Blend a fruit smoothie"></button>
+      <button id="vegetables-source" class="world-button source-button" aria-label="Chop vegetables"></button>
+      <button id="salad-source" class="world-button source-button" aria-label="Prepare salad"></button>
+      <button id="leaves" class="world-button source-button" aria-label="Drag fresh leaves onto the binding board"></button>
+      <button id="binder" class="world-button" aria-label="Bind leaves"><span class="action-badge" data-icon="bundle"></span><span id="bind-meter" class="cook-meter"><i></i></span></button>
+      <button id="blender" class="world-button" aria-label="Blender"><span class="action-badge" data-icon="clock"></span><span id="blend-meter" class="cook-meter"><i></i></span></button>
+      <button id="hay" class="world-button source-button" aria-label="Click hay to serve or store in a tray"></button>
+      <button id="plate-0" class="world-button plate-button" aria-label="Serve first holding tray"><span class="plate-badge">1</span></button>
+      <button id="plate-1" class="world-button plate-button" aria-label="Serve second holding tray"><span class="plate-badge">2</span></button>
+      <button id="plate-2" class="world-button plate-button" aria-label="Serve third holding tray"><span class="plate-badge">3</span></button>
+      <button id="plate-3" class="world-button plate-button" aria-label="Serve fourth holding tray"><span class="plate-badge">4</span></button>
+    </div>
+    <div id="prep-banner" hidden><div><b>Prep time</b><span id="prep-left">0:15</span></div><small>Cook ahead · fill your trays</small><button id="prep-go" aria-label="Leave the depot now">Go!</button></div>
+    <div id="day-badge" hidden></div>
+    <div id="active-boost" hidden></div>
+    <div id="recipe-hint" aria-hidden="true"></div>
+    <div id="poops"></div>
+    <div id="candies"></div>
+    <div id="chef-rat" hidden><span class="rat-art" data-icon="rat"></span><div class="rat-order"><b id="rat-level">Lv1</b><div id="rat-dishes"></div></div></div>
+    <div id="live-chips"></div>
+    <button id="extend-time" hidden aria-label="Watch an ad for one more minute"><span data-icon="ad"></span><b>+1:00</b><small id="extend-left">5 left</small></button>
+    <div id="audience" class="pill" hidden></div>
+    <button id="water-care" aria-label="Refill drinking water"><span data-icon="water"></span><b id="water-value">100%</b><small id="water-action">Refill</small><i><em id="water-fill"></em></i></button>
+    <div class="day-progress" aria-label="Meals served"><span data-icon="paw"></span><b id="served">0</b><div class="progress-track"><i id="progress-fill"></i><span data-icon="clock"></span><button id="box-tram" aria-label="Food boxes on the mini tram"><span class="mini-cars" id="box-cars"></span><span class="mini-engine" data-icon="tram"></span></button></div></div>
+    <button id="trash" class="round trash" aria-label="Drag chosen food here to discard"><span data-icon="trash"></span></button>
+    <button id="pantry" class="round" aria-label="Choose unlocked ingredients" hidden><span data-icon="bundle"></span></button>
+    <div id="food-picker" hidden></div><div id="notice" role="status" hidden></div>
+    <div id="effects" aria-hidden="true"></div>
+    <div id="overlay" hidden>
+      <div class="result-card" id="overlay-card"></div>
+    </div>
+    <div id="loading" aria-label="Loading 3D game"><span data-icon="paw"></span><i></i></div>
+    <p id="error" hidden>Unable to load the 3D scene. Enable WebGL in Chrome or Edge and reload.</p>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

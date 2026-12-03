@@ -1,0 +1,25 @@
+/* Soft clay-world palette. Liquid Glass controls keep their established contrast. */
+body{background:radial-gradient(ellipse at 48% 28%,#a5e5ff 0,#389ac8 48%,#225b82 100%);color:#244765}
+#game{background:#56c7ff;box-shadow:0 20px 100px #12355577}
+.sun-wash{background:none}
+.pill{border-color:#fff;background:linear-gradient(#fff,#e8f6ff);box-shadow:0 1cqw 0 #155b8d55,0 1.2cqw 3cqw #124f6f33,inset 0 -.5cqw .7cqw #b4dcef55}
+.pill b{text-shadow:0 1px #fff}.rating small{color:#36709e;opacity:.7}
+.round{border-color:#fff;border-bottom-color:#cfdfeb;background:linear-gradient(145deg,#fff 15%,#e6f2fc 85%);color:#2268a0;box-shadow:0 1cqw 0 #164b7655,0 1.5cqw 3cqw #163d5a33,inset 0 .7cqw 1.2cqw #fff}
+.round:active{box-shadow:0 0 0 #164b7655,inset 0 .4cqw 1cqw #759bbb55}
+.arrow{background:linear-gradient(155deg,#ff6256,#ed2b32 75%);border-color:#fff;border-bottom-color:#b91829;color:#fff;box-shadow:0 1.1cqw 0 #b51a2b,0 1.7cqw 3cqw #77233344,inset 0 .8cqw 1cqw #ff8d7566}
+.pause{background:linear-gradient(#39b3fa,#087bd9);color:#fff;border-bottom-color:#0860a6;opacity:1}
+#minimap{background:#f5fcffef;border-color:#fff;box-shadow:0 1cqw 0 #1876a566,0 2cqw 4cqw #25628733}
+.map-track{stroke:#5599c3}.map-inner{fill:#68cc60;stroke:#fff}.map-dot{border-color:#fff;background:#39cd4b;box-shadow:0 1px 2px #14553d66}.map-dot.active{outline-color:#f64b36}.map-dot.urgent{background:#ffad21}.map-dot.satisfied{background:#26afd8}
+.route-pips{background:#ffffffd9;border-color:#fff;box-shadow:0 .5cqw 1cqw #234f761f}.route-pips i{background:#9cc4da}.route-pips i.active{background:#ed3940}
+.order{filter:drop-shadow(0 1cqw 1cqw #1c527c33)}
+.order .bubble{border-color:#fff;background:linear-gradient(155deg,#fff,#edf8ff);box-shadow:inset 0 -3px 0 #cce3ef}.order .bubble:after{background:#edf8ff}
+.order .patience{border-color:#fff;background:#22617f;box-shadow:0 .5cqw 0 #24536b44}
+.order.ready .bubble{box-shadow:0 0 0 1cqw #62e34ebb,inset 0 -3px 0 #c9ecd2}.order.satisfied .bubble{background:#e2ffed}
+.action-badge{border-color:#fff;background:#fff;box-shadow:0 .7cqw 1cqw #21465c33}
+.cook-meter{border-color:#fff;background:#264559}.cook-meter i{background:#45d34a}
+.plate-badge{color:#275781}.plate-button.filled .plate-badge{background:#22b94a;border-color:#fff;color:#fff}
+.day-progress{background:#fffffff2;border-color:#fff;box-shadow:0 .6cqw 0 #194e9b66}.progress-track{background:#bad7e8}.progress-track>i{background:#45ce42}
+.trash{opacity:.95}.float-effect{color:#fff;text-shadow:0 2px 0 #27608e}
+#overlay{background:#154e844f}.result-card{border-color:#fff;background:linear-gradient(#fff,#ddf2ff);box-shadow:0 3cqw 0 #146caf66,0 6cqw 12cqw #173b6a55}.big{background:linear-gradient(#60da50,#20ab42);border-color:#fff;color:#fff}
+#loading{background:#e5f7ff}#loading i{border-color:#9bcfe5;border-top-color:#138ee1}
+.hint-ring{box-shadow:inset 0 0 0 2px #b9edff88}
