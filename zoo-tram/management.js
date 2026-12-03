@@ -38,6 +38,7 @@
   function body(tab) {
     const {data,save,game}=zt;
     if(tab==='animals') {
+      if(game.manageSelection==='robot')return heading('Park care','Automatic cleaning for your whole zoo.')+upgradeTicket(data.UPGRADES.find(u=>u.id==='robot'));
       if(game.manageSelection==='polar')return heading('Polar expansion','Your next destination.')+ticketLayout(img('icon_lock'),'A snowy new home','This zone is coming in a future update.',`<div class="z-progress"><span>${save.stars} / ${data.ZONES[1].needStars} stars</span><progress class="z-zone-progress" value="${Math.min(save.stars,data.ZONES[1].needStars)}" max="${data.ZONES[1].needStars}"></progress></div>`,moneyButton('polar','polar',null,true,'SOON'),'data-zone="polar"');
       if(game.manageSelection==='expand')return heading('A new home','Choose an animal to expand your zoo.')+`<div class="z-adoption-list">${data.ZONES[0].pool.filter(d=>!save.owned.includes(d.animal)).map(adoptionTicket).join('')}</div>`;
       const d=data.ZONES[0].pool.find(d=>d.animal===game.manageSelection),n=save.herd[d.animal]||1,cost=zt.Economy.herdCost(d),full=cost==null;
@@ -45,6 +46,10 @@
     }
     const upgrades=data.UPGRADES.filter(u=>tab==='kitchen'?['kitchen','prep'].includes(u.tab):u.tab==='tram');
     return heading(tab==='kitchen'?'Kitchen upgrades':'Tram upgrades',tab==='kitchen'?'Prepare more meals. Keep service moving.':'Reach your animals and serve them faster.')+`<div class="z-upgrade-list">${upgrades.map(upgradeTicket).join('')}</div>`;
+  }
+  function robotShortcut() {
+    const level=zt.save.up.robot,selected=zt.game.manageTab==='animals'&&zt.game.manageSelection==='robot';
+    return `<div class="z-park-tools"><button class="z-robot-shortcut ${selected?'is-selected':''}" data-action="robot" aria-label="Cleaning robot" aria-pressed="${selected}">${img('char_robot')}<span class="z-robot-copy"><strong>Cleaning robot</strong><small>${level?'Auto cleaning enabled':'Automatic zoo cleaning'}</small></span><span class="z-robot-status">${level?'Lv. '+level:'View'} <span aria-hidden="true">›</span></span></button></div>`;
   }
   function overview() {
     const {save,data,game}=zt;
@@ -59,7 +64,7 @@
   }
   function render() {
     const {save,game}=zt,tab=game.manageTab||'animals',oldScroll=panel.querySelector('.z-scroll'),oldTop=oldScroll?.scrollTop||0;
-    panel.innerHTML=`<div class="z-shell"><div class="z-scroll"><header class="z-head"><div class="z-head-top"><span class="z-brand">ZOO TRAM</span><button class="z-sound" data-action="mute" aria-label="${save.muted?'Unmute sound':'Mute sound'}">${img(save.muted?'btn_sound_off':'btn_sound')}</button></div><div class="z-title-row"><h1>Your zoo</h1><div class="z-wallet"><span class="z-counter" aria-label="${save.coins} coins">${coin()}${number(save.coins)}</span><span class="z-counter" aria-label="${save.stars} stars">${img('icon_star')}${number(save.stars)}</span></div></div></header>${overview()}<nav class="z-tabs" role="tablist" aria-label="Manage your zoo">${[['animals','Zoo'],['kitchen','Kitchen'],['tram','Tram']].map(([id,label])=>`<button class="z-tab" role="tab" id="tab-${id}" aria-selected="${id===tab}" aria-controls="z-tabpanel" tabindex="${id===tab?0:-1}" data-action="tab" data-id="${id}">${id==='tram'?tramArt():img(id==='animals'?'char_lion_happy':'station_grill')}<span>${label}</span></button>`).join('')}</nav><main class="z-body" id="z-tabpanel" role="tabpanel" aria-labelledby="tab-${tab}">${body(tab)}</main></div><footer class="z-footer"><button class="z-btn z-primary" data-action="start">Start Day ${save.day+1}<span aria-hidden="true">→</span></button></footer></div>`;
+    panel.innerHTML=`<div class="z-shell"><div class="z-scroll"><header class="z-head"><div class="z-head-top"><span class="z-brand">ZOO TRAM</span><button class="z-sound" data-action="mute" aria-label="${save.muted?'Unmute sound':'Mute sound'}">${img(save.muted?'btn_sound_off':'btn_sound')}</button></div><div class="z-title-row"><h1>Your zoo</h1><div class="z-wallet"><span class="z-counter" aria-label="${save.coins} coins">${coin()}${number(save.coins)}</span><span class="z-counter" aria-label="${save.stars} stars">${img('icon_star')}${number(save.stars)}</span></div></div></header>${overview()}${robotShortcut()}<nav class="z-tabs" role="tablist" aria-label="Manage your zoo">${[['animals','Zoo'],['kitchen','Kitchen'],['tram','Tram']].map(([id,label])=>`<button class="z-tab" role="tab" id="tab-${id}" aria-selected="${id===tab}" aria-controls="z-tabpanel" tabindex="${id===tab?0:-1}" data-action="tab" data-id="${id}">${id==='tram'?tramArt():img(id==='animals'?'char_lion_happy':'station_grill')}<span>${label}</span></button>`).join('')}</nav><main class="z-body" id="z-tabpanel" role="tabpanel" aria-labelledby="tab-${tab}">${body(tab)}</main></div><footer class="z-footer"><button class="z-btn z-primary" data-action="start">Start Day ${save.day+1}<span aria-hidden="true">→</span></button></footer></div>`;
     panel.querySelector('.z-scroll').scrollTop=oldTop;
     signature=stateSignature();
   }
@@ -76,6 +81,7 @@
     if(action==='enclosure'){zt.game.manageTab='animals';zt.game.manageSelection=id;}
     if(action==='polar'){zt.game.manageTab='animals';zt.game.manageSelection='polar';}
     if(action==='expand'){zt.game.manageTab='animals';zt.game.manageSelection='expand';}
+    if(action==='robot'){zt.game.manageTab='animals';zt.game.manageSelection='robot';}
     if(action==='grow')zt.Economy.grow(zt.data.ZONES[0].pool.find(d=>d.animal===id));
     let adopted=false;
     if(action==='adopt'&&zt.Economy.adopt(zt.data.ZONES[0].pool.find(d=>d.animal===id))){zt.game.manageSelection=id;adopted=true;}
@@ -85,7 +91,7 @@
     signature='';
     zt.wake();
     if(adopted||(action==='tab'&&id==='animals')){render();panel.querySelector('.z-scroll').scrollTop=0;}
-    else if(['enclosure','expand','tab','polar'].includes(action)){render();revealDetails();}
+    else if(['enclosure','expand','tab','polar','robot'].includes(action)){render();revealDetails();}
   });
   panel.addEventListener('keydown',e=>{
     if(!e.target.matches('[role="tab"]')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -95,7 +101,7 @@
   window.__ZooManagement={sync(z){
     if(!z)return false;zt=z;const active=z.game.state==='manage';panel.hidden=!active;if(!active)return false;
     if(!z.game.manageTab)z.game.manageTab='animals';
-    if(!['expand','polar'].includes(z.game.manageSelection)&&!z.save.owned.includes(z.game.manageSelection))z.game.manageSelection=z.save.owned[0];
+    if(!['expand','polar','robot'].includes(z.game.manageSelection)&&!z.save.owned.includes(z.game.manageSelection))z.game.manageSelection=z.save.owned[0];
     if(z.game.manageSelection==='expand'&&z.save.owned.length>=z.data.ZONES[0].maxCages)z.game.manageSelection=z.save.owned[0];
     const next=stateSignature();
     if(next!==signature){signature=next;render();}return true;
