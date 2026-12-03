@@ -343,18 +343,36 @@ function drawAnimal(ctx, id, x, y, o) {
   }
   ctx.restore();
 }
-/* round animal-head icon (summary, map) */
+/* Full-sprite head centres and crop radii in design pixels. The original rig
+   uses m.icon; its head positions differ from the replacement PNG artwork. */
+const SPRITE_PORTRAITS = {
+  lion: [67.5, 52, 55],
+  giraffe: [49, 78, 57],
+  zebra: [52, 37, 37],
+  hyrax: [30, 23, 25],
+  capybara: [56.5, 39, 40],
+  hippo: [70, 44, 56],
+};
+/* round animal-head icon (summary, map, enclosure status strip) */
 function drawIcon(ctx, animal, x, y, r, frame = 'happy') {
   const m = meta(ANIMALS[animal].art), [cx, cy, s] = m.icon;
+  const sprite = imgFor(m.id, normFrame(m, frame));
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#fff3d6'; ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke(); ctx.clip();
+  ctx.save(); ctx.clip();
   const sc = s * r / 24;
-  if (imgFor(m.id, normFrame(m, frame))) drawArt(ctx, m.id, x, y, { scale: sc, anchor: [cx, cy], frame });
+  if (sprite) {
+    const [hx, hy, radius] = SPRITE_PORTRAITS[animal];
+    drawArt(ctx, m.id, x, y, { scale: (r - 1.25) / radius, anchor: [hx, hy], frame });
+  }
   else {
     drawArt(ctx, m.id + '__body', x, y, { scale: sc, anchor: [cx, cy] });
     drawArt(ctx, m.id + '__head', x, y, { scale: sc, anchor: [cx, cy], frame });
   }
+  ctx.restore();
+  // Keep the circular outline intact instead of letting sprite pixels cover it.
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
   ctx.restore();
 }
 function loadManifest() {
