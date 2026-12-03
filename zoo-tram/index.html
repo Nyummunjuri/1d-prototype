@@ -1435,7 +1435,7 @@ function edgeTab(c, x, side) {
   else if (dirtOf(c) >= 2) { drawArt(ctx, 'bubble_order', x, EDGE_Y, { scale: 0.72 }); drawArt(ctx, 'deco_poop', x, EDGE_Y - 18, { frame: 'lvl2', scale: 0.6 }); }
 }
 
-/* The same timer attachment is used on the upgrade ticket and the bought grill. */
+/* Timer badge for the upgrade ticket; the in-game grill keeps its original art. */
 function drawGrillTimer(c, x, y, width = 40) {
   c.save(); c.translate(x, y); c.scale(width / 40, width / 40);
   c.lineWidth = 2; c.strokeStyle = P.ink; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -1482,6 +1482,7 @@ function drawKitchen() {
   // grill
   const g = KL.grill;
   drawArt(ctx, 'station_grill', g.x + shakeX('grill'), g.y, { scale: g.sc });
+  if (save.up.autogrill) drawArt(ctx, 'icon_auto', g.x + g.dw - 8, g.y + 6, { rot: T * 2 });
   for (let i = 0; i < 2; i++) {
     const it = run.grill[i], [gx, gy] = grillSlot(i), sx = gx + shakeX('grill') + shakeX('grill' + i), r = 26 * g.sc;
     if (it) {
@@ -1493,7 +1494,6 @@ function drawKitchen() {
     }
     if (play) hit('grill' + i, g.bx + (i ? g.bw / 2 : 0), ROW_A, g.bw / 2, 80, () => Kitchen.tapGrill(i));
   }
-  if (save.up.autogrill) drawGrillTimer(ctx, g.x + shakeX('grill') + g.dw - 25, g.y - 12, 28);
   // boards
   run.boards.forEach((b, i) => {
     const s = KL['board' + i], sh = shakeX('board') + shakeX('board' + i);
