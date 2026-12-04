@@ -1,0 +1,13 @@
+{
+  "packs": [
+    { "id": "iap_starter",    "w": 1200, "h": 800, "layers": ["bg", "char", "items", "fx"], "use": "Starter pack card in the shop",   "brief": "A proud lion wearing a crown stands beside an open treasure chest; coins and gems spill out." },
+    { "id": "iap_food_boxes", "w": 1200, "h": 800, "layers": ["bg", "char", "items", "fx"], "use": "Food boxes card in the shop",     "brief": "A chef mouse presents five colourful food boxes stacked in front of it." },
+    { "id": "iap_remove_ads", "w": 1200, "h": 800, "layers": ["bg", "char", "items", "fx"], "use": "Remove-ads card in the shop",     "brief": "A relaxed giraffe holds a golden VIP ticket; a small tram waits behind it." },
+    { "id": "iap_candy",      "w": 1200, "h": 800, "layers": ["bg", "char", "items", "fx"], "use": "Candy card in the shop",          "brief": "Animal school kids cheer around two giant swirly lollipops." },
+    { "id": "iap_gems30",     "w": 512,  "h": 512, "layers": ["bg", "items", "fx"],         "use": "30 gems icon in the shop",        "brief": "A small handful of three gems." },
+    { "id": "iap_gems50",     "w": 512,  "h": 512, "layers": ["bg", "items", "fx"],         "use": "50 gems icon in the shop",        "brief": "A small pile of gems." },
+    { "id": "iap_gems110",    "w": 512,  "h": 512, "layers": ["bg", "items", "fx"],         "use": "110 gems icon in the shop",       "brief": "A pouch overflowing with gems." },
+    { "id": "iap_gems260",    "w": 512,  "h": 512, "layers": ["bg", "items", "fx"],         "use": "260 gems icon in the shop",       "brief": "A bucket full of gems." },
+    { "id": "iap_gems550",    "w": 512,  "h": 512, "layers": ["bg", "items", "fx"],         "use": "550 gems icon in the shop",       "brief": "A big treasure chest packed with gems." }
+  ]
+}
