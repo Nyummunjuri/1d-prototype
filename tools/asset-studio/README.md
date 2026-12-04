@@ -1,7 +1,7 @@
 # Asset Studio V.3 (ตัวกลาง ใช้ได้ทุกเกม)
 
 เปิดไฟล์ `asset-studio-v3.html` ด้วย **Chrome หรือ Edge** (ดับเบิลคลิกได้เลย ไม่ต้องติดตั้ง)
-ต้องมี `jszip.min.js` อยู่ข้างกัน
+เก็บโฟลเดอร์นี้ทั้งชุด: `jszip.min.js`, `studio-workflow.js` และ `vendor/` ต้องอยู่ข้าง HTML ตามเดิม ไม่ต้องรัน npm เพื่อใช้งาน (3D bundle โหลดเมื่อใช้ครั้งแรกจากไฟล์ในเครื่อง)
 
 ## แท็บ
 1. **Style & Refs** – รูปอ้างอิงสไตล์ / กลุ่มตัวละคร / สกรีนช็อต
@@ -34,6 +34,29 @@ Export ได้ zip ที่มีโฟลเดอร์ `assets/` → ก�
 
 ไฟล์งานสำรอง: Export → Download backup (.studio) เปิดกลับได้จากหน้า Open
 
+## แก้ไข 2026-12-04 — import contract
+
+- ZIP เก็บ canvas/pivot/9-slice, frame/part และ texture alpha/role/color space ครบ; HTML เรียก `renderTexture()` แล้ว
+- ตรวจ ID ซ้ำ ไฟล์หาย path/metadata และภาพเสียก่อนแทน session; หน้า Open แสดงรายการผิดพลาดค้างให้อ่าน
+- โมเดลที่มีแค่ warning กดรับทราบและอนุมัติ export ได้; error ยังถูกบล็อก
+- `pack.json` เก็บ metadata ของชิ้นภาพสำหรับเปิด ZIP กลับ; `.studio` เก็บงานครบพร้อม versions เหมือนเดิม
+- Runtime manifest ยังเป็น key → relative path ตามเดิม ไม่ต้องเปลี่ยนเกมเพราะ patch นี้
+
+สำรองก่อนแก้: `backups/25691204-172937-import-contract-fix/` (HTML, spec, README)
+รายงานและวิธีย้อนกลับ: `IMPORT-CONTRACT-FIX-2026-12-04.md`
+
 ## สกิล asset-ready-prototype
 อยู่ในโฟลเดอร์ `skill/` วิธีติดตั้งสำหรับ AI อยู่ใน `INSTALL-SKILL.md`
 แอป Claude: เพิ่มไฟล์ `asset-ready-prototype.skill` ที่ Settings → Skills
+
+## Review workflow — 2026-12-04
+
+- **Models → Open live 3D preview**: หมุน/ซูม, turntable, เล่น clip/pause/speed, skeleton/bounds/wireframe และเทียบ reference/candidate; **Model contract** กำหนด parent, skin/material, rig และ LOD requirements
+- **Assets → เปิดชิ้น texture → Texture / UV / protected regions**: tile/alpha preview, ผูก material/model, ดู UV และลากกรอบที่ต้องรักษาจากภาพเดิมเวลา export
+- **Assets → Usage / split ID**: ตรวจจุดใช้ภาพและแยกเฉพาะ slots ไป ID ใหม่; ส่ง binding plan ให้ฝั่งเกม ไม่แก้เกมเอง
+- **Open → Merge game ZIP into current work**: ดู conflicts ก่อนเลือก Keep หรือ Update source; เก็บ versions และ source history; Cancel ไม่เปลี่ยนงาน
+- **Export → Changed images since last export**: เลือกภาพที่เนื้อหาเปลี่ยน; selected export ส่ง versions เฉพาะชิ้นที่เลือก; backup deduplicate ภาพซ้ำตาม hash
+- **Export → Game integration / receipts**: นำเข้า receipt ของ export เดียวกัน ดู imported/bound/loaded/fallback/failed แยกจาก Studio approval
+
+วิธีใช้/ผลทดสอบ/ขอบเขต: [REVIEW-WORKFLOW-2026-12-04.md](REVIEW-WORKFLOW-2026-12-04.md)
+ผู้ดูแลแก้ `src/studio-3d.js` แล้วรัน `npm ci` และ `npm run build` เพื่อสร้าง `vendor/studio-3d.js`; ไม่ต้องติดตั้ง dependency ในโปรเจกต์เกม

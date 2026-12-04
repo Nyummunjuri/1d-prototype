@@ -1,0 +1,14 @@
+{
+  "name": "asset-studio-tools",
+  "version": "3.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "three": "0.187.0"
+  }
+}

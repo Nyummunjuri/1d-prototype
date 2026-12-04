@@ -30,6 +30,15 @@ manifest.json
   "textures": [ { "id", "file", "w", "h", "use" } ],
   "screens":  [ { "name", "file": "screens/<name>.png" } ] }
 Every "file" is a path inside the zip. Leave out a section the game does not have.
+Optional asset metadata: preserveCanvas (defaults true for game exports), anchor:[x,y],
+nine:[top,right,bottom,left], scale (defaults 1), parentId (alias parent), kind:"frame"|"part", label.
+Parent references a root asset id, never a Studio session key. Explicit null keeps a piece independent.
+Textures also accept transparent (defaults true), role (e.g. color, normal, mask, lightmap), colorSpace.
+Keep texture dimensions and UV layout. Color space is retained metadata, not an automatic conversion.
+IDs must be unique across assets/textures/packs/models. All declared files must exist, with relative
+paths and no .. segments. Invalid entries stop the import before replacing current work.
+The runtime assets/manifest.json remains key -> relative path. Studio's pack.json stores piece metadata;
+use .studio for full editable sessions, versions, packs and models.
 
 What goes in
 - assets: every 2D piece the game draws (UI, icons, sprites), each alone on a transparent
@@ -124,3 +133,67 @@ _versions/<id>/…                 every version, mask and prompt (PNG) — not 
   (`Head`, `EyeL`, `EyeR`, `ArmL`, `ArmR`, `LegL`, `LegR`, `Tail`, `Mane`, `Hat`, `MouthAt` …)
   as separate nodes — put them in `nodes` so Studio can refuse a file that would not animate.
 - View pictures and their restyled versions are concept art (`_concepts/`), never loaded by the game.
+
+## 4. Import compatibility and metadata (2026-12-04 fix)
+
+- `parentId` / `parent` is optional. Supply `kind` (`frame` or `part`) when a parent is set. Explicit relationships take precedence over filename inference. One root plus children is supported; nested or cyclic groups are rejected. Old `<id>_<pose>` inference remains; `<id>__<part>` is also recognised.
+- `anchor` uses logical box coordinates; `nine` is `[top,right,bottom,left]`. Positive `scale` multiplies `w/h` for Game size export. Existing ZIPs keep scale 1 unless supplied; HTML ART render uses scale 2 as before. Import does not infer a new export size from source pixels.
+- Game-export ZIP images and HTML textures preserve their canvas by default. Explicit `preserveCanvas:false` is honoured. Legacy flat packs and stored `.studio` values retain their previous defaults.
+- `transparent`, `role`, `colorSpace`, `isTexture`, canvas/pivot/9-slice and frame/part labels persist in `.studio` and `pack.json` pieces. A selected child exported without its parent opens as a standalone piece and retains `sourceParentId`. This is not automatic merging into another session.
+- ZIP import checks IDs, fields, paths, file presence and image decoding before replacing current work. Open displays an error report for failures. IDs use letters/numbers followed by letters/numbers/underscore/hyphen/dot; reserved prototype keys are refused. Invalid JSON does not silently become an image pack.
+- The runtime `assets/manifest.json` format is unchanged. Export refuses duplicate keys across image, pack and model outputs. Reopening an exported ZIP restores piece metadata; `.studio` remains the full-fidelity editable project format.
+- HTML supports `__MODELS.textures` with `renderTexture(id)` returning a PNG data URL, including `list:[]` with textures only. Texture role/color space appear in review; known data texture roles show a repaint warning. Studio does not validate UV/material semantics or convert color space.
+- Warning-only GLBs show **Acknowledge warnings & approve**. Missing required nodes/clips, missing mesh or excess triangles still prevent approval/export. This is the existing model check, not a complete glTF/rig validator.
+
+## 5. Review workflow fields and receipts (additive, 2026-12-04)
+
+The current implementation also validates binary glTF with the Khronos validator and decodes it with Three.js. File/contract checks are separate from in-game verification. Legacy reference GLBs may contain errors and are retained for comparison; invalid candidates are blocked. Cached backup model checks must be rerun before export.
+
+Optional image/texture fields:
+
+```json
+{
+  "uses": [{"slot":"care.treat.icon","source":"src/ui/care.js","kind":"image"}],
+  "sourceHash":"sha256 of original game source bytes",
+  "sourcePixels":[512,512],
+  "textureBindings":[{"modelId":"char_alpaca","material":"Body","slot":"map","uvSet":0}],
+  "protectedRegions":[{"x":0,"y":0,"w":0.25,"h":1}]
+}
+```
+
+- `w/h` are the canonical logical box. `sourcePixels` describe the input image; Game size export uses `w * scale` and `h * scale`. ZIP scale defaults 1; HTML ART render remains scale 2.
+- Protected regions use normalized coordinates. Export composites the original pixels into these rectangles after fitting; it does not rely on AI following a mask. The preview never writes into GLB materials. UV overlay follows glTF's top-left texture convention and the declared UV set.
+- Uses are declared integration slots, not an assertion that Studio found every code reference. Split creates a new stable ID and a pending `{from,to,slots,status}` plan. The original bindings are retained until the game integrates the plan.
+
+Optional model `contract`:
+
+```json
+{
+  "parents":{"Head":"Root"}, "skinCount":1,
+  "materials":["Body"], "materialBindings":[{"node":"BodyMesh","material":"Body"}],
+  "preserveRig":true, "feetY":0, "tolerance":0.01,
+  "units":"metres", "up":"+Y", "forward":"+Z", "pivot":"feet",
+  "lodGroup":"alpaca", "lodNodes":["Root","Head"],
+  "customValidator":"game harness: fur and code animation"
+}
+```
+
+`preserveRig` compares named hierarchy/transforms and inverse bind matrices/joint lists to the imported reference. Geometry world bounds include transforms. Unit/orientation/pivot declarations are checked against `asset.extras.studio`; unknown semantics and custom game validators remain explicit warnings, not guessed facts. The renderer supports its bundled glTF features; decoder-dependent extensions without a bundled decoder report an error.
+
+Studio export adds `studio-handoff.json` (outside `assets/`) with `schemaVersion:1`, game, unique exportId, files `{id,path,sha256,bytes}` and bindingPlans. Runtime `assets/manifest.json` is unchanged.
+
+Game adapter receipt:
+
+```json
+{
+  "schemaVersion":1, "game":"D3-Alpaca go", "exportId":"matching export id",
+  "items":[{"id":"ui_coin","sha256":"exported file hash","status":"loaded",
+    "runtimePath":"img/ui/coin.webp","runtimeSHA256":"converted runtime file hash",
+    "evidence":{"path":"img/ui/coin.webp","sha256":"same runtime hash",
+      "screenshot":"output/after.png","beforeScreenshot":"output/before.png"}}]
+}
+```
+
+Status meanings: `imported` = files stored; `bound` = runtime binding written; `loaded` = actual game requested and decoded the applied bytes in the tested view; `fallback` = game adapter observed a fallback; `failed` = load/check failed. Studio rejects mismatching game/export ID/hash and loaded claims without matching runtime path/hash and screenshot evidence. A receipt covers the last exported files, not later unexported edits. The Alpaca adapter does not invent fallback status when it only observes a missing request.
+
+Merge import matches stable ID and compares source bytes/metadata. Missing IDs are not deleted. Conflicts default to Keep current work; Update source retains versions, stores prior image source metadata and clears approval for review. Packs retain their existing composition when source art changes; model replacements retain the edited GLB but require review again. This is a reviewed merge, not silent replacement or arbitrary game-source editing.

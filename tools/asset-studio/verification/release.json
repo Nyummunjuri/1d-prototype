@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-04T11:14:22.959Z",
+  "backup": "backups/25691204-174731-review-workflow",
+  "files": [
+    {
+      "path": "asset-studio-v3.html",
+      "bytes": 263028,
+      "sha256": "215f40d3e2b3bf82aedd0d7d38677941377ea8c13e2b0c776f55184444a60d02"
+    },
+    {
+      "path": "studio-workflow.js",
+      "bytes": 34750,
+      "sha256": "569205e42465f90c05e4a16928d11213605cc1ae596b8603de80ee769ae7a458"
+    },
+    {
+      "path": "src/studio-3d.js",
+      "bytes": 16634,
+      "sha256": "fbfb7f312baa94b692668416a0ac61a70599b66c616a3eb970d768c5a03fab68"
+    },
+    {
+      "path": "vendor/studio-3d.js",
+      "bytes": 960611,
+      "sha256": "f84d90975c0228f86b7e64959c48cfa813076fbcf18b2b4e4c0a259b4d6bf2b3"
+    },
+    {
+      "path": "build.mjs",
+      "bytes": 667,
+      "sha256": "faa5144338133d536cacb0926687d02d034d0627feb12e16d629b86be0c29434"
+    },
+    {
+      "path": "package.json",
+      "bytes": 259,
+      "sha256": "279ed836103c3e70f43664b78a6b9c091af31016e725df459608b4d5e6bd76bd"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 14641,
+      "sha256": "d85aeaab7c0a7192bc2fc2b024cff19d5fb8fe7b416b3aa8d7c56ef21429e38a"
+    }
+  ],
+  "tests": [
+    "tools/audit-studio-contract.mjs",
+    "tests/studio-v3.mjs",
+    "tests/studio-workflow.mjs"
+  ],
+  "allPassed": true,
+  "gameRuntimeFilesUnchanged": 340
+}

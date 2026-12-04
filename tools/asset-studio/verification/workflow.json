@@ -1,0 +1,112 @@
+{
+  "passed": true,
+  "checkedAt": "2026-12-04T11:14:22.959Z",
+  "studioSHA256": "215f40d3e2b3bf82aedd0d7d38677941377ea8c13e2b0c776f55184444a60d02",
+  "glb": {
+    "checks": [],
+    "wrongChecks": [
+      {
+        "bad": true,
+        "t": "Required parent: Head → Root"
+      }
+    ],
+    "invalid": "Invalid GLB header/version/declared byte length",
+    "translated": {
+      "min": [
+        2,
+        3,
+        4
+      ],
+      "max": [
+        3,
+        4,
+        4
+      ]
+    },
+    "originalErrors": 25,
+    "decoded": true
+  },
+  "split": {
+    "old": [
+      {
+        "slot": "care.treat.icon",
+        "source": "care.js"
+      },
+      {
+        "slot": "farm.basic.icon",
+        "source": "farm.js"
+      }
+    ],
+    "new": [
+      {
+        "slot": "care.treat.icon",
+        "source": "care.js"
+      }
+    ],
+    "plan": {
+      "id": "ca411486-b580-4f82-b61d-f46e9dafe8b6",
+      "from": "icon_shared",
+      "to": "item_carrot_juice",
+      "slots": [
+        "care.treat.icon"
+      ],
+      "status": "pending",
+      "created": "2026-12-04T11:14:04.517Z"
+    }
+  },
+  "merge": {
+    "key": "foh1nhzv",
+    "versions": 1,
+    "approved": -1,
+    "history": 1,
+    "newAssetKept": true
+  },
+  "receipt": {
+    "accepted": 1,
+    "rejected": [
+      "Receipt does not match the last export",
+      "Receipt asset/hash mismatch: icon_shared",
+      "Loaded requires matching runtime hash/path and screenshot evidence"
+    ]
+  },
+  "offlineFileEntry": true,
+  "runtimeReceipt": {
+    "schemaVersion": 1,
+    "game": "D3-Alpaca go",
+    "exportId": "11111111-2222-4333-8444-555555555555",
+    "adapter": "alpaca-file-bridge-v1",
+    "checkedAt": "2026-12-04T11:14:22.418Z",
+    "bindingPlans": [],
+    "items": [
+      {
+        "id": "ui_coin",
+        "sha256": "eb6383306fb0109161a75a15989d7c98cc42b44253a92082808bd8e619d946d5",
+        "status": "loaded",
+        "runtimePath": "img/ui/coin.webp",
+        "runtimeSHA256": "eb6383306fb0109161a75a15989d7c98cc42b44253a92082808bd8e619d946d5",
+        "message": "The game requested the applied bytes and decoded the image in the tested view.",
+        "evidence": {
+          "path": "img/ui/coin.webp",
+          "sha256": "eb6383306fb0109161a75a15989d7c98cc42b44253a92082808bd8e619d946d5",
+          "screenshot": "output/studio-receipts/11111111-2222-4333-8444-555555555555-after.png",
+          "beforeScreenshot": "output/studio-receipts/11111111-2222-4333-8444-555555555555-before.png",
+          "viewport": [
+            1280,
+            720
+          ],
+          "observedAt": "2026-12-04T11:14:22.418Z"
+        }
+      },
+      {
+        "id": "future_item",
+        "sha256": "03d31ee593bdb7114e932becfd887d1d71feae8505da2962b43f6f0cfa240b44",
+        "status": "imported",
+        "runtimePath": "assets/future.png",
+        "runtimeSHA256": "03d31ee593bdb7114e932becfd887d1d71feae8505da2962b43f6f0cfa240b44",
+        "message": "Stored only; a runtime binding is still required."
+      }
+    ],
+    "screenshot": "output/studio-receipts/11111111-2222-4333-8444-555555555555-after.png"
+  },
+  "runtimeFilesUnchanged": 340
+}

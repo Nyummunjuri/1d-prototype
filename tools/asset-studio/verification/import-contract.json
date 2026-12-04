@@ -1,0 +1,78 @@
+{
+  "passed": true,
+  "studioSHA256": "215f40d3e2b3bf82aedd0d7d38677941377ea8c13e2b0c776f55184444a60d02",
+  "invalidImports": [
+    {
+      "name": "duplicate-missing",
+      "error": "Import stopped; current work was kept.\nDuplicate id: icon_fixture\nassets/missing: missing file missing.png",
+      "priorWorkKept": true
+    },
+    {
+      "name": "unsafe",
+      "error": "Import stopped; current work was kept.\nassets/icon_fixture: unsafe path ../outside.png",
+      "priorWorkKept": true
+    },
+    {
+      "name": "bad-parent",
+      "error": "Import stopped; current work was kept.\nicon_fixture: unknown parent absent",
+      "priorWorkKept": true
+    },
+    {
+      "name": "cyclic",
+      "error": "Import stopped; current work was kept.\nicon_fixture: parent must be a root asset (nested/cyclic groups are not supported)",
+      "priorWorkKept": true
+    },
+    {
+      "name": "malformed",
+      "error": "Invalid JSON in manifest.json",
+      "priorWorkKept": true
+    },
+    {
+      "name": "bad-array",
+      "error": "Import stopped; current work was kept.\nassets: expected an array",
+      "priorWorkKept": true
+    },
+    {
+      "name": "bad-image",
+      "error": "Cannot decode image: assets/a.png",
+      "priorWorkKept": true
+    },
+    {
+      "name": "bad-anchor",
+      "error": "Import stopped; current work was kept.\nassets/icon_fixture: invalid anchor",
+      "priorWorkKept": true
+    },
+    {
+      "name": "bad-texture",
+      "error": "Import stopped; current work was kept.\nDuplicate id: icon_fixture",
+      "priorWorkKept": true
+    }
+  ],
+  "oldBackup": {
+    "count": 212,
+    "preserve": true
+  },
+  "htmlTextures": {
+    "state": "ready",
+    "assets": [
+      {
+        "id": "tex_stub",
+        "role": "mask",
+        "transparent": true,
+        "colorSpace": "linear",
+        "preserveCanvas": true
+      }
+    ]
+  },
+  "warningModel": [
+    {
+      "bad": false,
+      "t": "Size differs from the current model (1.00 vs 10.00 units) — it may look too big or small in the game."
+    }
+  ],
+  "metadataRoundtrip": true,
+  "pixelsAndAlphaPreserved": true,
+  "backupRoundtrip": true,
+  "checkedAt": "2026-12-04T11:14:07.389Z",
+  "unchangedRuntimeFiles": 340
+}

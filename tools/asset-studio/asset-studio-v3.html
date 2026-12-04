@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <script src="./jszip.min.js"></script>
+<script src="./studio-workflow.js"></script>
 <style>
 :root{--bg:#F5F5F2;--card:#fff;--ink:#1C1C1A;--mute:#6B6B66;--line:#E4E4DF;--line2:#D9D9D3;--acc:#2F5BEA;--accbg:#F3F6FF;--acctx:#2442B8;--ok:#1F8A4C;--okbg:#E9F5EE;--oktx:#1F7A45;--warn:#E08A2E;--warnbg:#FFF1E2;--warntx:#9A4A08;--ext:#5B3BB5;--extbg:#F3EEFF;--err:#C4282A}
 *{box-sizing:border-box;min-width:0}
@@ -247,7 +248,7 @@ const slug=s=>String(s||'assets').replace(/[^\w-]+/g,'-');
 const S={game:'',source:'',assets:[],refs:{master:null,art:null,ui:null},prompts:{main:'',art:'',ui:''},groups:[],frames:[],
   cover:{prompt:'',note:'',picks:[],versions:[],cur:-1,approved:-1,status:'todo',err:''},
   screen:'open',view:'all',filter:'all',q:'',sel:new Set(),collapsed:new Set(),review:null,activeKey:null,
-  match:{items:[],sel:null},openResult:null,groupTab:null,
+  match:{items:[],sel:null},openResult:null,groupTab:null,bindingPlans:[],receipts:[],lastExport:null,exportHashes:{},
   packs:[],pack:null,packDir:'assets/iap',models:[],model:null,modelDir:'assets/models'};
 const defaults={model:'gpt-image-2.6-sunburst',vision:'gpt-4.1-mini',quality:'medium',conc:'2',cost:0.04,useBase:true};
 let settings={...defaults};try{Object.assign(settings,JSON.parse(localStorage.getItem('as2_settings')||'{}'))}catch(e){}
@@ -268,6 +269,8 @@ const mkRef=(blob,name)=>({name:name||blob.name||'image.png',blob,url:URL.create
 function makeAsset(o){
   const a={key:o.key||uid(),id:o.id,scale:+o.scale||1,type:o.type==='ui'?'ui':'art',use:o.use||'',w:+o.w||0,h:+o.h||0,transparent:o.transparent!==false,
     origBlob:o.origBlob||null,parent:o.parent||null,kind:o.kind||null,label:o.label||'',anchor:o.anchor||null,nine:o.nine||null,preserveCanvas:!!o.preserveCanvas,
+    isTexture:!!o.isTexture,role:o.role||'',colorSpace:o.colorSpace||'',sourceParentId:o.sourceParentId||null,
+    uses:o.uses||[],textureBindings:o.textureBindings||[],protectedRegions:o.protectedRegions||[],sourceHash:o.sourceHash||null,sourcePixels:o.sourcePixels||null,sourceHistory:o.sourceHistory||[],
     group:o.group||null,concept:!!o.concept,off:o.off||{},mask:null,versions:[],cur:-1,approved:-1,status:'todo',note:'',fixRef:null,err:''};
   a.origUrl=a.origBlob?URL.createObjectURL(a.origBlob):'';return a}
 function addVersion(a,blob,extra){const v={blob,url:URL.createObjectURL(blob),ts:Date.now(),src:'gen',prompt:'',note:'',...extra};
@@ -287,17 +290,20 @@ const pr=x=>x&&x.blob?{name:x.name,blob:x.blob,ts:x.ts}:null;
 const pv=v=>({blob:v.blob,ts:v.ts,src:v.src,prompt:v.prompt,note:v.note,masterVer:v.masterVer});
 function snapshot(){
   return {v:3,game:S.game,source:S.source,saved:Date.now(),prompts:S.prompts,refs:{master:pr(S.refs.master),art:pr(S.refs.art),ui:pr(S.refs.ui)},
-    packs:snapPacks(),packDir:S.packDir,models:snapModels(),modelDir:S.modelDir,
+    packs:snapPacks(),packDir:S.packDir,models:snapModels(),modelDir:S.modelDir,bindingPlans:S.bindingPlans,receipts:S.receipts,lastExport:S.lastExport,exportHashes:S.exportHashes,
     groups:S.groups.map(g=>({key:g.key,name:g.name,ref:pr(g.ref),notes:g.notes,notesFor:g.notesFor,mode:g.mode,history:g.history.map(h=>({name:h.name,blob:h.blob,ts:h.ts,notes:h.notes}))})),
     frames:S.frames.map(f=>({key:f.key,name:f.name,shot:pr(f.shot),note:f.note,cur:f.cur,approved:f.approved,status:f.status==='gen'?(f.versions.length?'review':'todo'):f.status,versions:f.versions.map(pv)})),
     cover:{prompt:S.cover.prompt,note:S.cover.note,picks:S.cover.picks,cur:S.cover.cur,approved:S.cover.approved,status:S.cover.status==='gen'?(S.cover.versions.length?'review':'todo'):S.cover.status,versions:S.cover.versions.map(pv)},
     assets:S.assets.map(a=>({key:a.key,id:a.id,scale:a.scale,type:a.type,use:a.use,w:a.w,h:a.h,transparent:a.transparent,origBlob:a.origBlob,parent:a.parent,kind:a.kind,label:a.label,anchor:a.anchor,nine:a.nine,preserveCanvas:a.preserveCanvas,
+      isTexture:a.isTexture,role:a.role,colorSpace:a.colorSpace,sourceParentId:a.sourceParentId,
+      ...StudioWorkflow.assetMetadata(a),sourceHistory:a.sourceHistory,
       group:a.group,concept:a.concept,off:a.off,mask:a.mask?{blob:a.mask.blob,mode:a.mask.mode}:null,
       status:a.status==='gen'?(a.versions.length?'review':'todo'):a.status,cur:a.cur,approved:a.approved,note:a.note,err:a.err,versions:a.versions.map(pv)}))}}
 const ur=x=>x&&x.blob?{...x,url:URL.createObjectURL(x.blob)}:null;
 const uv=v=>({...v,url:URL.createObjectURL(v.blob)});
 function restore(d){
   clearSession();S.game=d.game||'';S.source=d.source||'';S.prompts={main:'',art:'',ui:'',...(d.prompts||{})};
+  S.bindingPlans=d.bindingPlans||[];S.receipts=d.receipts||[];S.lastExport=d.lastExport||null;S.exportHashes=d.exportHashes||{};
   S.refs={master:ur(d.refs?.master),art:ur(d.refs?.art),ui:ur(d.refs?.ui)};
   S.groups=(d.groups||[]).map(g=>({...g,ref:ur(g.ref),history:(g.history||[]).map(ur).filter(Boolean),silBlob:null,silUrl:''}));
   S.groups.forEach(g=>{if(g.ref)greySil(g.ref.blob).then(b=>{g.silBlob=b;g.silUrl=URL.createObjectURL(b);if(S.screen==='style')renderStyle()})});
@@ -313,12 +319,13 @@ let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{if(!has
 function saveSettings(){try{localStorage.setItem('as2_settings',JSON.stringify(settings))}catch(e){}}
 function saveLib(){idb.set('fixlib',LIB).catch(()=>{})}
 function clearSession(){for(const a of S.assets){if(a.origUrl)URL.revokeObjectURL(a.origUrl);a.versions.forEach(v=>URL.revokeObjectURL(v.url))}
+  S.bindingPlans=[];S.receipts=[];S.lastExport=null;S.exportHashes={};
   S.assets=[];S.groups=[];S.frames=[];S.cover={prompt:'',note:'',picks:[],versions:[],cur:-1,approved:-1,status:'todo',err:''};
   for(const p of S.packs){p.wholes.forEach(w=>URL.revokeObjectURL(w.url));p.layers.forEach(l=>l.versions.forEach(v=>URL.revokeObjectURL(v.url)))}
   S.packs=[];S.pack=null;S.models=[];S.model=null;PK.sel.clear();PK.mask.clear();PK.img.clear();PK.undo.length=0;PK.wd=null;
   S.sel.clear();S.collapsed.clear();S.review=null;S.match={items:[],sel:null};S.filter='all';S.view='all';S.q='';S.groupTab=null}
 /* blobs <-> zip for .studio backups (any nesting) */
-async function packBlobs(o,zip,st){if(o instanceof Blob){const f=`blobs/${st.n++}.${o.type==='image/svg+xml'?'svg':o.type==='image/jpeg'?'jpg':'png'}`;zip.file(f,o);return {__blob:f,type:o.type}}
+async function packBlobs(o,zip,st){if(o instanceof Blob){st.hashes ||= new Map();const h=await StudioWorkflow.hash(o);let f=st.hashes.get(h);if(!f){f=`blobs/${st.n++}.${o.type==='image/svg+xml'?'svg':o.type==='image/jpeg'?'jpg':'png'}`;zip.file(f,o);st.hashes.set(h,f)}return {__blob:f,type:o.type}}
   if(Array.isArray(o)){const r=[];for(const x of o)r.push(await packBlobs(x,zip,st));return r}
   if(o&&typeof o==='object'){const r={};for(const [k,v] of Object.entries(o))r[k]=await packBlobs(v,zip,st);return r}return o}
 async function unpackBlobs(o,zip){if(o&&o.__blob){const b=await zip.file(o.__blob).async('blob');return new Blob([b],{type:o.type||'image/png'})}
@@ -363,6 +370,57 @@ function simil(a,b){if(!a||!b)return 0;let m=0;for(let i=0;i<a.mask.length;i++)m
   const c=Math.hypot(a.col[0]-b.col[0],a.col[1]-b.col[1],a.col[2]-b.col[2])/441;let h=0;for(let i=0;i<12;i++)h+=Math.abs(a.hue[i]-b.hue[i]);h/=2;
   const as=Math.min(1,Math.abs(a.asp-b.asp)/1.5);return Math.max(0,1-(m*.4+c*.25+h*.2+as*.15))}
 
+/* File contract helpers. Manifest parents are stable ids; session parents are keys. */
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const safeId=id=>typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
+const safeZipPath=p=>typeof p==='string'&&p.length>0&&!/[\\:\x00-\x1f?#]/.test(p)&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
+const manifestParent=e=>own(e,'parentId')?e.parentId:e.parent;
+function importAsset(e,blob,isTexture=false){return makeAsset({...e,key:undefined,id:e.id,parent:null,type:isTexture?'art':e.category||e.type,use:e.usage||e.use||'',
+  w:e.width??e.w,h:e.height??e.h,transparent:e.transparent!==false,preserveCanvas:e.preserveCanvas!==false,isTexture,origBlob:blob})}
+function validateImport(m,hasFile){
+  const errors=[],ids=new Set(),assets=new Map(),sections=['assets','textures','packs','models','screens'];
+  const problem=t=>errors.push(t);
+  const file=(p,label,required=false)=>{if(p==null||p===''){if(required)problem(label+': file is required');return}
+    if(!safeZipPath(p))problem(label+': unsafe path '+String(p));else if(hasFile&&!hasFile(p))problem(label+': missing file '+p)};
+  if(!m||typeof m!=='object'||Array.isArray(m))throw new Error('Manifest must be an object');
+  for(const section of sections){if(m[section]===undefined)continue;if(!Array.isArray(m[section])){problem(section+': expected an array');continue}
+    for(const e of m[section]){if(!e||typeof e!=='object'||Array.isArray(e)){problem(section+': invalid entry');continue}
+      const label=section+'/'+(e.id||e.name||'?');
+      if(section!=='screens'){if(!safeId(e.id))problem(label+': invalid id');else if(ids.has(e.id))problem('Duplicate id: '+e.id);else ids.add(e.id)}
+      for(const k of ['w','h','width','height','scale'])if(e[k]!=null&&(!Number.isFinite(e[k])||e[k]<=0))problem(label+': '+k+' must be a positive number');
+      for(const k of ['transparent','preserveCanvas'])if(e[k]!=null&&typeof e[k]!=='boolean')problem(label+': '+k+' must be boolean');
+      for(const k of ['use','usage','label','role','colorSpace'])if(e[k]!=null&&typeof e[k]!=='string')problem(label+': '+k+' must be text');
+      for(const [k,n] of [['anchor',2],['nine',4]])if(e[k]!=null&&(!Array.isArray(e[k])||e[k].length!==n||e[k].some(x=>!Number.isFinite(x)||(k==='nine'&&x<0))))problem(label+': invalid '+k);
+      if(e.uses!=null&&(!Array.isArray(e.uses)||e.uses.some(u=>!u||typeof u.slot!=='string'||!u.slot)||new Set(e.uses.map(u=>u.slot)).size!==e.uses.length))problem(label+': invalid or duplicate usage slot');
+      if(e.textureBindings!=null&&(!Array.isArray(e.textureBindings)||e.textureBindings.some(b=>!b||typeof b.modelId!=='string'||!b.modelId||b.uvSet!=null&&(!Number.isInteger(b.uvSet)||b.uvSet<0))))problem(label+': invalid texture binding');
+      if(e.protectedRegions!=null)try{StudioWorkflow.validateRegions(e.protectedRegions)}catch(er){problem(label+': '+er.message)}
+      if(e.contract!=null)try{StudioWorkflow.validateContract(e.contract)}catch(er){problem(label+': '+er.message)}
+      if(section==='assets'||section==='textures'){assets.set(e.id,e);file(e.file,label,true)}
+      if(section==='screens')file(e.file,label,true);
+      if(section==='packs'){file(e.current,label+' current');if(e.layers!=null&&(!Array.isArray(e.layers)||e.layers.some(x=>!safeId(x))||new Set(e.layers).size!==e.layers.length))problem(label+': invalid or duplicate layer id')}
+      if(section==='models'){file(e.file,label);if(e.views!=null&&(typeof e.views!=='object'||Array.isArray(e.views)))problem(label+': views must be an object');else for(const [v,p] of Object.entries(e.views||{}))file(p,label+' '+v);
+        for(const k of ['nodes','clips'])if(e[k]!=null&&(!Array.isArray(e[k])||e[k].some(x=>typeof x!=='string')))problem(label+': '+k+' must be an array of names');
+        if(e.maxTris!=null&&(!Number.isFinite(e.maxTris)||e.maxTris<0))problem(label+': invalid maxTris')}
+    }}
+  for(const [id,e] of assets){const p=manifestParent(e);
+    if(own(e,'parentId')&&own(e,'parent')&&e.parentId!==e.parent)problem(id+': parent and parentId disagree');
+    if(p!=null){if(!assets.has(p))problem(id+': unknown parent '+p);else if(p===id||manifestParent(assets.get(p))!=null)problem(id+': parent must be a root asset (nested/cyclic groups are not supported)');
+      if(!['frame','part'].includes(e.kind))problem(id+': parent requires kind frame or part')}
+    else if(e.kind!=null&&!['frame','part'].includes(e.kind))problem(id+': invalid kind');
+  }
+  if(errors.length)throw new Error('Import stopped; current work was kept.\n'+errors.join('\n'));
+}
+function groupImportedAssets(assets,entries){
+  const ids=new Map(assets.map(a=>[a.id,a])),meta=new Map(entries.map(e=>[e.id,e]));
+  for(const a of assets){const e=meta.get(a.id)||{},p=manifestParent(e);if(p!=null){a.parent=ids.get(p).key;a.kind=e.kind;a.label=e.label||''}}
+  for(const a of assets){const e=meta.get(a.id)||{};if(own(e,'parentId')||own(e,'parent')||a.parent||a.isTexture)continue;
+    const part=a.id.match(/^(.+)__(.+)$/),frame=a.id.match(/^(.+)_(sleep|eat|awake|open|closed|pressed|hit|happy|sad|idle|blink)$/),m=part||frame,p=m&&ids.get(m[1]);
+    if(p&&!p.parent&&p!==a&&!assets.some(c=>c.parent===a.key)){a.parent=p.key;a.kind=part?'part':'frame';a.label=m[2]}}
+  return assets.filter(a=>!a.parent).flatMap(a=>[a,...assets.filter(c=>c.parent===a.key)]);
+}
+function setManifest(man,id,file){if(!safeId(id)||!safeZipPath(file))throw new Error('Invalid export id/path: '+id);if(own(man,id))throw new Error('Duplicate export id: '+id);man[id]=file}
+const dataTexture=a=>a.isTexture&&/^(mask|normal|roughness|metalness|metallic|ao|occlusion|lightmap|height|displacement|data)$/i.test(a.role);
+
 /* ======================================================= loading: HTML (window.__ART) */
 async function openHtml(file){
   const text=await file.text();
@@ -376,7 +434,7 @@ async function openHtml(file){
     const list=art?art.list:[];const assets=[];
     const rend=async(id,frame)=>{let d=art.render(id,frame,2);if(d&&typeof d.then==='function')d=await d;if(!d)throw new Error('no image');return dataUrlToBlob(d)};
     for(const e of list){
-      const base={id:e.id,scale:2,type:e.type,use:e.use,w:e.w,h:e.h,anchor:e.anchor,nine:e.nine,transparent:e.transparent!==false,preserveCanvas:true};
+      const base={id:e.id,scale:2,type:e.type,use:e.use,w:e.w,h:e.h,anchor:e.anchor,nine:e.nine,transparent:e.transparent!==false,preserveCanvas:e.preserveCanvas!==false,...StudioWorkflow.assetMetadata(e)};
       const frames=Array.isArray(e.frames)?e.frames:[],parts=Array.isArray(e.parts)?e.parts:[];
       let blob;try{blob=await rend(e.id,frames[0])}catch(er){console.warn('render failed',e.id,er);continue}
       const m=makeAsset({...base,origBlob:blob});assets.push(m);
@@ -389,7 +447,12 @@ async function openHtml(file){
     if(art&&Array.isArray(art.packs))for(const e of art.packs){if(!e||!e.id)continue;let cur=null;try{if(typeof art.renderPack==='function'){let d=art.renderPack(e.id);if(d&&typeof d.then==='function')d=await d;if(d)cur=dataUrlToBlob(d)}}catch(er){console.warn('renderPack',e.id,er)}
       packs.push({id:e.id,w:e.w,h:e.h,layers:e.layers,use:e.use,brief:e.brief,currentBlob:cur})}
     if(M3)for(const e of M3.list){if(!e||!e.id)continue;const views={};if(typeof M3.render==='function')for(const v of VIEWS){try{let d=M3.render(e.id,v);if(d&&typeof d.then==='function')d=await d;if(d)views[v]=mkRef(dataUrlToBlob(d),`${e.id}_${v}.png`)}catch(er){console.warn('model view',e.id,v,er)}}
-      models.push({id:e.id,type:e.type,use:e.use,nodes:e.nodes,clips:e.clips,maxTris:e.maxTris,views})}
+      models.push({id:e.id,type:e.type,use:e.use,nodes:e.nodes,clips:e.clips,maxTris:e.maxTris,contract:e.contract,views})}
+    if(M3&&Array.isArray(M3.textures))for(const e of M3.textures){
+      if(typeof M3.renderTexture!=='function')throw new Error('Textures require __MODELS.renderTexture(id)');
+      let d=await M3.renderTexture(e.id);if(!d)throw new Error('No texture image: '+e.id);const blob=dataUrlToBlob(d),size=await imgSize(blob);
+      assets.push(importAsset({...e,w:e.w||size[0],h:e.h||size[1]},blob,true))}
+    validateImport({assets:assets.map(a=>({...a,file:a.id+'.png',parent:a.parent?assets.find(p=>p.key===a.parent)?.id:null})),packs,models:models.map(m=>({...m,views:undefined}))});
     fr.remove();
     if(!assets.length&&!packs.length&&!models.length)throw new Error('The art list is empty');
     const nUI=assets.filter(a=>!a.parent&&a.type==='ui').length,nArt=assets.filter(a=>!a.parent&&a.type==='art').length;
@@ -400,39 +463,49 @@ async function openHtml(file){
 async function loadOpenResult(){const r=S.openResult;if(!r||!r.assets)return;clearSession();S.game=r.name.replace(/\.html?$/i,'');S.source='html';S.assets=r.assets;S.models=(r.models||[]).map(makeModel);await importPackList({packs:r.packs||[]});S.openResult=null;afterLoad()}
 
 /* ======================================================= loading: v1 asset pack zip / .studio backup */
-async function openZip(file){
+async function openZip(file,options={}){const job=StudioWorkflow.progress(options.merge?'Checking reimport':'Opening '+file.name);try{return await readZip(file,options,job)}finally{job.close()}}
+async function readZip(file,options,job){
   const zip=await JSZip.loadAsync(file);
+  job.check();if(options.merge&&zip.file('studio.json'))throw new Error('Merge accepts a game-export ZIP; use Open to restore a .studio backup');
   if(zip.file('studio.json')){const raw=JSON.parse(await zip.file('studio.json').async('text'));if(raw.v>=3){restore(await unpackBlobs(raw,zip));afterLoad();toast('Backup restored');return}const d=raw;const get=async p=>p?await zip.file(p).async('blob'):null;
     const fixB=async x=>x?{name:x.name,blob:typed(await get(x.file),x.file)}:null;
     d.refs={master:await fixB(d.refs.master),art:await fixB(d.refs.art),ui:await fixB(d.refs.ui)};
     for(const a of d.assets){a.origBlob=a.origFile?typed(await get(a.origFile),a.origFile):null;for(const v of a.versions)v.blob=typed(await get(v.file),v.file)}
     restore(d);afterLoad();toast('Backup restored');return}
   const g={};zip.forEach((p,f)=>{if(!f.dir)g[p]=()=>f.async('blob')});
-  const paths=Object.keys(g);const mPath=paths.filter(p=>/(^|\/)manifest\.json$/i.test(p)).sort((a,b)=>a.length-b.length)[0];
+  const paths=Object.keys(g);const mPaths=paths.filter(p=>/(^|\/)manifest\.json$/i.test(p)).sort((a,b)=>a.length-b.length);
   const assets=[];let game=file.name.replace(/\.zip$/i,''),m=null,base='';
-  if(mPath){try{m=JSON.parse(await (await g[mPath]()).text())}catch(e){m=null}base=dirOf(mPath);if(m&&!['assets','packs','models','textures','screens'].some(k=>Array.isArray(m[k])))m=null}
-  const zb=async f=>{const p=normPath(base+(f||''));return f&&g[p]?typed(await g[p](),p):null};
+  for(const p of mPaths){let parsed;try{parsed=JSON.parse(await(await g[p]()).text())}catch(e){throw new Error('Invalid JSON in '+p)}
+    if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&['assets','packs','models','textures','screens'].some(k=>own(parsed,k)&&typeof parsed[k]!=='string')){m=parsed;base=dirOf(p);break}
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||Object.values(parsed).some(v=>typeof v!=='string'))throw new Error('Unrecognised manifest: '+p);
+    for(const [id,f] of Object.entries(parsed)){if(!safeId(id)||!safeZipPath(f))throw new Error('Invalid manifest id/path: '+id);if(!g[dirOf(p)+f])throw new Error('Missing file for '+id+': '+dirOf(p)+f)}
+  }
+  // Studio's exported piece metadata supplements flat image packs without changing the runtime manifest.
+  if(!m){const pp=paths.filter(p=>/(^|\/)pack\.json$/i.test(p)).sort((a,b)=>a.length-b.length)[0];
+    if(pp){const pack=JSON.parse(await(await g[pp]()).text());if(Array.isArray(pack.pieces)){base=dirOf(pp);const files=new Set(pack.pieces.map(e=>base+e.file)),pieceIds=new Set(pack.pieces.map(e=>e.id));
+      for(const e of pack.pieces){const p=manifestParent(e);if(p!=null&&!pieceIds.has(p)){e.sourceParentId=p;e.parent=null;if(own(e,'parentId'))e.parentId=null}}
+      m={game:pack.game,assets:pack.pieces.filter(e=>!e.isTexture),textures:pack.pieces.filter(e=>e.isTexture)};
+      for(const p of paths.filter(isImg).sort())if(!files.has(p)&&p.startsWith(base)&&!/(^|\/)(__MACOSX|_style|_versions|_concepts)\//.test(p))m.assets.push({id:p.split('/').pop().replace(/\.[^.]+$/,''),file:p.slice(base.length)})}}}
+  if(m)validateImport(m,f=>!!g[base+f]);
+  const zb=async f=>f?typed(await g[base+f](),f):null;
+  const imageSizes=new Map();const imageBlob=async f=>{job.check();const b=await zb(f);if(b&&!imageSizes.has(f)){try{const size=await imgSize(b);if(!size[0]||!size[1])throw new Error('empty image');imageSizes.set(f,size);job.update(imageSizes.size,paths.filter(isImg).length,'Checked '+f);await new Promise(r=>setTimeout(r,0))}catch(e){if(e.message.includes('cancelled'))throw e;throw new Error('Cannot decode image: '+f)}}return b};
   const packs=[],models=[],shots=[];
   if(m){game=m.game||game;
-    for(const it of (m.assets||[])){const blob=await zb(it.file);if(!blob)continue;
-      const a=makeAsset({id:it.id,type:it.category||it.type,use:it.usage||it.use,w:it.width||it.w,h:it.height||it.h,transparent:it.transparent,origBlob:blob});
-      if(!a.w||!a.h)[a.w,a.h]=await imgSize(blob);assets.push(a)}
-    for(const it of (m.textures||[])){const blob=await zb(it.file);if(!blob||!it.id)continue;const a=makeAsset({id:it.id,type:'art',use:'Texture'+(it.use?': '+it.use:''),w:it.w,h:it.h,transparent:false,origBlob:blob,preserveCanvas:true});if(!a.w||!a.h)[a.w,a.h]=await imgSize(blob);assets.push(a)}
-    for(const it of (m.packs||[]))if(it&&it.id)packs.push({...it,currentBlob:await zb(typeof it.current==='string'?it.current:''),current:null});
-    for(const it of (m.models||[])){if(!it||!it.id)continue;const views={};for(const v of VIEWS){const vb=await zb((it.views||{})[v]);if(vb)views[v]=mkRef(vb,`${it.id}_${v}.png`)}
-      let orig=null;const gb=await zb(it.file);if(gb){try{orig=await glbRef(gb,it.file.split('/').pop())}catch(e){console.warn('glb',it.id,e)}}models.push({...it,views,orig})}
-    for(const it of (m.screens||[])){const sb=await zb(it&&it.file);if(sb)shots.push({key:uid(),name:it.name||it.file.split('/').pop().replace(/\.[^.]+$/,''),shot:mkRef(sb,it.file.split('/').pop()),versions:[],cur:-1,approved:-1,status:'todo',note:'',err:''})}}
+    for(const [entries,isTexture] of [[m.assets||[],false],[m.textures||[],true]])for(const it of entries){const blob=await imageBlob(it.file),a=importAsset(it,blob,isTexture);
+      if(!a.w)a.w=imageSizes.get(it.file)[0];if(!a.h)a.h=imageSizes.get(it.file)[1];assets.push(a)}
+    for(const it of (m.packs||[]))packs.push({...it,currentBlob:await imageBlob(it.current),current:null});
+    for(const it of (m.models||[])){const views={};for(const v of VIEWS){const vb=await imageBlob((it.views||{})[v]);if(vb)views[v]=mkRef(vb,`${it.id}_${v}.png`)}
+      const gb=await zb(it.file),orig=gb?await glbRef(gb,it.file.split('/').pop()):null;models.push({...it,views,orig})}
+    for(const it of (m.screens||[])){const sb=await imageBlob(it.file);shots.push({key:uid(),name:it.name||it.file.split('/').pop().replace(/\.[^.]+$/,''),shot:mkRef(sb,it.file.split('/').pop()),versions:[],cur:-1,approved:-1,status:'todo',note:'',err:''})}}
   else{for(const p of paths.filter(isImg).sort()){if(/(^|\/)(__MACOSX|_style|_versions|_concepts)\//.test(p))continue;const blob=typed(await g[p](),p);const [w,h]=await imgSize(blob);
       assets.push(makeAsset({id:p.split('/').pop().replace(/\.[^.]+$/,''),type:/(^|\/)(ui|hud|icons?|buttons?)\//i.test(p)?'ui':'art',w,h,origBlob:blob}))}}
   if(!assets.length&&!packs.length&&!models.length){toast('No images found in this zip');return}
-  // group frames: <base>_<pose> when <base> exists
-  const ids=new Map(assets.map(a=>[a.id,a]));
-  for(const a of assets){const m=a.id.match(/^(.+)_(sleep|eat|awake|open|closed|pressed|hit|happy|sad|idle|blink)$/);if(m&&ids.has(m[1])&&!ids.get(m[1]).parent){a.parent=ids.get(m[1]).key;a.kind='frame';a.label=m[2]}}
-  // keep children right after their master
-  const ordered=[];for(const a of assets.filter(x=>!x.parent)){ordered.push(a,...assets.filter(c=>c.parent===a.key))}
+  if(!m)validateImport({assets:assets.map(a=>({...a,file:a.id+'.png'}))});
+  const ordered=groupImportedAssets(assets,m?[...(m.assets||[]),...(m.textures||[])]:[]);
+  job.check();if(options.merge){job.close();job.close=()=>{};return StudioWorkflow.mergeIncoming({game,assets:ordered,models,packs})}
   clearSession();S.game=game;S.source='pack';S.assets=ordered;S.frames=shots;S.models=models.map(makeModel);await importPackList({packs});afterLoad();
   toast(`Loaded ${ordered.length} piece${ordered.length===1?'':'s'}${S.packs.length?` · ${S.packs.length} packs`:''}${S.models.length?` · ${S.models.length} models`:''}${shots.length?` · ${shots.length} screenshots (in Style & Refs)`:''}`,5000)}
-function afterLoad(){$('#gameName').textContent=S.game||'Game';S.screen=S.assets.length?'assets':S.packs.length?'pack':S.models.length?'models':'open';render();save()}
+function afterLoad(){S.openResult=null;$('#gameName').textContent=S.game||'Game';S.screen=S.assets.length?'assets':S.packs.length?'pack':S.models.length?'models':'open';render();save()}
 
 /* ======================================================= demo (asset-ready mini game) */
 function demoHtml(){return `<!doctype html><html><body><script>
@@ -471,6 +544,8 @@ function buildRequest(a,mode){
   lines.push(a.type==='ui'?'This is a UI element for a mobile game. It must read clearly at small size on a phone screen.':'This is an in-game art asset for a mobile game (part of the game world, not interface).');
   if(a.concept)lines.push('This is concept art for a 3D model: one straight-on view of the whole model, no perspective distortion, plain empty background.');
   lines.push(`Piece: ${fileKey(a)}. Purpose: ${a.use||'(not specified)'}. Final size ${a.w}x${a.h}px — keep that aspect ratio and fill the frame.`);
+  if(a.isTexture)lines.push(`Texture role: ${a.role||'unspecified'}; color space: ${a.colorSpace||'unspecified'}. Keep the complete canvas and UV layout; do not crop or reposition details.`);
+  if(dataTexture(a))lines.push('WARNING: This is a data texture, not decorative art. Pixel values control rendering. An artistic repaint may break the material; validate the result in the game.');
   if(g&&!off.char&&(g.notes||'').trim())lines.push(`Character design ("${g.name}" group) — follow these shape and proportion notes; colour, line and rendering come from the art style:\n${g.notes.trim()}`);
   images.forEach((im,i)=>{const n=i+1;
     if(im.name==='base'){
@@ -528,6 +603,7 @@ async function gen(a,mode){
 async function runQueue(list,mode){
   list=list.filter(a=>a.status!=='gen'&&!locked(a));if(!list.length){toast('Nothing to generate (locked pieces wait for their master)');return}
   if(!apiKey){toast('No API key — use Copy prompt, or add a key');return}
+  const data=list.filter(dataTexture);if(data.length&&!confirm('These are data textures: '+data.map(a=>a.id+' ('+a.role+')').join(', ')+'. Repainting can change material behaviour. Continue and validate the result in the game?'))return;
   if(list.length>1&&!confirm(`Generate ${list.length} pieces? Estimated cost ~$${(list.length*(+settings.cost||0)).toFixed(2)}`))return;
   stopFlag=false;let i=0;const worker=async()=>{while(i<list.length&&!stopFlag){const a=list[i++];running++;try{await gen(a,mode)}finally{running--}}};
   await Promise.all(Array.from({length:Math.min(+settings.conc||2,list.length)},worker));if(list.length>1)toast(stopFlag?'Queue stopped':'Done — ready to review')}
@@ -630,7 +706,7 @@ async function renderOpen(){
       <p style="margin:0">This game draws its art straight in code, so its pieces can’t be pulled out yet. Ask the game’s owner to convert it with Claude first — the game plays and looks the same, only the art code is reorganised. Then open it here again.</p>
       <div class="row2"><button class="btn pri" id="oCopyConv">Copy convert prompt</button><button class="btn" id="oShowConv">Show prompt</button></div>
       <p class="small mute" style="margin:0">Asset Studio never edits the game’s code itself — the owner reviews the change before it goes to git.</p></section>`;
-    else res=`<section class="card"><span class="chip c-err">Could not read the art list</span><p style="margin:0">${esc(r.msg)}</p></section>`}
+    else res=`<section class="card" role="alert"><span class="chip c-err">Could not import ${esc(r.name||'file')}</span><p style="margin:0;white-space:pre-wrap">${esc(r.msg)}</p><span class="small mute">Current work has not been replaced. Fix the reported entries and open the file again.</span></section>`}
   let resume='';try{const d=await idb.get('session'),nA=d?(d.assets||[]).length:0,nP=d?(d.packs||[]).length:0,nM=d?(d.models||[]).length:0;if(d&&(nA||nP||nM)&&!hasWork())resume=`<div class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center"><span style="flex:1">Unfinished work: <b>${esc(d.game||(nA?'game':'packs'))}</b>${nA?` · ${nA} pieces · ${d.assets.filter(a=>a.status==='ok').length} approved`:''}${nP?` · ${nP} pack${nP===1?'':'s'}`:''}${nM?` · ${nM} model${nM===1?'':'s'}`:''}</span><button class="btn dark" id="oResume">Continue</button><button class="btn" id="oDiscard">Discard</button></div>`}catch(e){}
   if(S.screen!=='open')return;
   $('#app').innerHTML=`<div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
@@ -638,7 +714,7 @@ async function renderOpen(){
     <div class="drop" id="oDrop" tabindex="0" role="button"><b style="font-size:16px;color:var(--acctx)">Drop a game’s HTML file</b><span>or a backup (.studio) · or a game export / asset pack (.zip) · click to choose</span></div>
     <div class="row2"><button class="btn" id="oDemo">Try with a demo game</button>${S.assets.length?`<button class="btn" data-go="assets">Back to ${esc(S.game)}</button>`:''}<span class="small mute">Only making layered cards or checking 3D models? Go straight to the Pack or Models tab — no game file needed.</span></div>
     ${res}</div>`;
-  const dz=$('#oDrop');const take=f=>{if(!f)return;if(hasWork()&&!confirm('Opening another file replaces the work that is open now. Download a backup (.studio) from Export first if you still need it. Continue?'))return;if(/\.html?$/i.test(f.name))openHtml(f);else if(/\.(zip|studio)$/i.test(f.name))openZip(f).catch(e=>toast('Could not open: '+e.message,5000));else toast('Drop an .html, .zip or .studio file')};
+  const dz=$('#oDrop');const take=f=>{if(!f)return;if(hasWork()&&!confirm('Opening another file replaces the work that is open now. Download a backup (.studio) from Export first if you still need it. Continue?'))return;if(/\.html?$/i.test(f.name))openHtml(f);else if(/\.(zip|studio)$/i.test(f.name))openZip(f).catch(e=>{S.openResult={name:f.name,state:'error',msg:e.message};renderOpen()});else toast('Drop an .html, .zip or .studio file')};
   dz.onclick=async()=>take((await pickFile('.html,.htm,.zip,.studio'))[0]);dz.onkeydown=e=>{if(e.key==='Enter')dz.click()};
   dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');take(e.dataTransfer.files[0])};
   $('#oDemo').onclick=()=>(!hasWork()||confirm('The demo replaces the work that is open now. Continue?'))&&openHtml(new File([demoHtml()],'demo-frog.html',{type:'text/html'}));
@@ -863,6 +939,7 @@ function renderDrawer(){
     ${a.status==='ok'?`<span class="chip c-ok">Approved · v${a.approved+1}</span>`:v?`<span class="chip c-warn">In review · v${a.cur+1}</span>`:'<span class="chip">To do</span>'}<span style="flex:1"></span>
     <button class="btn" id="dvPrev" aria-label="Previous piece">‹ Prev</button><button class="btn" id="dvNext" aria-label="Next piece">Next ›</button></div>
    <div class="dbody"><div class="dmain">
+     ${a.isTexture?`<div class="card small"><b>Texture · ${esc(a.role||'role unspecified')} · ${esc(a.colorSpace||'color space unspecified')} · ${a.transparent?'alpha enabled':'opaque'}</b>${dataTexture(a)?'<span style="color:var(--warntx)">Pixel values control material behaviour. Repainting requires validation in the game.</span>':''}</div>`:''}
      <div class="row2"><div class="seg" role="tablist" aria-label="Compare">${[['side','Side by side'],['onion','Onion skin']].map(([k,l])=>`<button role="tab" data-cmp="${k}" aria-selected="${mode===k}">${l}</button>`).join('')}</div>
       ${mode==='onion'?`<label class="row2 small">Under-layer <input type="range" min="0" max="100" value="${op}" id="onion" aria-label="Under-layer opacity" style="width:140px"></label>`:''}</div>
      ${stage}
@@ -1058,7 +1135,7 @@ function renderExport(){
   $('#app').innerHTML=`<div class="row2" style="margin-bottom:14px">${S.assets.length?'<button class="btn" data-go="assets">← Assets</button>':'<button class="btn" data-go="pack">← Pack</button>'}<b style="font-size:16px">Export</b></div>
   <div style="display:flex;flex-wrap:wrap;gap:20px;max-width:1300px">
    <section class="card" style="flex:1 1 480px"><h2 style="margin:0;font-size:18px">Export pack</h2>
-    <fieldset><legend class="lbl">Pieces</legend>${[['approved',`Approved only (${ap.length})`],['selected',`Selected rows (${sel.length})`],['latest',`Everything, latest version (${S.assets.filter(a=>curV(a)).length})`]].map(([k,l])=>`<label class="opt"><input type="radio" name="ew" value="${k}" ${o.which===k?'checked':''}> ${l}</label>`).join('')}</fieldset>
+    <fieldset><legend class="lbl">Pieces</legend>${[['approved',`Approved only (${ap.length})`],['selected',`Selected rows (${sel.length})`],['latest',`Everything, latest version (${S.assets.filter(a=>curV(a)).length})`],['changed','Changed images since last export (content hash)']].map(([k,l])=>`<label class="opt"><input type="radio" name="ew" value="${k}" ${o.which===k?'checked':''}> ${l}</label>`).join('')}</fieldset>
     <fieldset><legend class="lbl">Size</legend><label class="opt"><input type="radio" name="es" value="game" ${o.size==='game'?'checked':''}><span>Game size<br><span class="small mute">Trims empty margins first, then fits each piece to its frame (2× for pieces from an HTML game). SVG stays as is.</span></span></label><label class="opt"><input type="radio" name="es" value="full" ${o.size==='full'?'checked':''}> Full resolution</label></fieldset>
     <fieldset><legend class="lbl">Include</legend><label class="opt"><input type="checkbox" id="eVer" ${o.versions?'checked':''}> _versions/ with every version and its prompt</label><label class="opt"><input type="checkbox" id="eMan" ${o.manifest?'checked':''}> assets/manifest.json (the game loads only the files it lists)</label>
      ${S.packs.length?`<label class="opt"><input type="checkbox" id="ePk" ${o.packs?'checked':''}> <span>Approved packs (${pkOk.length} of ${S.packs.length})<br><span class="small mute">Layer files + JSON in ${esc(packDir())}/</span></span></label>`:''}
@@ -1078,14 +1155,22 @@ async function exportPack(){
   const o=S.exp,b=$('#eGo');b.disabled=true;b.textContent='Packing…';
   try{const list=o.which==='approved'?S.assets.filter(a=>apprV(a)):o.which==='selected'?[...S.sel].map(byKey).filter(a=>a&&curV(a)):S.assets.filter(a=>curV(a));
     const zip=new JSZip(),man={},pack={game:S.game,exported:new Date().toISOString(),prompts:S.prompts,pieces:[]};
-    for(const a of list){const v=o.which==='approved'?apprV(a):(apprV(a)||curV(a));if(!v)continue;const svg=v.blob.type==='image/svg+xml';const key=fileKey(a);
-      const out=svg?v.blob:o.size==='game'?await trimFit(v.blob,Math.round(a.w*a.scale),Math.round(a.h*a.scale),a.transparent,a.preserveCanvas):v.blob;const file=`${key}.${svg?'svg':extOf(out.type.split('/')[1]||'png')||'png'}`;
-      if(a.concept)zip.file('_concepts/'+file,out);else{zip.file('assets/'+file,out);man[key]=file}pack.pieces.push({key,id:a.id,type:a.type,use:a.use,w:a.w,h:a.h,file:(a.concept?'_concepts/':'assets/')+file,version:a.versions.indexOf(v)+1,source:v.src,parent:parentOf(a)?.id||null,kind:a.kind})}
-    if(o.versions)for(const a of S.assets)a.versions.forEach((v,i)=>{const k=fileKey(a);zip.file(`_versions/${k}/v${i+1}.${v.blob.type==='image/svg+xml'?'svg':'png'}`,v.blob);zip.file(`_versions/${k}/v${i+1}.txt`,`source: ${v.src}\nnote: ${v.note||''}\n\n${v.prompt||''}`)});
+    for(const a of list){const v=o.which==='approved'?apprV(a):['changed','latest'].includes(o.which)?curV(a):(apprV(a)||curV(a));if(!v)continue;const svg=v.blob.type==='image/svg+xml';const key=fileKey(a);
+      let out=svg?v.blob:o.size==='game'?await trimFit(v.blob,Math.round(a.w*a.scale),Math.round(a.h*a.scale),a.transparent,a.preserveCanvas):v.blob;out=await StudioWorkflow.protectRegions(a,out);const file=`${key}.${svg?'svg':extOf(out.type.split('/')[1]||'png')||'png'}`;
+      if(o.which==='changed'&&S.exportHashes[a.id]===await StudioWorkflow.hash(out))continue;
+      if(a.concept)zip.file('_concepts/'+file,out);else{setManifest(man,key,file);zip.file('assets/'+file,out)}
+      const parentId=parentOf(a)?.id||a.sourceParentId||null;
+      pack.pieces.push({key,id:a.id,type:a.type,use:a.use,w:a.w,h:a.h,scale:a.scale,transparent:a.transparent,preserveCanvas:a.preserveCanvas,anchor:a.anchor,nine:a.nine,
+        ...StudioWorkflow.assetMetadata(a),
+        isTexture:a.isTexture,role:a.role,colorSpace:a.colorSpace,concept:a.concept,label:a.label,file:(a.concept?'_concepts/':'assets/')+file,version:a.versions.indexOf(v)+1,source:v.src,
+        parent:parentId&&list.some(p=>p.id===parentId)?parentId:null,sourceParentId:parentId,kind:a.kind})}
+    if(o.versions)for(const a of S.assets.filter(a=>pack.pieces.some(p=>p.id===a.id)))a.versions.forEach((v,i)=>{const k=fileKey(a);zip.file(`_versions/${k}/v${i+1}.${v.blob.type==='image/svg+xml'?'svg':'png'}`,v.blob);zip.file(`_versions/${k}/v${i+1}.txt`,`source: ${v.src}\nnote: ${v.note||''}\n\n${v.prompt||''}`)});
     let pkN=0,mdN=0,webp=true;if(o.packs!==false){const list=S.packs.filter(p=>p.approved&&pkWhole(p));if(list.length){const r=await addPacksToZip(zip,man,list,o.versions);pkN=r.n;webp=r.webp;pack.packs=list.map(p=>p.id)}}
     if(o.models!==false){const list=exportableModels();mdN=addModelsToZip(zip,man,list);if(mdN)pack.models=list.map(m=>m.id)}
+    if(o.which==='changed'&&!pack.pieces.length&&!pkN&&!mdN){toast('No changed images to export');return}
     if(o.manifest||pkN||mdN)zip.file('assets/manifest.json',JSON.stringify(man,null,2));
     zip.file('pack.json',JSON.stringify(pack,null,2));
+    await StudioWorkflow.recordExport(man,zip);
     for(const k of ['master','art','ui'])if(S.refs[k])zip.file(`_style/${k}_ref.${extOf(S.refs[k].name)||'png'}`,S.refs[k].blob);
     download(await zip.generateAsync({type:'blob'}),`${slug(S.game)}-assets.zip`);toast(`Exported ${pack.pieces.length} pieces${pkN?` · ${pkN} pack${pkN===1?'':'s'}`:''}${mdN?` · ${mdN} model${mdN===1?'':'s'}`:''}${webp?'':' — packs saved as PNG, this browser cannot write WebP'}`,4500)}
   catch(e){toast('Export failed: '+e.message,5000)}finally{b.disabled=false;renderExport()}}
@@ -1354,8 +1439,8 @@ const packDir=()=>(S.packDir||'assets/iap').replace(/\\/g,'/').replace(/^\/+|\/+
 async function addPacksToZip(zip,man,list,withVersions){
   const dir=packDir(),rel=dir.replace(/^assets\//,'');let webp=true,n=0;
   for(const p of list){const {files,json}=await packFiles(p);if(!files.length)continue;n++;
-    for(const f of files){let b=await cvBlob(f.canvas,'image/webp',.9),ext='webp';if(!b||b.type!=='image/webp'){b=await cvBlob(f.canvas);ext='png';webp=false}zip.file(`${dir}/${f.name}.${ext}`,b);man[f.name]=`${rel}/${f.name}.${ext}`}
-    zip.file(`${dir}/${p.id}.json`,JSON.stringify(json,null,2));man[p.id]=`${rel}/${p.id}.json`;
+    for(const f of files){let b=await cvBlob(f.canvas,'image/webp',.9),ext='webp';if(!b||b.type!=='image/webp'){b=await cvBlob(f.canvas);ext='png';webp=false}setManifest(man,f.name,`${rel}/${f.name}.${ext}`);zip.file(`${dir}/${f.name}.${ext}`,b)}
+    setManifest(man,p.id,`${rel}/${p.id}.json`);zip.file(`${dir}/${p.id}.json`,JSON.stringify(json,null,2));
     if(withVersions){p.wholes.forEach((w,i)=>{zip.file(`_versions/${p.id}/whole/v${i+1}.png`,w.blob);zip.file(`_versions/${p.id}/whole/v${i+1}.txt`,`source: ${w.src}${i===p.whole?' (locked)':''}\n\n${w.prompt||''}`)});
       for(const l of p.layers){l.versions.forEach((v,i)=>{zip.file(`_versions/${p.id}/${l.id}/v${i+1}.png`,v.blob);zip.file(`_versions/${p.id}/${l.id}/v${i+1}.txt`,`source: ${v.src}\nnote: ${v.note||''}\n\n${v.prompt||''}`)});if(l.mask)zip.file(`_versions/${p.id}/${l.id}/mask.png`,l.mask);if(l.blink)zip.file(`_versions/${p.id}/${l.id}/blink.png`,l.blink.blob)}}}
   return {webp,n}}
@@ -1731,17 +1816,11 @@ document.addEventListener('paste',e=>{if(S.screen!=='pack'||document.querySelect
 /* ======================================================= Models (3D) */
 const VIEWS=['front','side','back','3q'];
 const listOf=x=>Array.isArray(x)?x.map(s=>String(s).trim()).filter(Boolean):String(x||'').split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
-function makeModel(o){return {key:o.key||uid(),id:String(o.id).trim(),use:o.use||'',type:o.type||'',nodes:listOf(o.nodes),clips:listOf(o.clips),maxTris:+o.maxTris||0,views:o.views||{},orig:o.orig||null,glb:o.glb||null,approved:!!o.approved}}
+function makeModel(o){return {key:o.key||uid(),id:String(o.id).trim(),use:o.use||'',type:o.type||'',nodes:listOf(o.nodes),clips:listOf(o.clips),maxTris:+o.maxTris||0,contract:o.contract||{},views:o.views||{},orig:o.orig||null,glb:o.glb||null,approved:!!o.approved}}
 const modelByKey=k=>S.models.find(m=>m.key===k);
 const modelDir=()=>(S.modelDir||'assets/models').replace(/\\/g,'/').replace(/^\/+|\/+$/g,'')||'assets/models';
 async function parseGlb(blob){
-  const buf=await blob.arrayBuffer(),dv=new DataView(buf);if(buf.byteLength<20||dv.getUint32(0,true)!==0x46546C67)throw new Error('Not a .glb file (binary glTF 2.0)');
-  const len=dv.getUint32(12,true);if(dv.getUint32(16,true)!==0x4E4F534A)throw new Error('This .glb has no JSON chunk');
-  const j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,len))),acc=j.accessors||[];let tris=0;const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];
-  for(const m of j.meshes||[])for(const q of m.primitives||[]){const mode=q.mode??4,pa=acc[q.attributes?.POSITION],n=q.indices!=null?acc[q.indices]?.count:pa?.count;
-    if(n)tris+=mode===4?n/3:mode===5||mode===6?Math.max(0,n-2):0;if(pa&&pa.min&&pa.max)for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],pa.min[i]);mx[i]=Math.max(mx[i],pa.max[i])}}
-  return {bytes:buf.byteLength,nodes:(j.nodes||[]).map(n=>n.name).filter(Boolean),clips:(j.animations||[]).map((a,i)=>a.name||`clip_${i}`),tris:Math.round(tris),meshes:(j.meshes||[]).length,materials:(j.materials||[]).length,
-    textures:(j.images||[]).length,skins:(j.skins||[]).length,size:isFinite(mn[0])?mx.map((v,i)=>+(v-mn[i]).toFixed(3)):null,generator:(j.asset&&j.asset.generator)||''}}
+  return StudioWorkflow.inspectGlb(blob)}
 async function glbRef(blob,name){return {blob,name:name||'model.glb',info:await parseGlb(blob)}}
 function checkModel(m){const g=m.glb;if(!g)return [];const i=g.info,out=[],missN=m.nodes.filter(n=>!i.nodes.includes(n)),missC=m.clips.filter(c=>!i.clips.includes(c));
   if(missN.length)out.push({bad:true,t:`Missing named part${missN.length>1?'s':''}: ${missN.join(', ')}. The game finds these by name, so it would not animate.`});
@@ -1750,15 +1829,16 @@ function checkModel(m){const g=m.glb;if(!g)return [];const i=g.info,out=[],missN
   if(!i.meshes)out.push({bad:true,t:'The file has no mesh.'});
   if(g.blob.size>5e6)out.push({bad:false,t:`The file is ${(g.blob.size/1e6).toFixed(1)} MB — heavy for a phone game.`});
   if(m.orig&&m.orig.info.size&&i.size){const a=Math.max(...m.orig.info.size),b=Math.max(...i.size);if(a&&b&&(b/a>1.5||b/a<.67))out.push({bad:false,t:`Size differs from the current model (${b.toFixed(2)} vs ${a.toFixed(2)} units) — it may look too big or small in the game.`})}
+  out.push(...StudioWorkflow.modelIssues(m));
   return out}
 const modelStatus=m=>!m.glb?'no file':checkModel(m).some(x=>x.bad)?'problem':m.approved?'approved':'ready';
 const MD_CHIP={'no file':'','problem':'c-err','ready':'c-acc','approved':'c-ok'};
-function snapModels(){return S.models.map(m=>({key:m.key,id:m.id,use:m.use,type:m.type,nodes:m.nodes,clips:m.clips,maxTris:m.maxTris,approved:m.approved,views:Object.fromEntries(Object.entries(m.views).map(([k,v])=>[k,pr(v)])),
+function snapModels(){return S.models.map(m=>({key:m.key,id:m.id,use:m.use,type:m.type,nodes:m.nodes,clips:m.clips,maxTris:m.maxTris,contract:m.contract,approved:m.approved,views:Object.fromEntries(Object.entries(m.views).map(([k,v])=>[k,pr(v)])),
   orig:m.orig?{blob:m.orig.blob,name:m.orig.name,info:m.orig.info}:null,glb:m.glb?{blob:m.glb.blob,name:m.glb.name,info:m.glb.info}:null}))}
 function restoreModels(arr){return (arr||[]).map(o=>makeModel({...o,views:Object.fromEntries(Object.entries(o.views||{}).map(([k,v])=>[k,ur(v)]).filter(([,v])=>v))}))}
-async function importModelList(d){const arr=Array.isArray(d)?d:(d&&d.models)||[];let n=0;for(const o of arr){if(!o||!o.id||S.models.some(m=>m.id===String(o.id).trim()))continue;S.models.push(makeModel({id:o.id,use:o.use,type:o.type,nodes:o.nodes,clips:o.clips,maxTris:o.maxTris}));n++}
+async function importModelList(d){const arr=Array.isArray(d)?d:(d&&d.models)||[];let n=0;for(const o of arr){if(!o||!o.id||S.models.some(m=>m.id===String(o.id).trim()))continue;S.models.push(makeModel({id:o.id,use:o.use,type:o.type,nodes:o.nodes,clips:o.clips,maxTris:o.maxTris,contract:o.contract}));n++}
   if(!S.model&&S.models[0])S.model=S.models[0].key;save();return n}
-function addModelsToZip(zip,man,list){const dir=modelDir(),rel=dir.replace(/^assets\//,'');let n=0;for(const m of list){if(!m.glb)continue;zip.file(`${dir}/${m.id}.glb`,m.glb.blob);man[m.id]=`${rel}/${m.id}.glb`;n++}return n}
+function addModelsToZip(zip,man,list){const dir=modelDir(),rel=dir.replace(/^assets\//,'');let n=0;for(const m of list){if(!m.glb)continue;setManifest(man,m.id,`${rel}/${m.id}.glb`);zip.file(`${dir}/${m.id}.glb`,m.glb.blob);n++}return n}
 const exportableModels=()=>S.models.filter(m=>m.glb&&m.approved&&!checkModel(m).some(x=>x.bad));
 function conceptText(m){return `Concept sheet for the 3D model "${m.id}"${m.use?` — ${m.use}`:''}.
 The attached pictures are the current placeholder model seen from: ${VIEWS.filter(v=>m.views[v]).join(', ')||'(no views)'}.
@@ -1794,7 +1874,8 @@ function renderModels(){
      <div class="g3" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">${VIEWS.map(v=>`<div><div class="slot ck" data-view="${v}" style="height:150px" tabindex="0" role="button" aria-label="${v} view">${m.views[v]?`<img src="${m.views[v].url}" alt="${v} view" style="object-fit:contain">`:`+ ${v} view`}</div><div class="small mute" style="text-align:center">${v}</div></div>`).join('')}</div>
      <div class="row2"><button class="btn" id="mdSheet">Concept sheet ↓</button><button class="btn" id="mdToAssets">Restyle views in Assets</button><span class="small mute">Views are concept art for whoever builds the model — they are never loaded by the game.</span></div>
      <div class="drop" id="mdDrop" tabindex="0" role="button" style="min-height:110px"><b style="color:var(--acctx)">${m.glb?'Drop a newer .glb':'Drop the finished .glb'}</b><span>Studio checks it against the list on the right before it can be exported</span></div>
-     ${m.glb?(iss.length?`<div class="card" style="border-color:${iss.some(x=>x.bad)?'#F0C4C4':'#F2D3B0'}"><b>${iss.some(x=>x.bad)?'This file would break in the game':'Check before using'}</b><ul style="margin:0;padding-left:18px">${iss.map(x=>`<li style="color:${x.bad?'var(--err)':'var(--warntx)'}">${esc(x.t)}</li>`).join('')}</ul></div>`:`<div class="card" style="border-color:#BFE3CC"><div class="row2"><span class="chip c-ok">✓ Passes every check</span>${m.approved?'<span class="chip c-ok">approved</span>':`<button class="btn ok sm" id="mdAppr">Approve for export</button>`}</div></div>`):''}
+     ${m.glb&&iss.length?`<div class="card" style="border-color:${iss.some(x=>x.bad)?'#F0C4C4':'#F2D3B0'}"><b>${iss.some(x=>x.bad)?'File or model contract checks failed':'Check before using'}</b><ul style="margin:0;padding-left:18px">${iss.map(x=>`<li style="color:${x.bad?'var(--err)':'var(--warntx)'}">${esc(x.t)}</li>`).join('')}</ul></div>`:''}
+     ${m.glb&&!iss.some(x=>x.bad)?`<div class="card" style="border-color:#BFE3CC"><div class="row2">${iss.length?'':`<span class="chip c-ok">✓ Passes file checks</span>`}${m.approved?'<span class="chip c-ok">approved</span>':`<button class="btn ok sm" id="mdAppr">${iss.length?'Acknowledge warnings &amp; approve':'Approve for export'}</button>`}</div></div>`:''}
      <div style="display:flex;flex-wrap:wrap;gap:12px">${info(m.glb,'New file')}${info(m.orig,'In the game now')}</div></section>
     <aside class="card pk-r"><label class="lbl" for="mdUse">What it is used for</label><input type="text" id="mdUse" value="${esc(m.use)}">
      <label class="lbl" for="mdNodes">Parts the game moves by name</label><textarea id="mdNodes" rows="3" placeholder="Head, EyeL, EyeR, ArmL, ArmR …">${esc(m.nodes.join(', '))}</textarea>
@@ -1810,9 +1891,9 @@ function renderModels(){
   $('#mdDel').onclick=()=>{if(confirm(`Delete model ${m.id}?`)){S.models.splice(S.models.indexOf(m),1);S.model=null;save();renderModels()}};
   document.querySelectorAll('[data-view]').forEach(el=>{const v=el.dataset.view;el.onclick=async()=>{if(m.views[v]){zoom(m.views[v].url);return}const f=(await pickFile('image/*'))[0];if(f){m.views[v]=mkRef(f,f.name);save();renderModels()}};el.onkeydown=e=>{if(e.key==='Enter')el.click()};
     el.ondragover=e=>{e.preventDefault();el.classList.add('on')};el.ondragleave=()=>el.classList.remove('on');el.ondrop=e=>{e.preventDefault();e.stopPropagation();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){m.views[v]=mkRef(f,f.name);save();renderModels()}}});
-  const take=async f=>{if(!f)return;try{m.glb=await glbRef(f,f.name);m.approved=false;save();renderModels();const bad=checkModel(m).filter(x=>x.bad).length;toast(bad?`${bad} problem${bad>1?'s':''} found — see the list`:'The file passes every check')}catch(er){toast(er.message,5000)}};
+  const take=async f=>{if(!f)return;try{m.glb=await glbRef(f,f.name);m.approved=false;save();renderModels();const bad=checkModel(m).filter(x=>x.bad).length;toast(bad?`${bad} problem${bad>1?'s':''} found — see the list`:'The file passes file checks')}catch(er){toast(er.message,5000)}};
   const dz=$('#mdDrop');dz.onclick=async()=>take((await pickFile('.glb,model/gltf-binary'))[0]);dz.onkeydown=e=>{if(e.key==='Enter')dz.click()};dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');take(e.dataTransfer.files[0])};
-  if($('#mdAppr'))$('#mdAppr').onclick=()=>{m.approved=true;save();renderModels()};
+  if($('#mdAppr'))$('#mdAppr').onclick=()=>{if(checkModel(m).some(x=>x.bad))return;m.approved=true;save();renderModels()};
   if($('#mdDl'))$('#mdDl').onclick=()=>download(m.glb.blob,`${m.id}.glb`);if($('#mdRm'))$('#mdRm').onclick=()=>{m.glb=null;m.approved=false;save();renderModels()};
   $('#mdToAssets').onclick=()=>modelToAssets(m);
   $('#mdSheet').onclick=async()=>{const zip=new JSZip();zip.file('brief.txt',conceptText(m));for(const v of VIEWS)if(m.views[v])zip.file(`${m.id}_${v}.${(m.views[v].blob.type.split('/')[1]||'png').replace('jpeg','jpg')}`,m.views[v].blob);if(m.orig)zip.file(`current_${m.id}.glb`,m.orig.blob);download(await zip.generateAsync({type:'blob'}),`${m.id}_concept_sheet.zip`)}}
@@ -1907,6 +1988,15 @@ manifest.json
   "textures": [ { "id", "file", "w", "h", "use" } ],
   "screens":  [ { "name", "file": "screens/<name>.png" } ] }
 Every "file" is a path inside the zip. Leave out a section the game does not have.
+Optional asset metadata: preserveCanvas (defaults true for game exports), anchor:[x,y],
+nine:[top,right,bottom,left], scale (defaults 1), parentId (alias parent), kind:"frame"|"part", label.
+Parent references a root asset id, never a Studio session key. Explicit null keeps a piece independent.
+Textures also accept transparent (defaults true), role (e.g. color, normal, mask, lightmap), colorSpace.
+Keep texture dimensions and UV layout. Color space is retained metadata, not an automatic conversion.
+IDs must be unique across assets/textures/packs/models. All declared files must exist, with relative
+paths and no .. segments. Invalid entries stop the import before replacing current work.
+The runtime assets/manifest.json remains key -> relative path. Studio's pack.json stores piece metadata;
+use .studio for full editable sessions, versions, packs and models.
 
 What goes in
 - assets: every 2D piece the game draws (UI, icons, sprites), each alone on a transparent
@@ -1977,10 +2067,11 @@ $('#dKeyClose').onclick=()=>{apiKey=$('#sKey').value.trim();try{if($('#sRemember
   Object.assign(settings,{model:$('#sModel').value,quality:$('#sQuality').value,conc:$('#sConc').value,cost:+$('#sCost').value||0,vision:$('#sVision').value.trim()||defaults.vision,useBase:$('#sBase').checked});saveSettings();$('#dKey').close();render()};
 
 /* ======================================================= start */
-window.__studio={S,PK,openHtml,openZip,loadOpenResult,addMatchFiles,buildRequest,exportPack,exportBackup,trimFit,openPaint,snapshot,restore,afterLoad,makeAsset,addVersion,mkRef,render,get LIB(){return LIB},
+window.__studio={S,PK,save,toast,download,pickFile,safeId,openHtml,openZip,loadOpenResult,addMatchFiles,buildRequest,exportPack,exportBackup,trimFit,openPaint,snapshot,restore,afterLoad,makeAsset,addVersion,mkRef,render,get LIB(){return LIB},
   makePack,importPackList,addWhole,lockWhole,maskCv,markDirty,commitMasks,syncCuts,autoAlign,addLayerImage,compositeInside,unionMask,cutCanvas,packFiles,addPacksToZip,exportPacksZip,applyAutoCut,applyColorMap,genAutoCut,segPrompt,segRequest,framed,unframed,fitResult,apiFrame,autoCutPrompt,wholeRequest,cleanRequest,bgRequest,fixRequest,blinkRequest,animState,layerJson,defPivot,alphaBBox,mkCanvas,cvBlob,getA,putA,morph,
   genWhole,genClean,genFix,genBlink,setBlink,inkCanvas,visionText,pkLayer,pkWhole,renderPack,drawPack,splitAsset,pkToAssets,pkApplyEdit,makeModel,parseGlb,glbRef,checkModel,importModelList,renderModels,RULES,settings,callApi,analyseChar,setKey(k){apiKey=k||''}};
 idb.get('fixlib').then(l=>{if(Array.isArray(l))LIB=l}).catch(()=>{});
+StudioWorkflow.bind(window.__studio);
 render();
 }
 </script>
