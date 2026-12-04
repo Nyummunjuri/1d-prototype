@@ -198,6 +198,12 @@ export function createHud({
         status === "burnt" ? "trash" : status === "ready" ? "check" : "clock";
       html(badge, icon(symbol));
       attr(badge, "data-icon", symbol);
+      // the cooking clock sweeps a coloured ring as the food cooks
+      style(
+        badge,
+        "--p",
+        symbol === "clock" ? Math.min(1, progress / total).toFixed(3) : "0",
+      );
       toggle(
         el,
         "destination",

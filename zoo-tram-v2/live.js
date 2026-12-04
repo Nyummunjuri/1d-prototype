@@ -389,7 +389,21 @@ export class ZooLive {
   count(id, n = 1) {
     this.ensureGoals();
     const c = this.d.goals.c;
-    if (id in c) c[id] += n;
+    if (!(id in c)) return;
+    c[id] += n;
+    // tell the play screen about the first open goal this moved (2.8.5)
+    if (typeof dispatchEvent !== "function" || !n) return;
+    for (let day = 1; day <= this.goalDay; day++)
+      for (let i = 0; i < this.goalTasks[day - 1].length; i++) {
+        const t = this.task(day, i);
+        if (t.id !== id || t.claimed || c[id] - n >= t.need) continue;
+        dispatchEvent(
+          new CustomEvent("zoo-goal", {
+            detail: { id, value: t.value, need: t.need, done: t.done, text: GOAL_TEXT[id](t.need), art: GOAL_ICON[id] },
+          }),
+        );
+        return;
+      }
   }
   get goalDay() {
     return Math.max(1, Math.min(L.goals.days, calendarDay(this.now()) - calendarDay(this.d.goals.start) + 1));

@@ -987,3 +987,61 @@
 .ui-box-art.clay-box svg{position:static;width:84px;height:84px;rotate:none}.ui-box-art.clay-box{height:84px;background:none}.ui-card.costume.locked .ui-card-art>svg{filter:none;opacity:1}.reward-continue{font-family:inherit;font-weight:800;font-size:17px}
 #active-boost svg{width:30px;height:30px}#round-number svg{width:20px;height:20px;vertical-align:middle}#next-round svg{width:25px;height:25px;vertical-align:middle}.route-animal svg{width:100%;height:100%}.ui-event svg{width:24px;height:24px;vertical-align:middle}
 .reward-backdrop.instant .reward-items article{opacity:1;transform:none;animation:none}.reward-backdrop.instant .reward-stage>img{transition:none}
+
+/* 2.8.4 · cooking clock ring: the badge fills clockwise while food cooks */
+.action-badge[data-icon="clock"]{--p:0;background:conic-gradient(#3fcf6b calc(var(--p) * 360deg),#ffffffd9 0)!important;border:2px solid #fff!important;box-shadow:0 2px 6px #1f4b6a40!important}
+.action-badge[data-icon="clock"]::after{content:"";position:absolute;inset:14%;border-radius:50%;background:#fff;box-shadow:inset 0 1px 2px #1f4b6a26}
+.action-badge[data-icon="clock"] svg{position:relative;z-index:1;width:62%!important;height:62%!important}
+
+/* 2.8.4 · end-of-day chest flies into its slot */
+.chest-fly{position:absolute;left:0;top:0;z-index:60;pointer-events:none;will-change:transform;filter:drop-shadow(0 10px 12px #1d4a6a55)}
+.chest-fly svg{width:100%;height:100%;display:block}
+.chest-trail{position:absolute;left:0;top:0;width:14px;height:14px;z-index:59;pointer-events:none;border-radius:50%;background:radial-gradient(circle,#fff 0 28%,#ffe27a 52%,#ffd04000 72%);opacity:0}
+#game[data-chest-incoming="0"] .chest-dock>:nth-child(1)>*,#game[data-chest-incoming="1"] .chest-dock>:nth-child(2)>*,#game[data-chest-incoming="2"] .chest-dock>:nth-child(3)>*,#game[data-chest-incoming="3"] .chest-dock>:nth-child(4)>*{opacity:0}
+.chest-dock>.chest-land{animation:chest-land .7s cubic-bezier(.3,1.6,.5,1)}
+.chest-dock>.chest-land small{animation:chest-tag 1.1s ease-in-out}
+.chest-dock.chest-full-hit{animation:chest-full .45s ease-in-out}
+@keyframes chest-land{0%{transform:scale(.82);box-shadow:0 0 0 0 #ffd54acc}40%{transform:scale(1.12);box-shadow:0 0 0 8px #ffd54a99}100%{transform:scale(1);box-shadow:0 3px 0 #9fcde3}}
+@keyframes chest-tag{0%,100%{transform:scale(1)}25%{transform:scale(1.3);color:#ff8a00}55%{transform:scale(1)}75%{transform:scale(1.18);color:#ff8a00}}
+@keyframes chest-full{20%{translate:-7px 0}40%{translate:7px 0}60%{translate:-5px 0}80%{translate:4px 0}}
+
+/* 2.8.5 · thrown coins: burst, hang, then get sucked into the coin pill */
+.coin-particle{animation-name:coin-collect;animation-duration:1.35s;animation-timing-function:linear}
+@keyframes coin-collect{
+0%{transform:translate(-50%,-50%) scale(.3);opacity:0;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+10%{opacity:1}
+36%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(1);animation-timing-function:ease-in-out}
+48%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) - 8px)) rotate(var(--rot)) scale(1.06);animation-timing-function:cubic-bezier(.6,0,.85,.45)}
+97%{opacity:1}
+100%{transform:translate(calc(-50% + var(--to-x)),calc(-50% + var(--to-y))) rotate(0deg) scale(.7);opacity:.4}}
+
+/* 2.8.5 · see-through event cards on the zoo map */
+.event-cards{position:absolute;top:27%;left:4%;right:4%;display:flex;gap:2.4cqw;overflow-x:auto;scrollbar-width:none;padding:1.5cqw .5cqw 2.5cqw;pointer-events:auto;z-index:2}
+.event-cards::-webkit-scrollbar{display:none}
+.event-card{position:relative;flex:0 0 20cqw;height:22cqw;min-width:68px;min-height:78px;border-radius:4.5cqw;border:1.5px solid #ffffffc0;background:linear-gradient(160deg,#ffffff8c,#ffffff33);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 12px #1f557a26,inset 0 1px 1px #fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2cqw 1cqw 1.4cqw;color:#1f4b68}
+.event-card.goals{background:linear-gradient(160deg,#e9dcffb8,#b9a2ff55)}
+.event-card.chef{background:linear-gradient(160deg,#fff2c4c0,#ffc94a55)}
+.event-card.school{background:linear-gradient(160deg,#ffe0eec0,#ff8fbf55)}
+.event-card.race{background:linear-gradient(160deg,#dff5ffc0,#6cc8ff55)}
+.event-card:active{transform:translateY(2px) scale(.97)}
+.event-card-art{flex:1;display:grid;place-items:center}
+.event-card-art svg{width:11cqw;height:11cqw;max-width:44px;max-height:44px;filter:drop-shadow(0 3px 3px #1d4a6a30)}
+.event-card small{display:flex;align-items:center;gap:2px;padding:1px 7px 1px 3px;border-radius:99px;background:#ffffffd9;font-size:max(10px,2.6cqw);font-weight:900;color:#2a5470;white-space:nowrap;box-shadow:0 1px 3px #1d4a6a22}
+.event-card small svg{width:14px;height:14px}
+.event-card em{position:absolute;top:-6px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#ff4d5e;color:#fff;font:900 12px/20px inherit;font-style:normal;text-align:center;border:2px solid #fff;box-shadow:0 2px 4px #a0203033}
+.event-card-tag{position:absolute;top:5px;left:5px;padding:0 6px;border-radius:99px;background:#1f4b68cc;color:#fff;font-size:max(10px,2.4cqw);line-height:1.5}
+
+/* 2.8.5 · Keeper Goal progress pill during play */
+.goal-toast{position:absolute;top:11.2%;left:50%;z-index:12;display:flex;align-items:center;gap:2cqw;min-width:46cqw;max-width:72cqw;padding:1.4cqw 3cqw 1.4cqw 1.6cqw;border-radius:99px;border:1.5px solid #ffffffc8;background:linear-gradient(160deg,#ffffffb0,#e4f5ff70);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 12px #1f557a2e;color:#1f4b68;pointer-events:none;opacity:0;transform:translate(-50%,-8px) scale(.92);transition:opacity .2s,transform .25s cubic-bezier(.3,1.5,.5,1)}
+.goal-toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.goal-toast-art svg{width:8cqw;height:8cqw;max-width:34px;max-height:34px;display:block}
+.goal-toast>div{flex:1;min-width:0}
+.goal-toast b{display:block;font-size:max(11px,3cqw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal-toast-bar{display:block;height:6px;margin-top:3px;border-radius:9px;background:#1f4b6826;overflow:hidden}
+.goal-toast-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#8c7bff,#b47cff);transition:width .3s}
+.goal-toast small{font-weight:900;font-size:max(11px,3cqw)}
+.goal-toast.done{background:linear-gradient(160deg,#eaffdfd0,#b8f0a070)}
+.goal-toast.done .goal-toast-bar i{background:linear-gradient(90deg,#45d34a,#2fbf6a)}
+.goal-toast.done.show{animation:goal-done .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes goal-done{40%{transform:translate(-50%,0) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.goal-toast{transition:none}}

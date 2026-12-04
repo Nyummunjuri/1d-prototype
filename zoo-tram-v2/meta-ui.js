@@ -121,6 +121,7 @@ export function metaContent(tab, meta, game) {
       .map(([n, t]) => button("skip", "+" + t, `data-id="${n}"`))
       .join("")}${button("debug-funds", "Test coins + stars")}</div>`;
   if (tab === "quests") return goalsTab(meta);
+  if (tab === "events") return eventsTab(meta, game);
   if (tab === "league") return raceTab(meta, game);
   if (tab === "costumes") return `${title("crown", "Costumes", "Dress your animals · share a wardrobe")}${costumeShop(meta, game)}`;
   if (tab === "polar") {
@@ -323,7 +324,7 @@ function eventsTab(meta, game) {
         game.nextDay < LIVE.school.unlockDay ? `Opens on day ${LIVE.school.unlockDay}` : sc.nextAt > now ? `Next trip in ${time(sc.nextAt, now)}` : "Arrives with your next day · 24h"
       }</small></div></div></article>`;
   const boxes = `<article class="ui-row-card">${icon("foodbox")}<div><b>Food boxes ×${live.boxCount}</b><small>Ride on the mini tram · tap for a ready dish</small></div>${button("box-buy", `${icon("gem")}${LIVE.foodBox.gems}`, "", d.gems === undefined ? false : meta.data.gems < LIVE.foodBox.gems, "gem")}</article>`;
-  return `${title("chef", "Events", "Timed bonuses on top of normal days")}${chef}${school}${boxes}${
+  return `${title("rat", "Events", "Timed bonuses on top of normal days")}${chef}${school}${boxes}${
     new URLSearchParams(location.search).has("debug") || new URLSearchParams(location.search).has("test")
       ? `<div class="debug-grid">${button("force", "Start Chef", 'data-id="michelin"')}${button("force", "Start School", 'data-id="school"')}${button("force", "Start Race", 'data-id="race"')}</div>`
       : ""
@@ -358,4 +359,27 @@ function costumeShop(meta, game) {
     }</article>`;
   }).join("");
   return `${box}<div class="ui-cards costumes">${cards}</div>`;
+}
+
+// ---------------- 2.8.5 · see-through event cards on the zoo map ----------------
+export function eventCards(meta) {
+  const live = meta.live,
+    d = live.d,
+    now = meta.now(),
+    cards = [];
+  live.ensureGoals();
+  const goalBadge = live.goalBadges;
+  cards.push({ tab: "quests", art: "goalxp", kind: "goals", label: "Keeper Goals", end: live.goalEndsAt(), badge: goalBadge || "" });
+  if (live.michelinActive)
+    cards.push({ tab: "events", art: "rat", kind: "chef", label: "Michelin Chef", end: d.michelin.endAt, tag: "Lv" + Math.min(5, d.michelin.level + 1) });
+  if (live.schoolActive)
+    cards.push({ tab: "events", art: "lollipop", kind: "school", label: "School trip", end: d.school.endAt, tag: String(d.school.candy) });
+  if (live.raceActive)
+    cards.push({ tab: "league", art: "race", kind: "race", label: "Zoo Race", end: d.race.endAt, tag: d.race.round + 1 + "/" + LIVE.race.targets.length });
+  return `<div class="event-cards" aria-label="Events and goals">${cards
+    .map(
+      (c) =>
+        `<button class="event-card ${c.kind}" data-action="tab" data-tab="${c.tab}" aria-label="${c.label}"><span class="event-card-art">${icon(c.art)}</span>${c.badge ? `<em>${c.badge}</em>` : ""}${c.tag ? `<b class="event-card-tag">${c.tag}</b>` : ""}<small>${icon("clock")}${time(c.end, now)}</small></button>`,
+    )
+    .join("")}</div>`;
 }

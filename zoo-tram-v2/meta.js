@@ -225,6 +225,7 @@ export class ZooMeta {
             : null;
     summary.chest = type ? this.addChest(type) : null;
     summary.chestFull = !!type && !summary.chest;
+    summary.chestType = type;
     const race = this.live.d.race;
     summary.race = this.live.raceActive
       ? { round: race.round, paws: race.paws, place: this.live.standings().findIndex((r) => r.player) + 1 }

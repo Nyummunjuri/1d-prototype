@@ -6,6 +6,7 @@ import {
   metaContent,
   metaNav,
   chestDock,
+  eventCards,
   metaSummary,
   updateDeadlines,
 } from "./meta-ui.js";
@@ -30,6 +31,7 @@ import {
 import { createScene } from "./scene.js";
 import { icon, fillIcons, EVENT_ART, BOOST_ART } from "./icons.js";
 import { ZooSound } from "./sound.js";
+import { flyChest } from "./chest-fly.js";
 import { installKitchenDrag } from "./drag.js";
 import { createHud } from "./hud.js";
 import { PARK_ZONES } from "./park-map.js";
@@ -194,6 +196,7 @@ function reactionEffect(mood, station, reward = 0, multiplier = 0, tip = 0) {
     const count = mood === "show" ? 18 : mood === "happy" ? 8 : 3;
     const spread = mood === "show" ? 1 : mood === "happy" ? 0.65 : 0.35;
     const audience = view.audiencePositions(station).filter((p) => p.visible);
+    const bank = coinBank();
     for (let i = 0; i < count; i++) {
       const origin = audience.length
         ? audience[i % audience.length]
@@ -217,11 +220,11 @@ function reactionEffect(mood, station, reward = 0, multiplier = 0, tip = 0) {
       coin.style.setProperty("--rot", `${i * 48}deg`);
       coin.style.setProperty(
         "--to-x",
-        `${(0.14 - origin.x) * root.clientWidth}px`,
+        `${(bank.x - origin.x) * root.clientWidth}px`,
       );
       coin.style.setProperty(
         "--to-y",
-        `${(0.052 - origin.y) * root.clientHeight}px`,
+        `${(bank.y - origin.y) * root.clientHeight}px`,
       );
       coin.style.animationDelay = `${(mood === "bored" ? 0.08 : 0.3) + i * 0.018}s`;
       $("effects").append(coin);
@@ -541,6 +544,54 @@ function flushReactions() {
   }
 }
 let coinPulse = 0;
+// where thrown coins land: the coin icon in the top-left pill
+function coinBank() {
+  const target = document.querySelector(".pill.coins [data-icon]") || $("coins"),
+    a = root.getBoundingClientRect(),
+    r = target?.getBoundingClientRect();
+  if (!r || !a.width) return { x: 0.14, y: 0.052 };
+  return {
+    x: (r.left + r.width / 2 - a.left) / a.width,
+    y: (r.top + r.height / 2 - a.top) / a.height,
+  };
+}
+// 2.8.5 · a see-through pill under the timer when a Keeper Goal moves
+let goalToastEl = null,
+  goalToastTimer = 0;
+function goalToast({ id, value, need, done, text, art }) {
+  if (game.mode !== "playing") return;
+  if (!goalToastEl) {
+    goalToastEl = document.createElement("div");
+    goalToastEl.className = "goal-toast";
+    goalToastEl.setAttribute("role", "status");
+    root.appendChild(goalToastEl);
+  }
+  const el = goalToastEl,
+    fresh = el.dataset.goal !== id || !el.classList.contains("show");
+  el.dataset.goal = id;
+  el.classList.toggle("done", done);
+  el.innerHTML =
+    '<span class="goal-toast-art">' +
+    icon(done ? "check" : art) +
+    "</span><div><b>" +
+    text +
+    '</b><span class="goal-toast-bar"><i style="width:' +
+    Math.round((Math.min(value, need) / need) * 100) +
+    '%"></i></span></div><small>' +
+    Math.min(value, need) +
+    "/" +
+    need +
+    "</small>";
+  if (fresh) {
+    el.classList.remove("show");
+    void el.offsetWidth;
+  }
+  el.classList.add("show");
+  if (done) sound.play("coin", 0.3, 0, 1.25);
+  clearTimeout(goalToastTimer);
+  goalToastTimer = setTimeout(() => el.classList.remove("show"), done ? 2200 : 1600);
+}
+addEventListener("zoo-goal", (e) => goalToast(e.detail));
 function pulseCoins() {
   const now = performance.now();
   if (now - coinPulse < 90) return;
@@ -886,9 +937,19 @@ $("overlay").addEventListener("click", (event) => {
     save();
   }
   if (action === "upgrades") {
+    const s = game.mode === "summary" ? game.summary : null;
     game.openUpgrades();
     shopOpen = false;
     save();
+    if (s?.chestType)
+      flyChest({
+        root,
+        type: s.chestType,
+        full: !!s.chestFull,
+        slot: meta.data.chests.length - 1,
+        sound,
+        reducedMotion,
+      });
   }
   if (action === "next" && game.nextRound()) {
     game.shopOpen = false;
@@ -1188,6 +1249,7 @@ function renderOverlay() {
         ? '<button id="park-facilities" data-action="tab" data-tab="facilities">' + icon("cart") + "<span>Facilities</span></button>"
         : "") +
       "</div>" +
+      eventCards(meta) +
       (META_PHASE >= 4
         ? '<div class="map-gems">' + icon("gem") + "<b>" + meta.data.gems + "</b></div>"
         : "") +
@@ -1437,6 +1499,7 @@ try {
   if (testMode)
     window.__zoo.test = {
       meta: () => meta,
+      summary: () => game.summary,
       metaSet(values) {
         Object.assign(meta.data, values);
         meta.changed();
