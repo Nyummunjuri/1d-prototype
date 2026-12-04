@@ -18,6 +18,7 @@ import {
   vn,
 } from "../components.js";
 import { Fs, initCatalog } from "../../data/catalog.js";
+import { bindArtImage } from "../art-assets.js";
 var UA,
   Pu,
   OA,
@@ -188,7 +189,7 @@ export function initialize() {
       {
         id: "treat",
         name: "Treat",
-        icon: "carrot-1",
+        icon: "item_carrot_juice",
         per: 1,
         hearts: 3,
         mood: 15,
@@ -561,8 +562,8 @@ export function initialize() {
                   ae(8));
                 let [j, Mt] = K(),
                   _t = M("img", `cr-prop cr-${st.id}`);
-                ((_t.src = `${On}${st.icon}.webp`),
-                  (_t.draggable = !1),
+                if (!bindArtImage(_t, st.icon)) _t.src = `${On}${st.icon}.webp`;
+                ((_t.draggable = !1),
                   (_t.style.left = j + "px"),
                   (_t.style.top = Mt + "px"),
                   n.append(_t),

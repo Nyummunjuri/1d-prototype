@@ -24,7 +24,7 @@ import { retireAlpaca, W3, Y3, Yv, Kv, K3, $3, Ko } from "./breeding-rank.js";
 import { calculateRaceOdds, rollRacePlace } from "../race/odds.js";
 import { Gi } from "../race/simulation.js";
 import { encodeSave, writeSave } from "../state/persistence.js";
-import { GA as CARE_ACTIONS } from "../ui/screens/care.js";
+import { GA as CARE_ACTIONS, HA, wM } from "../ui/screens/care.js";
 
 export function createD3Session(ctx, storage, key, loadInfo = {}) {
   const st = ctx.st,
@@ -104,10 +104,16 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     const affinity =
       a.inheritance?.find((x) => x.stat === drill.main)?.stars || 0;
     const mentor = st.herd.some((x) => x.retired) ? 0.1 : 0;
-    const boost = 1 + mentor + affinity * 0.08 + (d.upgrades.ring ? 0.1 : 0);
+    const mood = HA(a),
+      bond = wM(a);
+    const boost =
+      (1 + mentor + affinity * 0.08 + (d.upgrades.ring ? 0.1 : 0)) *
+      (1 + mood) *
+      (1 + bond);
     return {
       drill,
       boost,
+      careBonuses: { mood, bond },
       gains: trainingGains(drill, boost),
       ms:
         d.ftue === "train" ? D3_BALANCE.introTrainingMs : D3_BALANCE.trainingMs,
@@ -215,8 +221,9 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           : 0;
       return Math.max(0, limit - count);
     },
-    woolWait() {
-      const a = selected();
+    woolWait(id = selected().id) {
+      const a = st.herd.find((a) => a.id === id);
+      if (!a) return Infinity;
       return a.shornAt
         ? Math.max(
             0,
@@ -385,17 +392,10 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         st.coins += 5;
       });
     },
-    shear() {
+    shear(id = selected().id) {
       return commit("shorn", () => {
-        const a = selected(),
-          duration = a.retired
-            ? D3_BALANCE.retiredWoolMs
-            : D3_BALANCE.activeWoolMs;
-        if (
-          !progression(st).wool ||
-          (a.shornAt && now() < a.shornAt + duration)
-        )
-          return false;
+        const a = st.herd.find((a) => a.id === id);
+        if (!a || !progression(st).wool || api.woolWait(id) > 0) return false;
         st.wool[a.wool] = (st.wool[a.wool] || 0) + D3_BALANCE.woolYield;
         a.shornAt = now();
         st.missions.shear++;
@@ -563,10 +563,27 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     retire() {
       return commit("retired", () => {
         const a = selected();
-        if (a.retired || careerStatus(a).state !== "done" || st.training)
+        if (
+          d.pendingPresentation ||
+          a.retired ||
+          careerStatus(a).state !== "done" ||
+          st.training
+        )
           return false;
-        retireAlpaca(st, a, now());
+        const result = retireAlpaca(st, a, now());
+        st.lastRetired = {
+          id: a.id,
+          before: result.before,
+          gained: result.gained,
+        };
+        d.pendingPresentation = { kind: "retire", who: a.id };
         d.target = "career";
+      });
+    },
+    finishPresentation() {
+      if (!d.pendingPresentation) return false;
+      return commit("presentation_finished", () => {
+        d.pendingPresentation = null;
       });
     },
     mates(a = selected()) {
@@ -600,6 +617,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           const a = selected(),
             b = api.mates(a).find((x) => x.id === mateId);
           if (
+            d.pendingPresentation ||
             !a.retired ||
             !b ||
             st.herd.filter((x) => !x.retired).length >=
@@ -652,6 +670,21 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           };
           st.coins -= cost;
           st.herd.push(baby);
+          // Snapshot the parents and actual coat donor. Replaying a reveal must
+          // never reroll inheritance, mutate the paid child or charge again.
+          const parent = (p) => ({
+            id: p.id,
+            name: p.name,
+            coat: p.coat,
+            cut: p.cut ?? p.coat,
+            skills: [...p.skills],
+          });
+          d.pendingPresentation = {
+            kind: "born",
+            who: baby.id,
+            parents: [parent(a), parent(b)],
+            source: source.id,
+          };
           st.missions.breed++;
           d.selected = baby.id;
           d.target = "career";

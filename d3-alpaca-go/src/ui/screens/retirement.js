@@ -1,5 +1,6 @@
 // ui/screens/retirement — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
+import { leavePresentation } from "../d3-presentations.js";
 import { oe } from "../../platform/bundle-helpers.js";
 import { Tn, Ue, Wt, _r } from "../../vendor/three-runtime.js";
 import { Yn, initAlpacaModels } from "../../scenes/alpaca/model.js";
@@ -271,7 +272,7 @@ export function initialize() {
                   Ae(n, "Retirement", {
                     icon: "nav-alpacas",
                   }),
-                  An(n, e));
+                  An(n, e, { gems: !i.session }));
                 let w = M("div", "rt-panel rt-career");
                 w.append(
                   M(
@@ -299,7 +300,7 @@ export function initialize() {
                   _ = M(
                     "div",
                     "rt-rank",
-                    `<img class="fx-img" src="${On}club-cup.webp" draggable="false"><b>Stable Rank <u>+${pe(E)}</u></b>`,
+                    `<img class="fx-img" src="${On}club-cup.webp" draggable="false"><b>${i.session ? "Career points" : "Stable Rank"} <u>+${pe(E)}</u></b>`,
                   );
                 w.append(_);
                 let A = _c(e),
@@ -311,9 +312,11 @@ export function initialize() {
                   M(
                     "div",
                     "rt-next" + (T ? " up" : ""),
-                    T
-                      ? `Rank ${f.before.name} to ${A.name}${A.opens ? `: ${A.opens} opens` : ""}`
-                      : `Rank ${A.name}: ${N}`,
+                    i.session
+                      ? "Ready to pass on your sparks"
+                      : T
+                        ? `Rank ${f.before.name} to ${A.name}${A.opens ? `: ${A.opens} opens` : ""}`
+                        : `Rank ${A.name}: ${N}`,
                   ),
                 ),
                   n.append(w));
@@ -387,15 +390,21 @@ export function initialize() {
                 }
                 (tn(n, {
                   fn: () =>
-                    i.go("herd", {
-                      focus: u.id,
-                    }),
+                    i.session
+                      ? leavePresentation(i, "lineage")
+                      : i.go("herd", {
+                          focus: u.id,
+                        }),
                 }),
                   Je(n, "BREED A FOAL", () =>
-                    i.go("parents", {
-                      mother: u.id,
-                    }),
+                    i.session
+                      ? leavePresentation(i, "lineage")
+                      : i.go("parents", {
+                          mother: u.id,
+                        }),
                   ));
+                if (i.session)
+                  n.querySelector(".fx-dock").id = "d3-retirement-continue";
               },
               leave() {
                 (this.done?.(), (this.done = null));

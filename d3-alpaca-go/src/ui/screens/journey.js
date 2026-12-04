@@ -17,6 +17,9 @@ import { createJourneyStage } from "../../scenes/journey-stage.js";
 import { SAVE_KEY } from "../../state/persistence.js";
 import { createCompanionFeedback } from "../companion-feedback.js";
 import { GA as CARE_ACTIONS, ku } from "./care.js";
+import { artFallback, bindArtImage } from "../art-assets.js";
+import { pendingPresentation } from "../d3-presentations.js";
+import { Fs } from "../../data/catalog.js";
 
 const escape = (value) =>
   String(value).replace(
@@ -27,9 +30,10 @@ const escape = (value) =>
       ],
   );
 const asset = (name) =>
-  name.startsWith("ui:")
+  artFallback(name) ||
+  (name.startsWith("ui:")
     ? `./img/ui/${name.slice(3)}.webp`
-    : `./img/feature/${name}.webp`;
+    : `./img/feature/${name}.webp`);
 const pic = (name, cls = "") =>
   `<img class="${cls}" src="${asset(name)}" alt="" draggable="false">`;
 const arrow =
@@ -50,6 +54,7 @@ export function createJourneyScreen(ctx) {
     timer,
     raceTimer,
     raceGuide;
+  let presentationTimer;
   const stage = createJourneyStage(ctx),
     guide = createTutorialGuide(root),
     feedback = createCompanionFeedback(ctx, stage, () => render());
@@ -67,6 +72,8 @@ export function createJourneyScreen(ctx) {
     el.disabled = !!options.disabled;
     el.innerHTML =
       icon === "flag" ? flag : icon === "arrow" ? arrow : pic(icon);
+    const image = el.querySelector("img");
+    if (image) bindArtImage(image, icon);
     if (!options.silent) {
       const span = document.createElement("span");
       span.textContent = label;
@@ -112,6 +119,10 @@ export function createJourneyScreen(ctx) {
       CARE_ACTIONS.find((a) => a.id === kind),
       () => game.care(kind),
     );
+  };
+  const showPresentation = () => {
+    const pending = pendingPresentation(ctx);
+    if (pending) ctx.go(pending.route, pending.data);
   };
   const meters = () => {
     const a = game.selected(),
@@ -571,6 +582,14 @@ export function createJourneyScreen(ctx) {
       row.append(el);
     }
     panel.append(row);
+    const bonuses = game.trainingInfo(game.drills()[0].id).careBonuses;
+    const percent = (n) => `${n >= 0 ? "+" : ""}${Math.round(n * 100)}%`;
+    panel.append(
+      area(
+        "d3-copy d3-care-bonuses",
+        `Mood ${Fs(game.selected().mood ?? 70)[0]} ${percent(bonuses.mood)} · Bond Lv${ku(game.selected())} ${percent(bonuses.bond)}<br>Care bonuses multiply the gains shown above.`,
+      ),
+    );
     const genes = game.selected().inheritance || [];
     if (genes.length)
       panel.append(
@@ -670,7 +689,7 @@ export function createJourneyScreen(ctx) {
     panel.append(
       area(
         "d3-small",
-        "Pet and brush raise Bond and Mood. A treat uses 1 basic carrot.",
+        "Pet and brush raise Bond and Mood. Carrot juice uses 1 basic carrot.",
       ),
     );
   }
@@ -787,9 +806,9 @@ export function createJourneyScreen(ctx) {
         ),
       );
       panel.append(
-        button("retire", "breed-heart", "Become a parent", () =>
-          run(() => game.retire()),
-        ),
+        button("retire", "breed-heart", "Become a parent", () => {
+          if (run(() => game.retire()) !== false) showPresentation();
+        }),
       );
     } else {
       panel.append(statRows(spec?.need));
@@ -913,7 +932,9 @@ export function createJourneyScreen(ctx) {
         `breed-${mate.id}`,
         `cut-${mate.cut || mate.coat}`,
         `${a.name} + ${mate.name} · ${cost ? `${cost} coins` : "Free"}`,
-        () => run(() => game.breed(mate.id)),
+        () => {
+          if (run(() => game.breed(mate.id)) !== false) showPresentation();
+        },
         {
           disabled:
             st.coins < cost ||
@@ -1019,7 +1040,7 @@ export function createJourneyScreen(ctx) {
       wool.disabled = wait > 0;
       wool.querySelector("span").textContent = wait
         ? `Wool in ${time(wait)}`
-        : "Collect wool";
+        : "Shear wool";
     }
     root.querySelectorAll("[data-training-bar]").forEach((el) => {
       el.style.width = `${training ? Math.min(100, ((game.now() - training.start) / training.ms) * 100) : 100}%`;
@@ -1126,8 +1147,8 @@ export function createJourneyScreen(ctx) {
       );
       if (game.progression().wool)
         quick.append(
-          button("quick-shear", "scissors-open", "Collect wool", () =>
-            run(() => game.shear()),
+          button("quick-shear", "scissors-open", "Shear wool", () =>
+            ctx.go("shear", { id: game.selected().id }),
           ),
         );
       root.append(quick);
@@ -1156,7 +1177,8 @@ export function createJourneyScreen(ctx) {
     journey: {
       tab: null,
       keepW: 4,
-      enter() {
+      enter(options = {}) {
+        if (options.view) view = options.view;
         active = true;
         ctx.post.flash.a = 0;
         stage.enter((delta) => {
@@ -1165,10 +1187,20 @@ export function createJourneyScreen(ctx) {
         });
         render();
         timer = setInterval(updateTimers, 250);
+        const resume = () => {
+          if (!active || !d.pendingPresentation) return;
+          if (xs()) {
+            presentationTimer = setTimeout(resume, 100);
+            return;
+          }
+          showPresentation();
+        };
+        presentationTimer = setTimeout(resume, 0);
       },
       leave() {
         active = false;
         clearInterval(timer);
+        clearTimeout(presentationTimer);
         guide.clear();
         feedback.dispose();
         stage.leave();

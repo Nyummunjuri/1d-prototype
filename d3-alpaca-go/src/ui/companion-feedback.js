@@ -5,6 +5,7 @@ import { gx } from "../scenes/crop-effects.js";
 import { LA, PA, IA, Fe, OO, ea, n0, i0, RA } from "./screens/feeding.js";
 import { Xe } from "./components.js";
 import { dt } from "../audio/engine.js";
+import { bindArtImage } from "./art-assets.js";
 
 // Presentation only: D3 still commits/saves each action once, before animation.
 // Reuses the original carrot meshes, chewing curve, care props and sounds.
@@ -195,7 +196,8 @@ export function createCompanionFeedback(ctx, stage, onDone) {
       end = 2.1;
       prop = document.createElement("img");
       prop.className = `cr-prop cr-${option.id}`;
-      prop.src = `./img/feature/${option.icon}.webp`;
+      if (!bindArtImage(prop, option.icon))
+        prop.src = `./img/feature/${option.icon}.webp`;
       prop.alt = "";
       prop.draggable = false;
       layer.append(prop);

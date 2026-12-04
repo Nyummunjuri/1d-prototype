@@ -50,6 +50,27 @@ export function decodeSave(raw) {
     throw new Error("Save data is incomplete");
   }
   const ids = new Set(s.herd.map((a) => a.id));
+  const presentation = s.d3.pendingPresentation;
+  if (
+    presentation &&
+    (!["retire", "born"].includes(presentation.kind) ||
+      !ids.has(presentation.who) ||
+      (presentation.kind === "born" &&
+        (!Array.isArray(presentation.parents) ||
+          presentation.parents.length !== 2 ||
+          !presentation.parents.every(
+            (p) =>
+              p &&
+              typeof p.id === "string" &&
+              typeof p.name === "string" &&
+              Number.isInteger(p.coat) &&
+              Number.isInteger(p.cut) &&
+              Array.isArray(p.skills) &&
+              p.skills.every((skill) => typeof skill === "string"),
+          ) ||
+          !presentation.parents.some((p) => p.id === presentation.source))))
+  )
+    throw new Error("Invalid pending presentation");
   if (
     s.training &&
     (!ids.has(s.training.who) ||

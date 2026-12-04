@@ -25,6 +25,7 @@ import { gameDate, initClock } from "../../platform/clock.js";
 import { ix, rM } from "../../scenes/fleece.js";
 import { cA, lr, lx } from "../../scenes/particles.js";
 import { cx, dA } from "../../scenes/wool-patterns.js";
+import { D3_BALANCE } from "../../data/progression.js";
 var fA, Au, fM, pM, QU, tO, eO, nO, iO, sO, pA, mA;
 export { fA, Au, fM, pM, QU, tO, eO, nO, iO, sO, pA, mA };
 export function initialize() {
@@ -74,6 +75,14 @@ export function initialize() {
             d = fA[u.wool] ? u.wool : "cream",
             [f] = fA[d],
             p = () => i.k;
+          const d3 = i.session;
+          const yieldCount = d3 ? D3_BALANCE.woolYield : Au;
+          const back = () =>
+            d3 ? i.go("journey", { view: "home" }) : i.back();
+          if (d3 && (!d3.progression().wool || d3.woolWait(u.id) > 0)) {
+            back();
+            return;
+          }
           ((t.scene = s.scene), s.enter(t.H), t.settle(lr, 1.05, 1400));
           let m = t.put(u.coat, 0, 0, pM),
             g = a(m);
@@ -106,7 +115,7 @@ export function initialize() {
             landed: 0,
             sold: 0,
             soldFor: 0,
-            ready: i.orders.ready(),
+            ready: d3 ? 0 : i.orders.ready(),
             auto: null,
             closed: !1,
           });
@@ -119,7 +128,13 @@ export function initialize() {
             }));
           let b = M("div", "sd-who"),
             y = M("b", "", `<span>${u.name}</span>`),
-            w = M("div", "sd-rank", `Rank<u>${u.rating}</u>`);
+            w = M(
+              "div",
+              "sd-rank",
+              d3
+                ? `Generation<u>${u.generation || 1}</u>`
+                : `Rank<u>${u.rating}</u>`,
+            );
           (w.append(rn(u)), b.append(Sn(u), y, w), n.append(b));
           let S = ys(null, "sd-card " + d),
             E = M("div", "sd-h", "<span></span>"),
@@ -145,7 +160,7 @@ export function initialize() {
             L.append(Dt("wool-" + d), H, M("i", "sd-arrow"), q, z),
             S.append(E, _, I, L),
             n.append(S));
-          let G = tn(n),
+          let G = tn(n, { fn: back }),
             O = Je(
               n,
               '<img class="sd-lock" src="./img/feature/padlock.webp" draggable="false"><span>SHEAR</span>',
@@ -154,7 +169,7 @@ export function initialize() {
                   ? It()
                   : x.mode === "shear"
                     ? performance.now() >= x.armed && ie()
-                    : x.mode === "done" && i.back();
+                    : x.mode === "done" && back();
               },
               "sd-act",
             ),
@@ -187,13 +202,14 @@ export function initialize() {
                 (I.textContent = Bt));
             },
             Pt = (mt) => {
+              if (d3) mt = yieldCount;
               ((k.num = mt), (k.textContent = mt));
             },
             Xt = () => {
-              (C.set(x.wool / Au),
+              (C.set(d3 ? x.snipped / g.total : x.wool / Au),
                 x.mode === "shear" &&
                   x.wool &&
-                  (I.textContent = `${f} ${x.wool} / ${Au}`));
+                  (I.textContent = `${f} ${x.wool} / ${yieldCount}${d3 ? " · finish to collect" : ""}`));
             },
             rt = (mt) => {
               (S.classList.remove("in"),
@@ -208,9 +224,12 @@ export function initialize() {
             (A.style.display = ""),
             (C.style.display = "none"),
             (et.style.display = st.style.display = "none"),
-            Pt(Au),
-            fn(B, Au));
+            Pt(yieldCount),
+            fn(B, d3 ? 0 : yieldCount));
           let St = (mt) => {
+              // D3 pays the complete fleece atomically in session.shear below.
+              // Flying pieces remain visual; leaving early cannot farm partial wool.
+              if (d3) return;
               let Bt = i.orders.addWool(d, mt);
               ((x.sold += Bt.sold), (x.soldFor += Bt.coins));
             },
@@ -256,7 +275,7 @@ export function initialize() {
                   spin: 24,
                   onland: () => {
                     if (x.closed) return;
-                    (++x.landed, x.kept || fn(B, x.landed, 260));
+                    (++x.landed, !d3 && !x.kept && fn(B, x.landed, 260));
                     let Le = n.getBoundingClientRect(),
                       Rn = ge.getBoundingClientRect(),
                       an = Le.height / 852 || 1,
@@ -376,7 +395,7 @@ export function initialize() {
                     _t(`Shear ${u.name}`, "Drag the scissors over the fleece"),
                     ($.textContent = "SHEAR ALL"),
                     (B.num = void 0),
-                    fn(B, x.landed),
+                    fn(B, d3 ? 0 : x.landed),
                     Pt(x.wool),
                     Xt());
                 });
@@ -411,7 +430,10 @@ export function initialize() {
               if (!Bt) return;
               (xt <= 0 && ((xt = 0.05), X(kt, Z), X(kt, Z)),
                 ht <= 0 && ((ht = 0.15), dt.snip(), ae(5)));
-              let jt = Math.min(Au, Math.round((x.snipped / g.total) * Au));
+              let jt = Math.min(
+                yieldCount,
+                Math.round((x.snipped / g.total) * yieldCount),
+              );
               for (; x.wool < jt;) (x.wool++, gt(kt, Z, x.wool), Pt(x.wool));
               (Xt(),
                 m.set({
@@ -420,11 +442,16 @@ export function initialize() {
                 g.left === 0 && lt());
             },
             lt = () => {
+              if (x.banked) return;
+              if (d3 && d3.shear(u.id) === false) {
+                back();
+                return;
+              }
               x.banked ||
                 ((x.banked = !0),
                 (x.auto = null),
-                e.missions.shear++,
-                (u.shornAt = gameDate().getTime()),
+                !d3 && e.missions.shear++,
+                !d3 && (u.shornAt = gameDate().getTime()),
                 O.off("Nearly there"),
                 (x.timer = setTimeout(Ot, 480)));
             },
@@ -445,7 +472,8 @@ export function initialize() {
                 G.classList.add("gone"));
               let mt = t.screen(m.rig.b.head.bone.getWorldPosition(Q));
               Ct();
-              let Bt = i.orders.ready() > x.ready;
+              if (d3) fn(B, yieldCount);
+              let Bt = !d3 && i.orders.ready() > x.ready;
               (Xe(
                 n,
                 `<img src="./img/feature/wool-${d}.webp">+${x.wool}`,
@@ -464,11 +492,13 @@ export function initialize() {
                   (x.kept = !0),
                   (B.num = void 0),
                   fn(B, x.wool - x.sold)));
-              let jt = x.sold
-                ? `Silo full: ${x.sold} sold`
-                : Bt
-                  ? "Rosa's wool order is ready!"
-                  : `${f} went to the Silo`;
+              let jt = d3
+                ? `Wool stored · regrows in ${u.retired ? "6h" : "10m"}`
+                : x.sold
+                  ? `Silo full: ${x.sold} sold`
+                  : Bt
+                    ? "Rosa's wool order is ready!"
+                    : `${f} went to the Silo`;
               rt(() => {
                 (_t("All shorn!", jt),
                   ($.textContent = "DONE"),

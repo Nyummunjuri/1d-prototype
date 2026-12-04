@@ -1,5 +1,6 @@
 // ui/screens/breeding — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
+import { leavePresentation } from "../d3-presentations.js";
 import { oe } from "../../platform/bundle-helpers.js";
 import { At, P, Re, Ue } from "../../vendor/three-runtime.js";
 import { Po, Rs } from "../../scenes/postprocessing.js";
@@ -916,7 +917,7 @@ export function initialize() {
                     : "";
               (L
                 ? ot.append(
-                    Dt(`fleece-${B}`),
+                    Dt(i.session ? `cut-${I.cut}` : `fleece-${B}`),
                     M(
                       "div",
                       "br-t",
@@ -1115,21 +1116,27 @@ export function initialize() {
                   Ae(n, "New baby!", {
                     icon: "nav-breed",
                   }).classList.add("br-up"),
-                  tn(n).classList.add("br-up"),
+                  tn(
+                    n,
+                    i.session ? { fn: () => leavePresentation(i, "home") } : {},
+                  ).classList.add("br-up"),
                   Je(n, `MEET ${I.name.toUpperCase()}`, () =>
-                    i.go(
-                      "herd",
-                      {
-                        focus: I.id,
-                      },
-                      {
-                        lean: {
-                          x: 0,
-                          z: 0,
-                        },
-                      },
-                    ),
+                    i.session
+                      ? leavePresentation(i, "home")
+                      : i.go(
+                          "herd",
+                          {
+                            focus: I.id,
+                          },
+                          {
+                            lean: {
+                              x: 0,
+                              z: 0,
+                            },
+                          },
+                        ),
                   ).classList.add("br-up"));
+                if (i.session) n.querySelector(".fx-dock").id = "d3-meet-baby";
                 let Ht = M(
                   "div",
                   "br-slot br-debut in",

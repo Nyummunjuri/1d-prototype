@@ -2,6 +2,7 @@
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { oe } from "../platform/bundle-helpers.js";
 import { ae, dn, dt } from "../audio/engine.js";
+import { bindArtImage } from "./art-assets.js";
 import {
   Cp,
   b_,
@@ -261,7 +262,8 @@ export function initialize() {
       )),
       (Dt = (i, t = "", e = On) => {
         let n = M("img", "fx-img " + t);
-        return ((n.src = e + i + ".webp"), (n.draggable = !1), n);
+        if (!bindArtImage(n, i)) n.src = e + i + ".webp";
+        return ((n.draggable = !1), n);
       }),
       (Qt = (i, t, e = !0) => (
         i.classList.add("tap", "fx-tap"),
