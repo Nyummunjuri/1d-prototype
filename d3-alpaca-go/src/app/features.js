@@ -5,6 +5,12 @@ import { dn, dt, tr, vs } from "../audio/engine.js";
 import { navigate, navigateBack, rc, w_, xs, y_ } from "./navigation.js";
 import { M, WT, _v, vn } from "../ui/components.js";
 import { createInitialState } from "../state/initial-state.js";
+import { createNewPlayer } from "../state/new-player.js";
+import { loadSave, restoreCoats, SAVE_KEY } from "../state/persistence.js";
+import { COAT_CATALOG } from "../scenes/alpaca/model.js";
+import { gameDate } from "../platform/clock.js";
+import { createD3Session } from "../systems/d3-session.js";
+import { createJourneyScreen } from "../ui/screens/journey.js";
 import { P_, initCatalog } from "../data/catalog.js";
 import { FeatureStage, Vv } from "../scenes/feature-stage.js";
 import { initCareerRules, seedDemoCareers } from "../systems/career.js";
@@ -43,17 +49,39 @@ import { vC, xC } from "../ui/screens/championship.js";
 import { MC, _C } from "../ui/screens/retirement.js";
 var wC, iw, initFeatures;
 async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
+  const demo = new URLSearchParams(location.search).get("mode") === "demo";
+  const saveKey =
+    SAVE_KEY +
+    (new URLSearchParams(location.search).has("clock") ? ":test" : "");
+  let storage;
+  try {
+    storage = window.localStorage;
+  } catch {
+    storage = {
+      getItem() {
+        throw Error("Storage unavailable");
+      },
+      setItem() {
+        throw Error("Storage unavailable");
+      },
+    };
+  }
+  const loaded = demo ? {} : loadSave(storage, saveKey);
+  if (!demo) restoreCoats(COAT_CATALOG, loaded.coats);
   await Promise.all([
     iw("./css/feature.css"),
     iw("./css/home.css"),
     iw("./css/field.css"),
+    ...(!demo ? [iw("./css/journey.css")] : []),
     iA(),
   ]);
   let r = M("div");
   ((r.id = "feat"), i.append(r));
   let o = new FeatureStage(t, e),
-    a = createInitialState();
-  (seedDemoCareers(a),
+    a = demo
+      ? createInitialState()
+      : loaded.state || createNewPlayer(gameDate().getTime());
+  (demo && seedDemoCareers(a),
     (n.addCoins = (x) => {
       ((a.coins += x), xs() ? setTimeout(() => _v(a), 420) : _v(a));
     }));
@@ -94,6 +122,10 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
       toast: (x) => u(x),
       isOpen: () => m,
       hudRefresh: [],
+      now: () =>
+        a.d3
+          ? (a.d3.lastNow = Math.max(a.d3.lastNow, gameDate().getTime()))
+          : gameDate().getTime(),
     },
     c = M("div", "toast");
   r.append(c);
@@ -130,6 +162,11 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     ...l.extras.screens,
   };
   (Object.assign(d, iC(l)), (l.has = (x) => x in d));
+  if (!demo) {
+    l.session = createD3Session(l, storage, saveKey, loaded);
+    Object.assign(d, createJourneyScreen(l));
+    document.body.classList.add("d3-play");
+  }
   let f = null,
     p = null,
     m = !1;
@@ -169,7 +206,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
         r.classList.remove("on", "pop-only"),
         o.leave(),
         l.hub.back(),
-        tC(l));
+        !a.d3 && tC(l));
     },
     lean(x, b) {
       if (typeof x == "function") return x(b);

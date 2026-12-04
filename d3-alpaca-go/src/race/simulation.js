@@ -217,6 +217,10 @@ export function initialize() {
       (n3 = 3.4),
       (RaceSimulation = class {
         constructor(t = uc, e = (Math.random() * 1e9) | 0) {
+          // Keep v1's visual track coordinates; D3 distance changes travel time
+          // and stamina exposure without rebuilding the track or camera path.
+          this.distance = cc?.distance || gi;
+          this.courseScale = this.distance / gi;
           let n = (this.R = ED(e));
           ((this.seed = e),
             (this.t = 0),
@@ -323,7 +327,7 @@ export function initialize() {
           for (let h of this.runners) {
             if (h.finishT != null) {
               let g = h.raced;
-              ((g.v *= 1 - 0.8 * t), (g.pos += g.v * t));
+              ((g.v *= 1 - 0.8 * t), (g.pos += (g.v * t) / this.courseScale));
               continue;
             }
             if (this.t < h.gate) continue;
@@ -390,10 +394,11 @@ export function initialize() {
                   (1 - (h.sta - 200) * 0.0022) *
                   (h.boxedNow ? 0.8 : 1))),
               (h.hp = Math.max(0, h.hp)),
-              (h.pos += h.v * t),
+              (h.pos += (h.v * t) / this.courseScale),
               (h.hitT = Math.max(0, h.hitT - t)),
               h.pos >= gi &&
-                ((h.finishT = this.t - (h.pos - gi) / Math.max(1, h.v)),
+                ((h.finishT =
+                  this.t - (h.pos - gi) / Math.max(1, h.v / this.courseScale)),
                 (h.raced = {
                   pos: h.pos,
                   v: h.v,
@@ -470,7 +475,9 @@ export function initialize() {
               Math.min(s(a), r(a, e[o - 1], -1)),
             );
           }
-          for (let o of e) ((o.pos += o.v * t), (o.vx *= Math.exp(-6 * t)));
+          for (let o of e)
+            ((o.pos += (o.v * t) / this.courseScale),
+              (o.vx *= Math.exp(-6 * t)));
         }
         steer(t, e, n) {
           let s = null,
@@ -624,7 +631,7 @@ export function initialize() {
             t.hpOutAt != null &&
               a.push({
                 w: 3,
-                s: `Ran out of stamina ${Math.round(gi - t.hpOutAt)}m from the line.`,
+                s: `Ran out of stamina ${Math.round((gi - t.hpOutAt) * this.courseScale)}m from the line.`,
               }),
             this.want &&
               this.cost > 0 &&

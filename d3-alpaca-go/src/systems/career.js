@@ -145,7 +145,7 @@ function recordCareerResult(i, t, e, n = Mu()) {
       at: n,
     }),
     e <= 3 && (s.next = t + 1),
-    (s.opens = s.next > vi ? 0 : bU(n)),
+    (s.opens = s.continuous || s.next > vi ? 0 : bU(n)),
     {
       passed: e <= 3,
       last: s.next > vi,

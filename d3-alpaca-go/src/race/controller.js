@@ -388,6 +388,7 @@ export function initialize() {
       ((this.card = !0), Gi(t), this.ready(), this.applyFocus());
     }
     ready() {
+      this.s.setSurface?.(nr().d3 ? nr().ground : "Snow");
       ((this.sim = new RaceSimulation(this.style)),
         this.rebind(),
         (this.state = "prep"),
@@ -539,7 +540,8 @@ export function initialize() {
       }
       this.slid = t.runners.map((n) => [n.pos, n.x]);
       for (let n of t.runners)
-        ((n.pos += n.v * this.tick), (n.x += n.vx * this.tick));
+        ((n.pos += (n.v * this.tick) / t.courseScale),
+          (n.x += n.vx * this.tick));
     }
     unslide() {
       this.slid &&
@@ -561,7 +563,11 @@ export function initialize() {
         (this.post.flash.a = 0.3),
         (this.s.shake = 0.9),
         (this.s.fovKick = 7),
-        this.say("And they are off at Snow Peak!"),
+        this.say(
+          nr().d3
+            ? `And they are off! ${nr().title}`
+            : "And they are off at Snow Peak!",
+        ),
         (this.sayUntil = 2.4),
         (this.nextCom = 3.2),
         vs("race"),
@@ -934,8 +940,9 @@ export function initialize() {
         a = s.pay
           ? s.pay(t.rank)
           : Math.round((m3[t.rank - 1] * jT(s)) / m3[0] / 10) * 10;
-      ((this.banked += a),
-        s.after?.(t.rank),
+      (s.settle
+        ? (a = s.settle(t.rank, a))
+        : ((this.banked += a), s.after?.(t.rank)),
         this.ui.showResult(
           this.sim,
           a,

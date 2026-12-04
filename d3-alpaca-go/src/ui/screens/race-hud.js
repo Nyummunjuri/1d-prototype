@@ -469,7 +469,7 @@ export function initialize() {
       let a = he("div", "p-head"),
         l = nr(),
         c = Ev(),
-        h = l === co[0] ? "1200m" : "";
+        h = l.d3 ? `${l.ground} · ${l.m}m` : l === co[0] ? "1200m" : "";
       ((this.itEl.innerHTML = `${l.title}&ensp;${h}`),
         a.append(
           Xa("mountain-icon", "p-mt"),

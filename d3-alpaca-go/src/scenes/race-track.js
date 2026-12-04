@@ -375,6 +375,8 @@ export function initialize() {
         A.setAttribute("aS", new Vt(y, 1)),
         A.setIndex(w),
         (this.groundU = {
+          uSurface: { value: new P(0.38, 0.55, 0.26) },
+          uSurfaceMix: { value: 0 },
           uSnow: {
             value: e,
           },
@@ -393,7 +395,7 @@ export function initialize() {
         Ds(
           this.groundU,
           `
-      varying float vL, vS; varying vec3 vP; uniform sampler2D uSnow; uniform float uBlur, uFinish, uHW; ${fu}
+      varying float vL, vS; varying vec3 vP; uniform sampler2D uSnow; uniform float uBlur, uFinish, uHW, uSurfaceMix; uniform vec3 uSurface; ${fu}
       void main(){
         fadeOut(vP, 62.0, 78.0);
         vec3 still = texture2D(uSnow, vec2(vL, vS) / 11.0).rgb;
@@ -404,6 +406,7 @@ export function initialize() {
         // the groomed snow is ploughed into long shallow furrows
         float fur = texture2D(uSnow, vec2(vL / 1.3, vS / 120.0)).r;
         c *= mix(vec3(0.86, 0.9, 1.0), vec3(1.05), smoothstep(0.62, 0.88, fur));
+        c = mix(c, uSurface * (0.8 + still.r * 0.4), uSurfaceMix);
         // pale lane marks so the eye can read who holds a line and who moves across
         float ln = abs(fract(vL / 1.5 + 0.5) - 0.5) * 1.5;
         c = mix(c, vec3(0.74, 0.8, 1.0), (1.0 - smoothstep(0.035, 0.07, ln)) * 0.5 * step(abs(vL), 5.3));
@@ -905,6 +908,12 @@ export function initialize() {
           }),
           _E(e.a),
           Jg(e.a));
+    }
+    setSurface(ground) {
+      if (!this.groundU) return;
+      const tint = ground === "Mud" ? [0.47, 0.29, 0.15] : [0.38, 0.55, 0.26];
+      this.groundU.uSurface.value.set(...tint);
+      this.groundU.uSurfaceMix.value = ground === "Snow" ? 0 : 1;
     }
     place(t, e) {
       let n = new Yt(),

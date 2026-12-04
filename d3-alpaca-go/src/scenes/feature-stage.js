@@ -313,6 +313,7 @@ export function initialize() {
           for (let h of e.herd) {
             r.center.set(h.x, 0.6, h.z);
             let u =
+              (!this.ownedCoats || this.ownedCoats.has(h.num)) &&
               this.frustum.intersectsSphere(r) &&
               !this.inFrame(h.x, h.z) &&
               !o.has(h.num);

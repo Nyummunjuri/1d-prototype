@@ -108,6 +108,7 @@ function Rz(i, t, e) {
     n && (n.box = s));
 }
 function routeScreen(i, t) {
+  if (i === "home" && Jn?.ctx.session) i = "journey";
   return Jn.has(i)
     ? (hr.hide(),
       (_0.style.display = "none"),
@@ -229,7 +230,10 @@ async function bootGame() {
     vs("ranch"),
     y0(1),
     setTimeout(
-      () => document.getElementById("loading").classList.add("gone"),
+      () => {
+        document.getElementById("loading").classList.add("gone");
+        if (Jn.ctx.session) navigate("journey");
+      },
       Math.max(0, Ez - performance.now()),
     ));
   let n = 0,

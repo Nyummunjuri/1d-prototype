@@ -45,6 +45,8 @@ var UA,
   $A,
   a0;
 function na(i, t = Date.now()) {
+  // D3 keeps the player's care investment while away; v1 demo retains its decay.
+  if (i.career?.continuous) return;
   if (i.moodT == null) {
     i.moodT = t;
     return;

@@ -197,6 +197,18 @@ export function initialize() {
           }),
             (this.asleep = !0),
             (this.all = Object.values(this.F).flat()));
+          if (t.st.d3) {
+            for (const [field, plots] of Object.entries(this.F))
+              plots.forEach((plot, index) => {
+                const saved = t.st.plots?.[field]?.[index];
+                plot.level = saved?.level ?? -1;
+                plot.plantedAt = saved?.plantedAt ?? 0;
+                plot.t =
+                  plot.level < 0
+                    ? 0
+                    : Math.max(0, (t.now() - plot.plantedAt) / 1000);
+              });
+          }
           let r = this.all.reduce((a, l) => a + l.cards.length, 0),
             o = [];
           for (let a of this.all)
@@ -289,11 +301,13 @@ export function initialize() {
           this.raf = requestAnimationFrame(n);
         }
         tick(t) {
-          if (!this.asleep)
+          if (!this.asleep || this.ctx.st.d3)
             for (let e of this.all) {
               if (e.level < 0) continue;
               let n = this.stageOf(e);
-              ((e.t += t),
+              ((e.t = this.ctx.st.d3
+                ? Math.max(0, (this.ctx.now() - e.plantedAt) / 1000)
+                : e.t + t),
                 this.stageOf(e) !== n &&
                   (this.animate(e), this.stageOf(e) === 2 && this.onRipe?.(e)));
             }
@@ -313,7 +327,22 @@ export function initialize() {
         plant(t, e) {
           return t.level >= 0
             ? !1
-            : ((t.level = e), (t.t = 0), this.animate(t), !0);
+            : ((t.level = e),
+              (t.t = 0),
+              (t.plantedAt = this.ctx.now?.() ?? Date.now()),
+              this.animate(t),
+              !0);
+        }
+        snapshot() {
+          return Object.fromEntries(
+            Object.entries(this.F).map(([id, plots]) => [
+              id,
+              plots.map((p) => ({
+                level: p.level,
+                plantedAt: p.plantedAt || 0,
+              })),
+            ]),
+          );
         }
         pull(t) {
           if (this.stageOf(t) !== 2) return null;
