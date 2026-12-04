@@ -1652,3 +1652,37 @@ try {
     notice("Cheat: " + c[1]);
   });
 }
+
+// ---------------- 2.8.13 · button sounds ----------------
+// One listener for every button in the game. Gameplay buttons (stations, trays,
+// ingredients, candies, food box, prep) already play their own result sounds.
+{
+  const OWN_SOUND = ".world-button, .plate-button, #prep-go, #box-tram, .candy-target, #cheat-panel [data-cheat]:not([data-cheat=close])";
+  const REWARD = new Set(["quest", "goal", "weekly", "purchase", "polar", "box-buy", "costume-box", "boost-buy", "facility", "accessory", "craft"]);
+  document.addEventListener(
+    "click",
+    (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled || b.matches(OWN_SOUND)) return;
+      const action = b.dataset.action,
+        m = b.dataset.meta;
+      let name = "tap",
+        volume = 0.32;
+      if (action === "tab" || b.id === "cheat-fab" || b.id === "pantry") name = "open";
+      else if (action === "close-shop" || b.matches(".close-shop, [data-cheat=close]") || b.getAttribute("aria-label") === "Close") name = "close";
+      else if (m && REWARD.has(m)) (name = "coin"), (volume = 0.28);
+      else if (action === "zone-future") name = "busy";
+      sound.play(name, volume);
+    },
+    true,
+  );
+  // taps on a disabled button still deserve a soft "no"
+  document.addEventListener(
+    "pointerup",
+    (e) => {
+      const b = e.target.closest("button");
+      if (b && b.disabled && !b.matches(OWN_SOUND)) sound.play("busy", 0.2);
+    },
+    true,
+  );
+}

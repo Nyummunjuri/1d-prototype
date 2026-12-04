@@ -11,6 +11,9 @@ export class ZooSound {
     this.errors = [];
     this.files = {
       busy: "ui-busy.ogg",
+      tap: "ui-tap.ogg",
+      open: "ui-open.ogg",
+      close: "ui-close.ogg",
       roar: "lion-roar.ogg",
       cheer: "crowd-cheer.ogg",
       coin: "coin-reward.ogg",
