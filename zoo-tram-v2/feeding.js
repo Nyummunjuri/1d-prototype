@@ -272,6 +272,15 @@ export function animateCelebration(animal, index, mood, t) {
 
 // ---- "Mochi blob" body language: no hands, so the whole soft body acts. ----
 // index: 0 lion, 1 zebra, 2 giraffe, 3 capybara, 4 hyrax, 5 raccoon
+// Turn quickly to face the visitors (heading 0 in the habitat), plus an extra spin.
+function faceCrowd(animal, spin) {
+  const prev = animal.userData.spinPrev || 0;
+  let base = animal.rotation.y - prev;
+  const wrap = ((((0 - base) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  base += wrap * 0.35;
+  animal.rotation.y = base + spin;
+  animal.userData.spinPrev = spin;
+}
 const frontFeet = (animal) =>
   (animal.userData.legs || []).filter((l) => l.position.z > 0);
 const backFeet = (animal) =>
@@ -407,6 +416,55 @@ function blobCelebration(animal, index, mood, t) {
     );
     if (tail) tail.rotation.y = Math.sin(t * 16) * 0.4 * energy;
     setEyes(head, 0.3);
+    return;
+  }
+  if (index === 2 && mood === "show") {
+    // Giraffe show: squat, neck-disco figure-eight with the body leaning the
+    // other way, then a long purple tongue licks the sky.
+    faceCrowd(animal, 0);
+    const ease = (x) => x * x * (3 - 2 * x),
+      squat = t < 0.15 ? ease(t / 0.15) : t < 0.3 ? 1 - ease((t - 0.15) / 0.15) : 0,
+      u = Math.min(1, Math.max(0, (t - 0.15) / 0.65)),
+      a = u * Math.PI * 2,
+      groove = Math.sin(u * Math.PI),
+      v = Math.min(1, Math.max(0, (t - 0.8) / 0.35)),
+      lick = Math.sin(v * Math.PI);
+    animal.position.y += -0.06 * squat + 0.08 * Math.abs(Math.sin(2 * a)) * groove;
+    animal.scale.y *= 1 - 0.08 * squat + 0.12 * groove;
+    animal.rotation.z = -Math.sin(a) * 0.14 * groove;
+    head.rotation.set(Math.sin(2 * a) * 0.22 * groove + 0.12 * lick, Math.sin(a) * 0.15 * groove, Math.sin(a) * 0.38 * groove);
+    head.scale.set(1, 1 + 0.05 * groove, 1);
+    const tongue = animal.userData.tongue;
+    if (tongue) {
+      tongue.visible = lick > 0.02;
+      tongue.scale.set(1, Math.max(0.01, lick), 1);
+      tongue.rotation.set(Math.PI - 0.4, 0, Math.sin(t * 26) * 0.22 * lick);
+    }
+    if (tail) tail.rotation.y = Math.sin(t * 14) * 0.5;
+    setEyes(head, lick > 0.3 ? 0.12 : 0.3);
+    return;
+  }
+  if (index === 5 && mood === "show") {
+    // Raccoon show: the fluffy tail spins like a propeller, it lifts off and
+    // turns once in the air, lands and throws both arms up — ta-da!
+    const ease = (x) => x * x * (3 - 2 * x),
+      crouch = t < 0.15 ? ease(t / 0.15) : 0,
+      u = Math.min(1, Math.max(0, (t - 0.15) / 0.6)),
+      lift = Math.sin(u * Math.PI),
+      land = t > 0.75 ? Math.max(0, 1 - (t - 0.75) / 0.12) : 0,
+      tada = t > 0.8 ? ease(Math.min(1, (t - 0.8) / 0.12)) : 0,
+      spin = (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2) * Math.PI * 2;
+    faceCrowd(animal, spin);
+    animal.position.y += lift * 0.9;
+    const sy = 1 - 0.14 * crouch - 0.16 * land + 0.08 * lift;
+    head.scale.set(2 - sy, sy, 2 - sy);
+    head.rotation.set(-0.15 - 0.15 * tada, 0, Math.sin(t * 9) * 0.06 * (1 - tada));
+    front.forEach((l, k) => {
+      l.rotation.x = -0.8 * lift - 2.3 * tada;
+      l.rotation.z = (k ? 1 : -1) * (0.9 * lift + 0.5 * tada);
+    });
+    if (tail) tail.rotation.y = u > 0 && u < 1 ? t * 45 : Math.sin(t * 16) * 0.4;
+    setEyes(head, tada > 0.5 ? 0.15 : 0.35);
     return;
   }
   if (index === 2) {

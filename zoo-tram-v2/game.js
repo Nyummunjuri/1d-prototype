@@ -198,6 +198,16 @@ function reactionEffect(mood, station, reward = 0, multiplier = 0, tip = 0) {
     money.dataset.effectOffset = 0.025;
     sound.reward(mood, station, station === game.station && game.travel === 0);
   }
+  if (mood === "show" && (station === 2 || station === 5) && !reducedMotion) {
+    const arts = station === 2 ? ["leaves", "heart", "leaves", "heart", "leaves"] : ["star", "star", "star", "star", "star"];
+    setTimeout(() => {
+      arts.forEach((art, k) => {
+        const fx = floatEffect(art, x + (k - 2) * 0.07, p.y + 0.1 - (k % 2) * 0.04);
+        fx.classList.add("show-burst");
+        fx.style.animationDelay = k * 0.05 + "s";
+      });
+    }, station === 2 ? 760 : 720);
+  }
   if (reward && !reducedMotion) {
     const count = mood === "show" ? 18 : mood === "happy" ? 8 : 3;
     const spread = mood === "show" ? 1 : mood === "happy" ? 0.65 : 0.35;

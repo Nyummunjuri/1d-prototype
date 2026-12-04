@@ -1139,3 +1139,12 @@
 @keyframes peek-late{50%{transform:scale(1.08)}}
 .arrow:disabled .arrow-peek{opacity:.5}
 .prepping .arrow-peek{display:none}
+
+/* 2.8.16 · smooth cooking bars and clock rings between UI updates */
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+.cook-meter i{transition:transform .06s linear}
+.action-badge[data-icon="clock"]{transition:--p .06s linear}
+
+/* 2.8.17 · show bursts: leaves/hearts (giraffe), sparkles (raccoon) */
+.float-effect.show-burst svg{width:8cqw;height:8cqw}
+.float-effect.show-burst{animation-duration:1.3s}

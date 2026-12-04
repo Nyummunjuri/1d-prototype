@@ -142,7 +142,7 @@ export const BALANCE = Object.freeze({
   feedingTimes: [
     { eat: 0.95, wash: 0, approach: 0 },
     { eat: 1, wash: 0, approach: 0 },
-    { eat: 1.15, wash: 0, approach: 3.2 },
+    { eat: 1.15, wash: 0, approach: 0.6 },
     { eat: 1.2, wash: 0, approach: 0 },
     { eat: 0.9, wash: 0, approach: 0 },
     { eat: 3.3, wash: 1.1, approach: 0.65 },

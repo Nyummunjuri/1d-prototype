@@ -1294,6 +1294,20 @@ function addAnimal(g, type, index, j) {
   batchStatic(mouth);
   head.add(mouth);
   animal.userData.eatingMouth = mouth;
+  if (index === 2) {
+    // 2.8.17 · long purple giraffe tongue for the show (grows from the mouth along +Y)
+    const tongue = new THREE.Group();
+    tongue.userData.dynamic = true;
+    tongue.visible = false;
+    const at = animal.userData.mouthAt || [0, -0.25, mouthZ];
+    tongue.position.set(at[0], at[1] - 0.04, at[2] + 0.02);
+    const tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.25, 4, 12), mat(0xc9a6f2, 0.4));
+    tip.position.y = 0.165;
+    tip.scale.z = 0.6;
+    tongue.add(tip);
+    head.add(tongue);
+    animal.userData.tongue = tongue;
+  }
   const meal = new THREE.Group();
   meal.userData.dynamic = true;
   meal.position.fromArray(FEEDING[index].point);
@@ -2813,7 +2827,7 @@ export async function createScene(canvas) {
         // after the leaves have been tossed onto its feeding pole.
         const engaged =
             isActive &&
-            ((order.active && hereStation === i && !(i === 2 && !order.feed)) ||
+            ((order.active && hereStation === i) ||
               !!mood),
           motionDt = state.active && time > 0 ? Math.min(dt, 0.1) : 0;
         const cycle = Math.floor((time + i * 1.1 + j * 2.3) / 8),
@@ -2957,6 +2971,7 @@ export async function createScene(canvas) {
             ].includes(mealPhase.stage));
         animal.userData.mealFood.visible = false;
         animal.userData.eatingMouth.visible = false;
+        if (animal.userData.tongue) animal.userData.tongue.visible = false;
         if (isActive && order.feed)
           animal.userData.mealSlot.show(order.feed.food);
         head.rotation.set(
