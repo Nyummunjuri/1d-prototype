@@ -237,7 +237,7 @@ export const BALANCE = Object.freeze({
       unlockDay: 4,
       minutes: 30,
       cooldownHours: 4,
-      dishes: [3, 5, 9, 17, 22],
+      dishes: [1, 3, 7, 22, 26],
       rewards: [
         { coins: 150 },
         { gems: 5, foodBox: 1 },
@@ -296,8 +296,8 @@ export const BALANCE = Object.freeze({
         { need: 700, reward: { chest: "gold" } },
         { need: 1000, reward: { chest: "giant", costumeBox: 1 } },
       ],
-      // counters are cumulative from the first day of the event
-      tasks: [
+      // Preserve in-progress events from 2.7; new events use the play-focused set below.
+      legacyTasks: [
         [["login", 1, 20, { coins: 50 }], ["served", 15, 30, { coins: 80 }], ["shows", 3, 25, { gems: 2 }], ["poop", 10, 20, { coins: 60 }], ["stars", 5, 30, { foodBox: 1 }]],
         [["login", 2, 20, { coins: 60 }], ["served", 40, 35, { coins: 120 }], ["chests", 1, 25, { gems: 3 }], ["shows", 8, 30, { boost: "snack" }], ["poop", 25, 25, { coins: 80 }]],
         [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["paws", 120, 35, { foodBox: 1 }], ["water", 6, 25, { coins: 100 }]],
@@ -305,6 +305,16 @@ export const BALANCE = Object.freeze({
         [["login", 5, 25, { coins: 100 }], ["served", 140, 40, { coins: 220 }], ["stars", 45, 40, { gems: 8 }], ["paws", 400, 45, { foodBox: 2 }], ["poop", 80, 35, { coins: 150 }]],
         [["login", 6, 25, { coins: 120 }], ["served", 180, 45, { coins: 260 }], ["shows", 40, 45, { boost: "bell" }], ["chests", 5, 40, { gems: 10 }], ["water", 20, 35, { coins: 180 }]],
         [["login", 7, 30, { gems: 10 }], ["served", 230, 50, { coins: 320 }], ["stars", 80, 50, { gems: 15 }], ["paws", 800, 60, { foodBox: 3 }], ["gems", 80, 50, { costumeBox: 1 }]],
+      ],
+      // Prototype targets, cumulative over this event. Rewards/XP match the old set.
+      tasks: [
+        [["login", 1, 20, { coins: 50 }], ["served", 15, 30, { coins: 80 }], ["shows", 3, 25, { gems: 2 }], ["cooked", 15, 20, { coins: 60 }], ["coins", 500, 30, { foodBox: 1 }]],
+        [["login", 2, 20, { coins: 60 }], ["served", 40, 35, { coins: 120 }], ["fish", 10, 25, { gems: 3 }], ["shows", 8, 30, { boost: "snack" }], ["poop", 25, 25, { coins: 80 }]],
+        [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["candy", 20, 35, { foodBox: 1 }], ["water", 6, 25, { coins: 100 }]],
+        [["login", 4, 20, { coins: 80 }], ["served", 100, 40, { coins: 180 }], ["shows", 20, 35, { boost: "turbo" }], ["cooked", 100, 35, { gems: 5 }], ["coins", 3000, 40, { foodBox: 1 }]],
+        [["login", 5, 25, { coins: 100 }], ["served", 140, 40, { coins: 220 }], ["stars", 45, 40, { gems: 8 }], ["candy", 60, 45, { foodBox: 2 }], ["poop", 80, 35, { coins: 150 }]],
+        [["login", 6, 25, { coins: 120 }], ["served", 180, 45, { coins: 260 }], ["shows", 40, 45, { boost: "bell" }], ["fish", 60, 40, { gems: 10 }], ["water", 20, 35, { coins: 180 }]],
+        [["login", 7, 30, { gems: 10 }], ["served", 230, 50, { coins: 320 }], ["stars", 80, 50, { gems: 15 }], ["candy", 100, 60, { foodBox: 3 }], ["coins", 7000, 50, { costumeBox: 1 }]],
       ],
     },
     costumes: {

@@ -13,7 +13,7 @@ import {
   ingredientById,
   unlockedIngredients,
 } from "./kitchen-layout.js";
-import { icon } from "./icons.js";
+import { icon, EVENT_ART, BOOST_ART } from "./icons.js";
 
 // UI owns its DOM cache. Model values are sampled at 20 Hz; input feedback is immediate.
 export function createHud({
@@ -138,9 +138,9 @@ export function createHud({
     );
     text($("rating"), game.stars);
     const info = dayInfo(game.round);
-    text(
+    html(
       $("round-number"),
-      info.short + (game.event ? " " + B.events[game.event].symbol : ""),
+      info.short + (game.event ? " " + icon(EVENT_ART[game.event]) : ""),
     );
     attr($("round-info"), "aria-label", info.name + ", week " + weekNumber(game.round));
     // Prep banner: the depot countdown with a Go button.
@@ -156,9 +156,9 @@ export function createHud({
       "hidden",
       !game.activeBoost || game.mode !== "playing",
     );
-    text(
+    html(
       $("active-boost"),
-      game.activeBoost ? B.boosts[game.activeBoost].symbol : "",
+      game.activeBoost ? icon(BOOST_ART[game.activeBoost]) : "",
     );
     attr(
       $("active-boost"),
@@ -412,23 +412,24 @@ export function createHud({
       );
     }
     html($("live-chips"), playing ? chips.slice(0, 2).join("") : "");
-    // Chef Rat order card.
+    // Chef Rat request: a glass bubble like the animals', every dish at once.
     const rat = game.rat,
       ratEl = $("chef-rat");
-    prop(ratEl, "hidden", !playing || !rat || game.inPrep);
-    if (rat) {
-      text($("rat-level"), rat.done ? "✓" : "Lv" + (rat.level + 1));
-      const left = rat.dishes.length - rat.served.length;
+    prop(ratEl, "hidden", !playing || !rat || rat.done);
+    if (rat && !rat.done) {
+      text($("rat-level"), "Lv" + (rat.level + 1));
+      const left = {};
+      rat.dishes.forEach((f, k) => {
+        if (!rat.served.includes(k)) left[f] = (left[f] || 0) + 1;
+      });
       html(
         $("rat-dishes"),
-        rat.done
-          ? '<i class="done">' + icon("chef") + "</i>"
-          : '<i class="now">' + icon(rat.dishes[rat.served.length]) + "</i>" +
-              (left > 1 ? '<i class="next">?</i>' : "") +
-              '<span class="rat-count">' + rat.served.length + "/" + rat.dishes.length + "</span>",
+        Object.entries(left)
+          .map(([f, n]) => "<i>" + icon(f) + (n > 1 ? "<b>×" + n + "</b>" : "") + "</i>")
+          .join(""),
       );
-      toggle(ratEl, "here", rat.station === game.station);
-      toggle(ratEl, "done", rat.done);
+      fillScale($("rat-progress"), rat.served.length / rat.dishes.length);
+      toggle(ratEl, "neighbor", rat.station !== game.station);
     }
   }
   function position(el, x, y, anchor = "-50%,-50%") {
@@ -553,18 +554,48 @@ export function createHud({
       );
       style(el, "visibility", p.x < -0.15 || p.x > 1.15 ? "hidden" : "visible");
     }
+    let chefBounds = null;
+    const ratAt = game.rat && !game.rat.done ? view.ratAnchor() : null,
+      ratVisible = !!ratAt && ratAt.x > 0.04 && ratAt.x < 0.96;
+    style($("chef-rat"), "visibility", ratVisible ? "visible" : "hidden");
+    if (ratVisible) {
+      const el = $("chef-rat"),
+        content = values.get($("rat-dishes"))?.get("html"),
+        neighbor = game.rat.station !== game.station;
+      let size = labelSizes.get(el);
+      // Measure only after content, neighbor sizing or viewport changes, not each frame.
+      if (!size || size.viewport !== width || size.height !== height || size.content !== content || size.neighbor !== neighbor) {
+        size = { w: el.offsetWidth, h: el.offsetHeight, viewport: width, height, content, neighbor };
+        labelSizes.set(el, size);
+      }
+      const margin = Math.max(8, width * 0.03),
+        x = Math.max(size.w / 2 + margin, Math.min(width - size.w / 2 - margin, ratAt.x * width)),
+        y = Math.max(height * 0.2 + size.h + margin, Math.min(height - margin, ratAt.y * height));
+      position(el, x / width, y / height, "-50%,-100%");
+      chefBounds = { left: x - size.w / 2, right: x + size.w / 2, top: y - size.h - width * 0.024, bottom: y };
+    }
     orders.forEach(({ el, target }, i) => {
       const p = positions[i],
         visible = game.animalCounts[i] > 0 && p.x > -0.14 && p.x < 1.14;
       style(el, "visibility", visible ? "visible" : "hidden");
       style(target, "visibility", visible ? "visible" : "hidden");
       if (!visible) return;
-      position(
-        el,
-        Math.max(0.045, Math.min(0.955, p.x)),
-        Math.max(0.2, p.y),
-        "-50%,-100%",
-      );
+      let x = Math.max(0.045, Math.min(0.955, p.x)) * width;
+      const y = Math.max(0.2, p.y) * height;
+      if (chefBounds && i === game.station && game.orders[i].active) {
+        let size = labelSizes.get(el);
+        if (!size || size.viewport !== width || size.height !== height || size.className !== el.className) {
+          size = { w: el.offsetWidth, h: el.offsetHeight, viewport: width, height, className: el.className };
+          labelSizes.set(el, size);
+        }
+        if (x + size.w / 2 > chefBounds.left - 8 && x - size.w / 2 < chefBounds.right + 8 && y > chefBounds.top - 8 && y - size.h < chefBounds.bottom + 8) {
+          const candidates = [chefBounds.left - 8 - size.w / 2, chefBounds.right + 8 + size.w / 2]
+            .filter(c => c - size.w / 2 >= 8 && c + size.w / 2 <= width - 8)
+            .sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+          if (candidates.length) x = candidates[0];
+        }
+      }
+      position(el, x / width, y / height, "-50%,-100%");
       style(el, "pointerEvents", game.travel > 0 ? "none" : "auto");
       const a = targets[i];
       position(target, Math.max(0.025, Math.min(0.975, a.x)), a.y);
@@ -572,14 +603,6 @@ export function createHud({
       style(target, "height", "18%");
       prop(target, "disabled", !game.active || game.travel > 0);
     });
-    const rat = game.rat;
-    if (rat) {
-      const p = positions[rat.station],
-        visible = p.x > -0.1 && p.x < 1.1 && game.travel === 0 && rat.station === game.station;
-      style($("chef-rat"), "visibility", visible ? "visible" : "hidden");
-      if (visible)
-        position($("chef-rat"), Math.max(0.2, Math.min(0.8, p.x + (p.x > 0.5 ? -0.3 : 0.3))), Math.max(0.24, p.y + 0.02), "-50%,-100%");
-    }
     const live = game.meta?.live,
       candyCount =
         live && game.active && game.travel === 0 && game.mode === "playing"

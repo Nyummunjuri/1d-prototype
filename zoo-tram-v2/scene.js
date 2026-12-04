@@ -1747,6 +1747,58 @@ export function foodModel(type, raw = false) {
   return g;
 }
 
+// 2.7 · Chef Rat: a small clay guest in a chef hat. Body, tail and hat move
+// separately so the idle can bounce, wag and float the hat.
+function makeChefRat() {
+  const root = new THREE.Group(),
+    body = new THREE.Group(),
+    head = new THREE.Group(),
+    tail = new THREE.Group(),
+    hat = new THREE.Group();
+  const grey = 0xb4bdc8,
+    light = 0xdfe5ea,
+    pink = 0xf4a3b4;
+  root.add(body);
+  ball(body, grey, 0, 0.2, 0, 0.16, 0.19, 0.2);
+  ball(body, light, 0, 0.18, 0.1, 0.11, 0.13, 0.1);
+  for (const side of [-1, 1]) {
+    ball(body, pink, side * 0.08, 0.03, 0.09, 0.045, 0.03, 0.06);
+    ball(body, grey, side * 0.13, 0.25, 0.08, 0.04, 0.07, 0.04);
+  }
+  head.position.set(0, 0.43, 0.03);
+  body.add(head);
+  ball(head, grey, 0, 0, 0, 0.15, 0.135, 0.145);
+  ball(head, light, 0, -0.035, 0.11, 0.075, 0.06, 0.075);
+  ball(head, pink, 0, -0.02, 0.19, 0.028);
+  for (const side of [-1, 1]) {
+    ball(head, 0x26323d, side * 0.062, 0.03, 0.118, 0.024);
+    ball(head, 0xffffff, side * 0.056, 0.042, 0.137, 0.009);
+    ball(head, grey, side * 0.125, 0.11, -0.01, 0.08, 0.08, 0.03);
+    ball(head, pink, side * 0.125, 0.11, 0.014, 0.054, 0.054, 0.018);
+    ball(head, 0xffa7b8, side * 0.09, -0.04, 0.11, 0.025, 0.018, 0.01);
+  }
+  tail.position.set(0, 0.1, -0.17);
+  body.add(tail);
+  for (let k = 0; k < 7; k++)
+    ball(tail, pink, 0, Math.sin(k * 0.45) * 0.08, -k * 0.045, 0.022 - k * 0.0018);
+  hat.position.set(0, 0.12, -0.01);
+  head.add(hat);
+  cylinder(hat, 0xffffff, 0, 0.045, 0, 0.085, 0.085, 0.09);
+  for (const [x, z] of [
+    [0, 0],
+    [0.065, 0.03],
+    [-0.065, 0.03],
+    [0, -0.06],
+  ])
+    ball(hat, 0xffffff, x, 0.13, z, 0.07);
+  root.userData = { body, head, tail, hat, dynamic: true };
+  root.traverse((o) => {
+    o.userData.dynamic = true;
+    if (o.isMesh) o.castShadow = true;
+  });
+  root.visible = false;
+  return root;
+}
 function spinTrick(animal, u) {
   const ease = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
   animal.position.y += Math.sin(Math.min(1, u) * Math.PI) * 1.15;
@@ -1933,6 +1985,65 @@ export async function createScene(canvas) {
     g.position.z = -0.8;
     scene.add(g);
   });
+  const chefRat = makeChefRat(),
+    ratSpot = new THREE.Vector3(),
+    ratHead = new THREE.Vector3();
+  chefRat.scale.setScalar(1.8);
+  scene.add(chefRat);
+  let ratDoneAt = -1;
+  // Front corner of the pen, near the tram: the trees stand further back.
+  const RAT_SIDE = [1, -1, 1, -1, 1, 1];
+  function updateChefRat(time, state) {
+    const r = state.rat;
+    if (!r || state.mode !== "playing") {
+      chefRat.visible = false;
+      ratDoneAt = -1;
+      return;
+    }
+    const g = stations[r.station],
+      side = RAT_SIDE[r.station];
+    g.updateWorldMatrix(true, false);
+    g.localToWorld(ratSpot.set(side * PEN_WIDTHS[r.station] * 0.36, 0.06, 0.42));
+    chefRat.position.copy(ratSpot);
+    g.getWorldQuaternion(chefRat.quaternion);
+    chefRat.rotateY(-side * 0.45);
+    const { body, tail, hat } = chefRat.userData;
+    let hop = 0,
+      squash = 0,
+      lift = 0;
+    if (r.done) {
+      if (ratDoneAt < 0) ratDoneAt = time;
+      const k = time - ratDoneAt;
+      hop = Math.max(0, Math.sin(Math.min(1, k / 0.8) * Math.PI)) * 0.55;
+      lift = Math.min(1, k / 0.5) * 0.35;
+      body.rotation.y = k * 9;
+      chefRat.visible = k < 1.7;
+      tail.rotation.y = Math.sin(time * 18) * 0.8;
+    } else {
+      chefRat.visible = true;
+      body.rotation.y = 0;
+      // Idle: bounce for a beat, then stand and wag the tail.
+      const u = time % 3.4;
+      if (u < 1.7) {
+        const b = Math.abs(Math.sin(u * Math.PI * 2.35));
+        hop = b * 0.07;
+        squash = (1 - b) * 0.12;
+        tail.rotation.y = Math.sin(time * 5) * 0.2;
+      } else tail.rotation.y = Math.sin(time * 11) * 0.75;
+      tail.rotation.x = -0.2 + Math.sin(time * 3) * 0.1;
+    }
+    body.position.y = hop;
+    body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+    // The hat floats on its own beat.
+    hat.position.y = 0.12 + 0.03 + Math.sin(time * 3.6) * 0.03 + lift;
+    hat.rotation.z = Math.sin(time * 1.8) * 0.08;
+  }
+  function ratAnchor() {
+    if (!chefRat.visible) return null;
+    chefRat.userData.head.getWorldPosition(ratHead);
+    ratHead.y += 0.75;
+    return project(ratHead);
+  }
   // Curved rails cross in front of the enclosures, disappearing at both screen edges.
   for (const zOffset of [0, 0.7]) {
     const pts = [];
@@ -2553,6 +2664,7 @@ export async function createScene(canvas) {
       (((currentOffset % 0.55) + 0.55) % 0.55) / ROUTE_RADIUS;
     backdrop.position.x =
       -Math.sin((currentOffset / trackLength) * Math.PI * 2) * 1.3;
+    updateChefRat(time, state);
     const hereStation = state.travel > 0 ? -1 : state.station;
     for (let i = 0; i < stations.length; i++) {
       const g = stations[i],
@@ -3420,6 +3532,7 @@ export async function createScene(canvas) {
   return {
     poopPositions,
     candyPositions,
+    ratAnchor,
     feedingPositions,
     audiencePositions,
     waterPosition,

@@ -73,6 +73,8 @@ export class ZooMeta {
       daily: null,
       weekly: null,
       chests: [],
+      rewardReveals: [],
+      nextReveal: 1,
       nextChest: 1,
       facilities: {},
       boosts: { snack: 0, broom: 0, bell: 0, turbo: 0 },
@@ -123,6 +125,14 @@ export class ZooMeta {
   notify(text) {
     this.notices.push(text);
     this.changed();
+  }
+  queueReward(title, chest, items) {
+    this.data.rewardReveals.push({ id: this.data.nextReveal++, title, chest, items });
+    this.changed();
+  }
+  dismissReward(id) {
+    if (this.data.rewardReveals[0]?.id !== id) return false;
+    this.data.rewardReveals.shift(); this.changed(); return true;
   }
   rollover() {
     const n = this.now(),
@@ -293,11 +303,17 @@ export class ZooMeta {
     // Gold and giant chests carry a costume instead of the old accessory parts.
     const costume =
       c.type === "gold" || c.type === "giant"
-        ? " · " + this.live.grant({ costumeBox: c.type === "giant" ? 2 : 1 })
+        ? " · " + this.live.grant({ costumeBox: c.type === "giant" ? 2 : 1 }, { reveal: false })
         : "";
     this.notify(
       `${c.type} chest · +${reward.coins} coins · +${reward.gems} gems · ${B.boosts[boost].name}${costume}`,
     );
+    this.queueReward(`${c.type[0].toUpperCase() + c.type.slice(1)} chest`, c.type, [
+      { art: "coin", label: "Coins", value: reward.coins },
+      { art: "gem", label: "Gems", value: reward.gems },
+      { art: { snack: "cookie", broom: "broom", bell: "bell", turbo: "fire" }[boost], label: B.boosts[boost].name, value: 1 },
+      ...(costume ? this.live.lastGrantedCostumes : []),
+    ]);
     return { ...reward, boost };
   }
   facilityCost(type) {
@@ -431,6 +447,9 @@ export class ZooMeta {
     } else if (this.live.purchase(id)) return true;
     else return false;
     this.data.purchases[id] = true;
+    this.queueReward("Purchased (prototype)", id === "starter" ? "gold" : "silver", id === "starter" ? [
+      { art: "coin", label: "Coins", value: B.starter.coins }, { art: "gem", label: "Gems", value: B.starter.gems }, { art: "crown", label: "Lion crown", value: 1 }
+    ] : pack ? [{ art: "gem", label: "Gems", value: pack.gems }] : [{ art: "noads", label: "Remove Ads", value: 1 }]);
     this.notify("Purchased (prototype)");
     return true;
   }

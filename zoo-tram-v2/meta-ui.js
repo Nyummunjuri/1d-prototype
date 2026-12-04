@@ -1,5 +1,5 @@
 import { BALANCE as B } from "./balance.js";
-import { icon } from "./icons.js";
+import { icon, EVENT_ART } from "./icons.js";
 import { RACERS, GOAL_TEXT, GOAL_ICON, COSTUMES, costumeById } from "./live.js";
 const LIVE = B.live;
 export const META_PHASE = 4;
@@ -31,10 +31,7 @@ const CHEST_COLORS = {
   gold: ["#ffdc63", "#d69a2e"],
   giant: ["#ad8be4", "#7051a5"],
 };
-function chestIcon(type) {
-  const colors = CHEST_COLORS[type];
-  return `<svg class="chest-picture" viewBox="0 0 36 30" aria-hidden="true"><path d="M4 13V9a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v4" fill="${colors[0]}" stroke="${colors[1]}" stroke-width="2"/><rect x="3" y="12" width="30" height="15" rx="3" fill="${colors[0]}" stroke="${colors[1]}" stroke-width="2"/><path d="M10 4v22M26 4v22M4 14h28" fill="none" stroke="${colors[1]}" stroke-width="2"/><rect x="15" y="11" width="6" height="8" rx="2" fill="#fff6cb"/>${type === "giant" ? '<path d="m15 3-5-2m11 2 5-2" stroke="#ffdf7c" stroke-width="3" stroke-linecap="round"/>' : ""}</svg>`;
-}
+function chestIcon(type) { return icon('chest' + type); }
 const QUEST_ART = {
   shows: "star",
   served: "steak",
@@ -52,7 +49,7 @@ const ACCESSORY_ART = {
   bow: "bow",
   glasses: "glasses",
 };
-const ANIMAL_ICON = ["lion", "hay", "leaves", "capybara", "hyrax", "raccoon"];
+const ANIMAL_ICON = ["lion", "zebra", "giraffe", "capybara", "hyrax", "raccoon"];
 const title = (art, text, sub = "") =>
   `<header class="ui-title">${art ? `<span class="ui-title-art">${icon(art)}</span>` : ""}<div><h2>${text}</h2>${sub ? `<p>${sub}</p>` : ""}</div></header>`;
 export function duration(ms) {
@@ -68,8 +65,8 @@ export function duration(ms) {
 export function metaNav(meta) {
   const live = meta.live,
     items = [
-      ["quests", "calendar", "Goals"],
-      ["events", "chef", "Events"],
+      ["quests", "goalxp", "Goals"],
+      ["costumes", "crown", "Costumes"],
       ["league", "race", "Race"],
       ["boosts", "bolt", "Boosts"],
       ["store", "bag", "Shop"],
@@ -108,7 +105,7 @@ export function chestDock(meta) {
 }
 export function metaSummary(summary, meta) {
   const ev = summary.event && B.events[summary.event];
-  return `<div class="meta-summary ui-summary">${ev ? `<b class="ui-event">${ev.symbol} ${ev.name}</b>` : ""}<div class="ui-summary-row">${summary.facilityEarned ? `<span>${icon("cart")}+${summary.facilityEarned}</span>` : ""}${summary.chestFull ? `<span class="warn">${icon("chestwood")}Slots full</span>` : summary.chest ? `<span class="chest-${summary.chest}">${chestIcon(summary.chest)}${summary.chest}</span>` : ""}${summary.race ? `<span>${icon("race")}Race ${summary.race.round + 1} · #${summary.race.place}</span>` : ""}${summary.rat ? `<span class="${summary.rat.done ? "" : "warn"}">${icon("rat")}Lv${summary.rat.level + 1} ${summary.rat.done ? "✓" : "✗"}</span>` : ""}</div></div>`;
+  return `<div class="meta-summary ui-summary">${ev ? `<b class="ui-event">${icon(EVENT_ART[summary.event])} ${ev.name}</b>` : ""}<div class="ui-summary-row">${summary.facilityEarned ? `<span>${icon("cart")}+${summary.facilityEarned}</span>` : ""}${summary.chestFull ? `<span class="warn">${icon("chestwood")}Slots full</span>` : summary.chest ? `<span class="chest-${summary.chest}">${chestIcon(summary.chest)}${summary.chest}</span>` : ""}${summary.race ? `<span>${icon("race")}Race ${summary.race.round + 1} · #${summary.race.place}</span>` : ""}${summary.rat ? `<span class="${summary.rat.done ? "" : "warn"}">${icon("rat")}Lv${summary.rat.level + 1} ${summary.rat.done ? "✓" : "✗"}</span>` : ""}</div></div>`;
 }
 export function metaContent(tab, meta, game) {
   const d = meta.data,
@@ -125,7 +122,7 @@ export function metaContent(tab, meta, game) {
       .join("")}${button("debug-funds", "Test coins + stars")}</div>`;
   if (tab === "quests") return goalsTab(meta);
   if (tab === "league") return raceTab(meta, game);
-  if (tab === "events") return eventsTab(meta, game);
+  if (tab === "costumes") return `${title("crown", "Costumes", "Dress your animals · share a wardrobe")}${costumeShop(meta, game)}`;
   if (tab === "polar") {
     const checks = [
       [game.owned.length >= B.polar.species, "paw", `${game.owned.length}/${B.polar.species} species`],
@@ -188,16 +185,16 @@ export function metaContent(tab, meta, game) {
     return `${title("bag", "Zoo shop", "Prototype store · no real payments")}${
       d.purchases.starter
         ? ""
-        : `<article class="ui-offer"><div class="ui-ribbon">5× VALUE</div><div class="ui-offer-art"><span class="ui-offer-lion">${icon("lion")}<span class="ui-offer-crown">${icon("crown")}</span></span><span class="ui-offer-chest">${chestIcon("gold")}</span></div><h3>Starter Pack</h3><div class="ui-offer-items"><div>${icon("coin")}<b>500</b></div><div>${icon("gems")}<b>30</b></div><div>${icon("crown")}<b>Lion crown</b></div></div><small>One-time offer</small>${button("purchase", B.starter.price, 'data-id="starter"', false, "buy big")}</article>`
+        : `<article class="ui-offer"><div class="ui-ribbon">WELCOME PACK</div><div class="iap-hero"><img src="./assets/iap/starter-pack.webp" width="1200" height="800" alt="A crowned clay lion with a treasure chest, coins and gems"></div><h3>Starter Pack</h3><p class="iap-subtitle">A royal welcome to your zoo</p><div class="ui-offer-items"><div>${icon("coin")}<b>500</b></div><div>${icon("gems")}<b>30</b></div><div>${icon("crown")}<b>Lion crown</b></div></div><small>One-time offer</small>${button("purchase", B.starter.price, 'data-id="starter"', false, "buy big")}</article>`
     }<h3 class="ui-h3">${icon("gem")} Gems</h3><div class="gem-grid ui-gems">${B.packs
       .map(
         (p, i) =>
-          `<button class="ui-gem-pack${i === 2 ? " best" : ""}" data-meta="purchase" data-id="${p.id}">${i === 2 ? "<span class='ui-tag'>Popular</span>" : ""}<span class="ui-gem-art size${i}">${icon(i > 1 ? "gems" : "gem")}</span><b>${p.gems}</b><small>${p.price}</small></button>`,
+          `<button class="ui-gem-pack" data-meta="purchase" data-id="${p.id}"><span class="ui-gem-art"><img src="./assets/iap/${p.id}.webp" width="512" height="512" alt=""></span><b>${p.gems}</b><small>${p.price}</small></button>`,
       )
-      .join("")}</div>${costumeShop(meta, game)}${
+      .join("")}</div><article class="iap-food-offer"><img src="./assets/iap/food-boxes.webp" width="1200" height="800" alt="Five food supply boxes"><div><h3>Ready to serve</h3><p>5 food boxes</p>${button("purchase", LIVE.foodBox.pack.price, `data-id="${LIVE.foodBox.pack.id}"`, false, "buy")}</div></article>${
       d.purchases.removeAds
         ? ""
-        : `<article class="ui-row-card">${icon("noads")}<div><b>Remove Ads</b><small>+1:00 extensions skip the video</small></div>${button("purchase", B.removeAdsPrice, 'data-id="removeAds"', false, "buy")}</article>`
+        : `<article class="iap-food-offer"><img src="./assets/iap/remove-ads.webp" width="1200" height="800" alt="A clay tram and a VIP ticket"><div><h3>Remove Ads</h3><p>+1:00 extensions skip the video</p>${button("purchase", B.removeAdsPrice, 'data-id="removeAds"', false, "buy")}</div></article>`
     }`;
   return null;
 }
@@ -226,38 +223,45 @@ function goalsTab(meta) {
   const live = meta.live,
     g = live.d.goals,
     today = live.goalDay,
-    view = Math.min(live.viewDay || today, 7),
+    view = Math.max(1, Math.min(live.viewDay || today, 7)),
     track = LIVE.goals.track,
     max = track.at(-1).need,
     now = meta.now();
-  const rows = LIVE.goals.tasks[view - 1]
+  const rows = live.goalTasks[view - 1]
     .map((_, i) => {
       const t = live.task(view, i);
       const state = t.claimed ? "claimed" : t.locked ? (t.done ? "locked ready" : "locked") : t.done ? "ready" : "";
-      return `<article class="ui-goal ${state}"><span class="ui-goal-art">${icon(GOAL_ICON[t.id])}</span><div class="ui-goal-text"><b>${GOAL_TEXT[t.id](t.need)}</b>${t.claimed ? "" : `<div class="ui-bar"><i style="width:${(t.value / t.need) * 100}%"></i><span>${t.value}/${t.need}</span></div>`}</div><div class="ui-goal-reward">${
+      return `<article class="keeper-task ${state}" data-goal-index="${i}"><span class="keeper-task-art">${icon(GOAL_ICON[t.id])}</span><div class="keeper-task-body"><b>${GOAL_TEXT[t.id](t.need)}</b>${t.claimed ? '<small>Reward collected</small>' : `<div class="keeper-meter" role="progressbar" aria-label="${GOAL_TEXT[t.id](t.need)}" aria-valuenow="${t.value}" aria-valuemax="${t.need}"><i style="width:${(t.value / t.need) * 100}%"></i><span>${t.value}/${t.need}</span></div>`}</div><div class="keeper-task-reward">${
         t.claimed
           ? `<span class="ui-done">${icon("check")}</span>`
           : t.locked
-            ? `<span class="ui-padlock">${icon("lock")}</span>`
+            ? `<span class="keeper-locked" aria-label="Reward unlocks on Day ${view}">${icon("lock")}<small>Day ${view}</small></span>`
             : t.done
               ? button("goal", `Claim`, `data-day="${view}" data-id="${i}"`, false, "go")
-              : `<span class="ui-goal-pts">${chip("calendar", t.points)}${rewardChips(t.reward)}</span>`
+              : `<span class="keeper-rewards">${chip("goalxp", t.points)}${rewardChips(t.reward)}</span>`
       }</div></article>`;
     })
     .join("");
   const tabs = Array.from({ length: 7 }, (_, k) => {
     const day = k + 1,
       locked = day > today,
-      done = LIVE.goals.tasks[k].every((_, i) => live.task(day, i).claimed),
-      ready = !locked && LIVE.goals.tasks[k].some((_, i) => { const t = live.task(day, i); return t.done && !t.claimed; });
-    return `<button class="ui-daytab${day === view ? " on" : ""}${locked ? " locked" : ""}" data-meta="goal-day" data-id="${day}">${day}${done ? `<i class="ok">${icon("check")}</i>` : locked ? `<i>${icon("lock")}</i>` : ready ? "<em>!</em>" : ""}</button>`;
+      done = live.goalTasks[k].every((_, i) => live.task(day, i).claimed),
+      ready = !locked && live.goalTasks[k].some((_, i) => { const t = live.task(day, i); return t.done && !t.claimed; });
+    return `<button class="keeper-day${day === view ? " on" : ""}${locked ? " locked" : ""}" id="goal-tab-${day}" role="tab" aria-selected="${day === view}" aria-controls="goal-day-panel" aria-label="Day ${day}${locked ? ', preview, rewards locked' : done ? ', completed' : ready ? ', rewards ready' : day === today ? ', today' : ', available'}" data-meta="goal-day" data-id="${day}"><small>DAY</small><b>${day}</b>${done ? `<i>${icon("check")}</i>` : locked ? `<i>${icon("lock")}</i>` : ready ? '<em>!</em>' : day === today ? '<em class="today-dot"></em>' : ''}</button>`;
   }).join("");
-  return `${title("calendar", "Keeper Goals", `New day unlocks in ${time(g.start + today * 86400000, now)}`)}<div class="ui-goaltrack"><div class="ui-goal-points">${icon("calendar")}<b>${g.points}</b></div><div class="ui-track-bar"><i style="width:${Math.min(100, (g.points / max) * 100)}%"></i></div>${track
+  // Milestone slots are evenly spaced; interpolate the rail between their thresholds.
+  let progress = 100;
+  for (let k = 0; k < track.length; k++) if (g.points < track[k].need) {
+    const previous = k ? track[k - 1].need : 0, start = k ? (k - 1) * 20 + 10 : 0;
+    progress = start + (k * 20 + 10 - start) * (g.points - previous) / (track[k].need - previous); break;
+  }
+  const status = view > today ? (view === today + 1 ? 'Claim tomorrow · progress counts now' : `Rewards unlock on Day ${view} · progress counts now`) : view < today ? 'Catch up today · rewards still available' : 'Play today · progress counts for all days';
+  return `<section class="keeper-goals"><header class="keeper-header"><span class="keeper-emblem">${icon("goalxp")}</span><div><h2>Keeper Goals</h2><p>${icon("clock")} <span>Ends in ${time(live.goalEndsAt(), now)}</span></p></div></header><section class="keeper-progress" aria-label="Keeper XP rewards"><div class="keeper-progress-caption"><span>${icon("goalxp")} <b>${g.points}</b><small>Keeper XP</small></span><small>${max} XP grand prize</small></div><div class="keeper-milestones"><div class="keeper-rail"><i style="width:${Math.max(0, progress)}%"></i></div>${track
     .map((m, k) => {
       const got = g.track.includes(k);
-      return `<div class="ui-milestone${got ? " claimed" : ""}" style="left:${8 + (m.need / max) * 88}%"><span class="ui-mile-art">${k === track.length - 1 ? chestIcon("giant") : rewardChips(m.reward)}${got ? `<i class="ok">${icon("check")}</i>` : ""}</span><small>${m.need}</small></div>`;
+      return `<div class="keeper-milestone${got ? " claimed" : ""}${k === track.length - 1 ? " grand" : ""}" aria-label="${m.need} XP${got ? ', collected' : ''}"><span class="keeper-prize">${k === track.length - 1 ? chestIcon("giant") : rewardChips(m.reward)}${got ? `<i>${icon("check")}</i>` : ""}</span><b>${m.need}</b></div>`;
     })
-    .join("")}</div><h3 class="ui-h3">${icon("calendar")} Day ${view}<small>${view > today ? "unlocks later · progress already counts" : ""}</small></h3><div class="ui-goals">${rows}</div><nav class="ui-daytabs">${tabs}</nav><p class="ui-foot">${icon("clock")} Event ends in ${time(live.goalEndsAt(), now)}</p>`;
+    .join("")}</div></section><div class="keeper-day-heading"><b>Day ${view}</b><span>${status}</span></div><div class="keeper-tasks" id="goal-day-panel" role="tabpanel" aria-labelledby="goal-tab-${view}" tabindex="0">${rows}</div><nav class="keeper-days" role="tablist" aria-label="Browse all seven days">${tabs}</nav><p class="keeper-foot">${today < 7 ? `${icon("clock")} Next day in ${time(live.goalUnlockAt(today + 1), now)}` : `${icon("calendar")} All days are open · finish any remaining goals`}</p></section>`;
 }
 function raceTab(meta, game) {
   const live = meta.live,
@@ -331,7 +335,7 @@ function costumeShop(meta, game) {
     eq = meta.data.equipped,
     log = live.d.costumeLog,
     total = COSTUMES.reduce((n, c) => n + c.odds, 0);
-  const box = `<article class="ui-box-offer"><div class="ui-box-art">${icon("party")}${icon("crown")}${icon("glasses")}</div><div><h3>Costume box</h3><small>Shared by every animal · duplicates level up · MAX unlocks a spin trick</small><div class="ui-odds">${COSTUMES.filter((c) => c.odds)
+  const box = `<article class="ui-box-offer"><div class="ui-box-art clay-box">${chestIcon("giant")}</div><div><h3>Costume box</h3><small>Shared by every animal · duplicates level up · MAX unlocks a spin trick</small><div class="ui-odds">${COSTUMES.filter((c) => c.odds)
     .map((c) => `<span>${icon(c.art)}${Math.round((c.odds / total) * 100)}%</span>`)
     .join("")}</div></div>${button("costume-box", `${icon("gem")}${LIVE.costumes.boxGems}`, "", meta.data.gems < LIVE.costumes.boxGems, "gem big")}${
     log && meta.now() - log.at < 60000
@@ -353,5 +357,5 @@ function costumeShop(meta, game) {
         : `<small>${c.id === "chef" ? "Michelin reward" : "In costume box"}</small>`
     }</article>`;
   }).join("");
-  return `<h3 class="ui-h3">${icon("party")} Costumes</h3>${box}<div class="ui-cards costumes">${cards}</div>`;
+  return `${box}<div class="ui-cards costumes">${cards}</div>`;
 }

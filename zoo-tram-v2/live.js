@@ -11,6 +11,16 @@ export const dayStartMs = (now) => {
   return d.getTime();
 };
 const dayKey = (now) => new Date(dayStartMs(now)).toISOString().slice(0, 10);
+const calendarAfter = (start, days) => {
+  const d = new Date(start);
+  d.setDate(d.getDate() + days);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const calendarDay = (now) => {
+  const d = new Date(now);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+};
 function hash(text) {
   let v = 2166136261;
   for (const c of String(text)) v = Math.imul(v ^ c.charCodeAt(0), 16777619);
@@ -33,6 +43,10 @@ export const GOAL_TEXT = {
   gems: (n) => `Spend ${n} gems`,
   paws: (n) => `Collect ${n} paws`,
   water: (n) => `Care for water ${n} times`,
+  cooked: (n) => `Prepare ${n} dishes`,
+  coins: (n) => `Earn ${n.toLocaleString("en-US")} coins`,
+  fish: (n) => `Serve ${n} fish skewers`,
+  candy: (n) => `Collect ${n} lollipops`,
 };
 export const GOAL_ICON = {
   login: "calendar",
@@ -44,6 +58,10 @@ export const GOAL_ICON = {
   gems: "gem",
   paws: "paw",
   water: "water",
+  cooked: "fire",
+  coins: "coin",
+  fish: "fish",
+  candy: "lollipop",
 };
 export const COSTUMES = L.costumes.items;
 export const costumeById = (id) => COSTUMES.find((c) => c.id === id);
@@ -95,7 +113,8 @@ export class ZooLive {
     this.meta.changed();
   }
   // ---------------- rewards ----------------
-  grant(reward = {}) {
+  grant(reward = {}, { reveal = true } = {}) {
+    this.lastGrantedCostumes = [];
     const parts = [],
       m = this.meta;
     if (reward.coins) {
@@ -118,11 +137,13 @@ export class ZooLive {
       for (let k = 0; k < reward.costumeBox; k++) {
         const id = this.rollCostume(hash(this.now() + ":" + k + ":" + parts.length));
         this.addCostume(id);
+        this.lastGrantedCostumes.push({ art: costumeById(id).art, label: costumeById(id).name, value: 1 });
         parts.push(costumeById(id).name);
       }
     if (reward.costume) {
       this.addCostume(reward.costume);
       parts.push(costumeById(reward.costume).name);
+      this.lastGrantedCostumes.push({ art: costumeById(reward.costume).art, label: costumeById(reward.costume).name, value: 1 });
     }
     if (reward.boost) {
       m.data.boosts[reward.boost]++;
@@ -131,6 +152,7 @@ export class ZooLive {
     if (reward.chest) {
       if (m.addChest(reward.chest)) parts.push(`${reward.chest} chest`);
     }
+    if (reveal && this.lastGrantedCostumes.length) this.meta.queueReward("Your costumes", "giant", [...this.lastGrantedCostumes]);
     this.changed();
     return parts.join(" · ");
   }
@@ -243,13 +265,18 @@ export class ZooLive {
       .filter((f) => game.servable(f))
       .sort((a, b) => (L.race.paws[b] || 1) - (L.race.paws[a] || 1));
     const count = L.michelin.dishes[level],
+      easy = pool.filter((f) => (L.race.paws[f] || 1) <= 2),
       out = [];
     // Higher levels lean on the slow dishes: fish skewers, chicken, smoothies.
     const hardShare = [0, 0.34, 0.5, 0.6, 0.72][level];
     for (let k = 0; k < count; k++) {
-      const r = hash(seed + ":" + k) / 4294967296;
-      const hard = r < hardShare,
-        part = hard ? pool.slice(0, Math.max(1, Math.ceil(pool.length / 2))) : pool;
+      const r = hash(seed + ":" + k) / 4294967296,
+        part =
+          level === 0 && easy.length
+            ? easy
+            : r < hardShare
+              ? pool.slice(0, Math.max(1, Math.ceil(pool.length / 2)))
+              : pool;
       out.push(part[hash(seed + "f" + k) % part.length]);
     }
     return out.sort((a, b) => pool.indexOf(a) - pool.indexOf(b));
@@ -282,6 +309,7 @@ export class ZooLive {
     const s = this.d.school;
     s.piles[station]--;
     s.candy++;
+    this.count("candy");
     L.school.tiers.forEach((t, i) => {
       if (s.candy >= t.need && !s.tiers.includes(i)) {
         s.tiers.push(i);
@@ -337,16 +365,20 @@ export class ZooLive {
   ensureGoals() {
     const now = this.now();
     let g = this.d.goals;
-    if (!g || now >= g.start + L.goals.days * DAY) {
+    if (!g || now >= calendarAfter(g.start, L.goals.days)) {
       g = this.d.goals = {
         start: dayStartMs(now),
+        taskSet: 2,
         c: { login: 0, served: 0, shows: 0, poop: 0, stars: 0, chests: 0, gems: 0, paws: 0, water: 0 },
         logins: [],
         claimed: {},
         points: 0,
         track: [],
       };
+      this.viewDay = 0;
     }
+    g.taskSet ??= 1;
+    for (const id of ["cooked", "coins", "fish", "candy"]) g.c[id] ??= 0;
     const key = dayKey(now);
     if (!g.logins.includes(key)) {
       g.logins.push(key);
@@ -360,13 +392,19 @@ export class ZooLive {
     if (id in c) c[id] += n;
   }
   get goalDay() {
-    return Math.min(L.goals.days, Math.floor((this.now() - this.d.goals.start) / DAY) + 1);
+    return Math.max(1, Math.min(L.goals.days, calendarDay(this.now()) - calendarDay(this.d.goals.start) + 1));
+  }
+  get goalTasks() {
+    return this.d.goals.taskSet === 2 ? L.goals.tasks : L.goals.legacyTasks;
+  }
+  goalUnlockAt(day) {
+    return calendarAfter(this.d.goals.start, day - 1);
   }
   goalEndsAt() {
-    return this.d.goals.start + L.goals.days * DAY;
+    return this.goalUnlockAt(L.goals.days + 1);
   }
   task(day, i) {
-    const [id, need, points, reward] = L.goals.tasks[day - 1][i];
+    const [id, need, points, reward] = this.goalTasks[day - 1][i];
     const value = this.d.goals.c[id] || 0;
     return {
       id,
@@ -386,7 +424,7 @@ export class ZooLive {
     g.claimed[day + ":" + i] = true;
     g.points += t.points;
     const text = this.grant(t.reward);
-    this.notify(`+${t.points} goal points · ${text}`);
+    this.notify(`+${t.points} Keeper XP · ${text}`);
     L.goals.track.forEach((m, k) => {
       if (g.points >= m.need && !g.track.includes(k)) {
         g.track.push(k);
@@ -485,6 +523,7 @@ export class ZooLive {
     const fresh = !this.d.costumes[id];
     this.addCostume(id);
     this.d.costumeLog = { id, fresh, level: this.level(id), at: this.now() };
+    this.meta.queueReward(fresh ? "A new costume!" : "Costume upgraded!", "giant", [{ art: costumeById(id).art, label: costumeById(id).name, value: fresh ? "New" : "+1 copy" }]);
     this.notify(`${costumeById(id).name}${fresh ? " · new!" : " · +1 copy"}`);
     return id;
   }
@@ -509,6 +548,7 @@ export class ZooLive {
     }
     if (id === L.foodBox.pack.id) {
       this.d.boxes.smart += L.foodBox.pack.count;
+      this.meta.queueReward("Ready to serve!", "gold", [{ art: "foodbox", label: "Food boxes", value: L.foodBox.pack.count }]);
       this.notify(`+${L.foodBox.pack.count} chef food boxes (prototype)`);
       return true;
     }

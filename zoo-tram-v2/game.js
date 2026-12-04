@@ -1,4 +1,5 @@
 import { ZooMeta } from "./meta.js";
+import { createRewardReveal } from "./reward-reveal.js";
 import { BALANCE as B, dayInfo, dayEvent, dayLabel } from "./balance.js";
 import {
   META_PHASE,
@@ -27,7 +28,7 @@ import {
   showLead,
 } from "./feeding.js";
 import { createScene } from "./scene.js";
-import { icon, fillIcons } from "./icons.js";
+import { icon, fillIcons, EVENT_ART, BOOST_ART } from "./icons.js";
 import { ZooSound } from "./sound.js";
 import { installKitchenDrag } from "./drag.js";
 import { createHud } from "./hud.js";
@@ -43,6 +44,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches,
 root.addEventListener("pointerdown", () => sound.unlock(), { passive: true });
 const moodIcon = (mood) => (mood === "show" ? "star" : mood);
 let meta,
+  rewardReveal,
   savedMeta,
   metaModal,
   adPending = false,
@@ -149,6 +151,7 @@ function restore() {
 const hasSavedGame = restore() === true;
 meta = new ZooMeta(game, savedMeta);
 game.meta = meta;
+rewardReveal = createRewardReveal({root,meta,save,sound});
 if (game.mode === "playing")
   game.dayStart.daily = structuredClone(meta.data.daily);
 if (META_PHASE >= 3) meta.collectOfflineOnReturn();
@@ -558,12 +561,14 @@ function resetView() {
   $("notice").hidden = true;
 }
 function reset() {
+  rewardReveal?.destroy();
   metaModal?.remove();
   metaModal = null;
   game.meta = null;
   game.reset();
   meta = new ZooMeta(game);
   game.meta = meta;
+  rewardReveal = createRewardReveal({root,meta,save,sound});
   game.dayStart.daily = structuredClone(meta.data.daily);
   shopOpen = false;
   game.shopOpen = false;
@@ -696,7 +701,7 @@ function routePicker() {
           i +
           '">' +
           (i < 3
-            ? '<span class="route-animal">' + SPECIES[i].emoji + "</span>"
+            ? '<span class="route-animal">' + icon(SPECIES[i].id) + "</span>"
             : icon(SPECIES[i].id)) +
           "<span>" +
           SPECIES[i].name +
@@ -865,6 +870,7 @@ $("overlay").addEventListener("click", (event) => {
     overlayKey = "";
     save();
     sync();
+    if (m === "goal-day") document.getElementById("goal-tab-" + id)?.focus({ preventScroll: true });
     return;
   }
   if (action === "resume") pause();
@@ -983,7 +989,7 @@ const starRow = (count) =>
     )
     .join("");
 const animalPortrait = (i) =>
-  i < 3 ? "<span>" + SPECIES[i].emoji + "</span>" : icon(SPECIES[i].id);
+  icon(SPECIES[i].id);
 const upgradeInfo = {
   grill: ["fire", "Grill", "Cook steak and fish faster."],
   tram: ["tram", "Tram", "Reach every enclosure faster."],
@@ -1207,14 +1213,14 @@ function renderOverlay() {
       '<button id="next-round" class="primary-action" data-action="next">Start ' +
       dayInfo(game.nextDay).name +
       (dayEvent(game.nextDay)
-        ? " " + B.events[dayEvent(game.nextDay)].symbol
+        ? " " + icon(EVENT_ART[dayEvent(game.nextDay)])
         : "") +
       (meta.data.selectedBoost
-        ? " · " + B.boosts[meta.data.selectedBoost].symbol
+        ? " · " + icon(BOOST_ART[meta.data.selectedBoost])
         : "") +
       "</button></div>" +
       (shopOpen
-        ? '<button class="shop-scrim" data-action="close-shop" aria-label="Close panel"></button><section id="shop-sheet" role="dialog" aria-label="Zoo management"><button class="close-shop" data-action="close-shop" aria-label="Close upgrades">×</button><div class="shop-balance">' +
+        ? '<button class="shop-scrim' + (shopTab === "quests" ? ' goals-scrim' : '') + '" data-action="close-shop" aria-label="Close panel"></button><section id="shop-sheet" class="' + (shopTab === "quests" ? 'goals-sheet' : '') + '" role="dialog" aria-modal="true" aria-label="' + (shopTab === "quests" ? 'Keeper Goals' : 'Zoo management') + '"><button class="close-shop" data-action="close-shop" aria-label="Close upgrades">×</button><div class="shop-balance">' +
           icon("coin") +
           " " +
           game.coins +
@@ -1230,6 +1236,7 @@ function renderOverlay() {
 }
 function sync() {
   hud?.sync();
+  if (game.mode !== "playing" && !adPending) rewardReveal?.pump();
 }
 function layout() {
   hud?.layout();

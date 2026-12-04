@@ -331,6 +331,7 @@ export class ZooGame {
       historyLength: this.history.length,
       daily: this.meta ? structuredClone(this.meta.data.daily) : null,
       live: this.meta ? structuredClone(this.meta.data.live) : null,
+      rewardReveals: this.meta ? structuredClone(this.meta.data.rewardReveals) : null,
     };
     this.earned = 0;
     this.served = 0;
@@ -616,6 +617,7 @@ export class ZooGame {
     this.coins += reward;
     this.earned += reward;
     this.totalEarned += reward;
+    this.meta?.record("coins", reward);
     this.tips += tip;
     this.served++;
     this.meta?.record("served");
@@ -676,18 +678,20 @@ export class ZooGame {
       !r.done &&
       !this.inPrep &&
       r.station === this.station &&
-      // Chef Rat orders one dish at a time, easy to hard; the next is a surprise.
-      r.dishes[r.served.length] === food
+      // Chef Rat shows every dish at once; serve them in any order.
+      r.dishes.some((f, i) => f === food && !r.served.includes(i))
     );
   }
   feedRat(food) {
     const r = this.rat;
     this.start();
-    r.served.push(r.served.length);
+    r.served.push(r.dishes.findIndex((f, i) => f === food && !r.served.includes(i)));
     const reward = Math.round(FOODS[food].price * 1.5);
     this.coins += reward;
     this.earned += reward;
     this.totalEarned += reward;
+    this.meta?.record("coins", reward);
+    if (food === "fish") this.meta?.record("fish");
     this.served++;
     this.meta?.record("served");
     this.meta?.live?.addPaws(LIVE.michelin.dishPaws);
@@ -740,15 +744,26 @@ export class ZooGame {
     const kind = live.takeBox();
     const wanted = [
       ...this.owned.filter((i) => this.orders[i].active).map((i) => this.orders[i].food),
-      ...(this.rat && !this.rat.done ? [this.rat.dishes[this.rat.served.length]] : []),
+      ...(this.rat && !this.rat.done
+        ? this.rat.dishes.filter((f, i) => !this.rat.served.includes(i))
+        : []),
     ].filter((f) => f !== "hay");
     const pool = this.availableFoods.filter((f) => f !== "hay");
     // Chef boxes (from packs and rewards) pick a dish someone is waiting for,
     // Chef Rat's current dish first.
-    const ratDish = this.rat && !this.rat.done ? this.rat.dishes[this.rat.served.length] : null;
+    // A rat dish that is not already waiting on a tray comes first.
+    const ratDishes =
+      this.rat && !this.rat.done
+        ? this.rat.dishes.filter(
+            (f, i) =>
+              !this.rat.served.includes(i) &&
+              this.plates.filter((p) => p === f).length <
+                this.rat.dishes.filter((d, j) => d === f && !this.rat.served.includes(j)).length,
+          )
+        : [];
     const list =
-      kind === "smart" && ratDish && !this.plates.includes(ratDish)
-        ? [ratDish]
+      kind === "smart" && ratDishes.length
+        ? ratDishes
         : kind === "smart" && wanted.length
           ? wanted
           : pool;
@@ -854,6 +869,8 @@ export class ZooGame {
       this.meta.data.daily = structuredClone(this.dayStart.daily);
     if (this.meta && this.dayStart.live)
       this.meta.data.live = structuredClone(this.dayStart.live);
+    if (this.meta && this.dayStart.rewardReveals)
+      this.meta.data.rewardReveals = structuredClone(this.dayStart.rewardReveals);
     if (this.meta) {
       this.meta.notices.length = 0;
       this.meta.changed();
@@ -963,6 +980,7 @@ export class ZooGame {
         this[timer] += step;
         if (this[timer] + 1e-8 >= this.foodSeconds(this[station + "Food"])) {
           this[station] = "ready";
+          if (this[station + "Food"] !== "fillet") this.meta?.record("cooked");
           events.push({
             type: "ready",
             food: this[station + "Food"],
@@ -1021,6 +1039,7 @@ export class ZooGame {
           this.coins += income;
           this.earned += income;
           this.totalEarned += income;
+          this.meta?.record("coins", income);
           this.facilityEarned += income;
           events.push({
             type: "facility",

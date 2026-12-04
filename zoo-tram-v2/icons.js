@@ -1,4 +1,5 @@
 const shapes = {
+  goalxp: '<defs><linearGradient id="keeper-spectrum" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffcf48"/><stop offset=".23" stop-color="#80e277"/><stop offset=".48" stop-color="#50dbf1"/><stop offset=".72" stop-color="#a486fa"/><stop offset="1" stop-color="#ff79b2"/></linearGradient></defs><path d="m32 5 9 15 17 5-11 14 1 18-16-7-16 7 1-18L6 25l17-5Z" fill="#795ad0" stroke="url(#keeper-spectrum)" stroke-width="9" stroke-linejoin="round"/><path d="m32 8 8 15 15 4-10 12 1 15-14-6-14 6 1-15L9 27l15-4Z" fill="#8c6cdd" stroke="#fff0a1" stroke-width="2" stroke-linejoin="round"/><circle cx="29" cy="29" r="10" fill="#b9edff" stroke="#ffda58" stroke-width="5"/><path d="m37 37 9 11" stroke="#fff2a9" stroke-width="7" stroke-linecap="round"/><path d="m37 37 9 11" stroke="#ffcc49" stroke-width="4" stroke-linecap="round"/><path d="M24 27q1-5 6-5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
   lock: '<rect x="13" y="28" width="38" height="29" rx="7" fill="#ffc83d" stroke="#d99a12" stroke-width="3"/><path d="M21 28v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#9fb0bf" stroke-width="6"/><rect x="29" y="37" width="6" height="11" rx="3" fill="#a86d0c"/>',
   chicken:
     '<g transform="rotate(-35 32 32)"><ellipse cx="25" cy="32" rx="17" ry="13" fill="#e08a3a" stroke="#ffd29a" stroke-width="3"/><path d="M40 30h14" stroke="#fff4e0" stroke-width="7" stroke-linecap="round"/><circle cx="56" cy="27" r="5" fill="#fff4e0"/><circle cx="56" cy="34" r="5" fill="#fff4e0"/><path d="M17 27q6-5 12 0" stroke="#b55f22" stroke-width="3" fill="none" stroke-linecap="round"/></g>',
@@ -125,8 +126,13 @@ Object.assign(shapes, {
   race:
     '<path d="M14 6v54" stroke="#6d4f36" stroke-width="5" stroke-linecap="round"/><path d="M16 8h38v26H16Z" fill="#fff"/><path d="M16 8h9.5v6.5H16Zm19 0h9.5v6.5H35Zm-9.5 6.5H35V21h-9.5Zm19 0H54V21h-9.5ZM16 21h9.5v6.5H16Zm19 0h9.5v6.5H35Zm-9.5 6.5H35V34h-9.5Zm19 0H54V34h-9.5Z" fill="#2e3d4a"/>',
 });
+export const ICON_NAMES = Object.keys(shapes);
+export const EVENT_ART = {festival:'party',family:'heart',rush:'bolt',night:'star'};
+export const BOOST_ART = {snack:'cookie',broom:'broom',bell:'bell',turbo:'fire'};
+export function vectorIcon(name) { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${shapes[name] || shapes.paw}</svg>`; }
 export function icon(name) {
-  return `<svg viewBox="0 0 64 64" aria-hidden="true">${shapes[name] || shapes.paw}</svg>`;
+  const safe = shapes[name] || ['chestsilver','chestgold','chestgiant'].includes(name) ? name : 'paw';
+  return `<svg class="clay-icon" viewBox="0 0 64 64" aria-hidden="true"><image href="./assets/icons/clay/${safe}.webp" width="64" height="64"/></svg>`;
 }
 export function fillIcons(root = document) {
   root
