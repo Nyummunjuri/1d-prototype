@@ -261,13 +261,25 @@ export function createParkMap(canvas, createHead, invalidate) {
     return g;
   }
   const zones = PARK_ZONES.map((z) => {
-    // Shallow water ring, beach, then the biome ground on top.
-    const shallow = mesh(group, capGeometry(ISLAND + 0.08), SHALLOW),
-      beach = mesh(group, capGeometry(ISLAND + 0.04), z.id === "polar" ? 0xcfe9f6 : BEACH),
-      cap = mesh(group, capGeometry(ISLAND), z.ground);
+    // 2.8.9: each zone is a slice of the globe (like an orange segment) from the
+    // savanna coast down towards a small south sea, so the world reads as land, not ocean.
+    // Shallow water, beach, then the biome ground on top; narrow channels between slices.
+    const lune = (grow) =>
+      new THREE.SphereGeometry(
+        1,
+        40,
+        24,
+        z.angle + Math.PI / 2 - (Math.PI / 4 - 0.07) - grow,
+        2 * (Math.PI / 4 - 0.07) + 2 * grow,
+        HOME + 0.17 - grow,
+        Math.PI - 0.55 - (HOME + 0.17) + 2 * grow,
+      );
+    const shallow = mesh(group, lune(0.07), SHALLOW),
+      beach = mesh(group, lune(0.035), z.id === "polar" ? 0xcfe9f6 : BEACH),
+      cap = mesh(group, lune(0), z.ground);
     for (const m of [shallow, beach, cap]) m.userData.dynamic = true;
     const lockedMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(z.ground).lerp(LOCKED_TINT, 0.45),
+      color: new THREE.Color(z.ground).lerp(LOCKED_TINT, 0.3),
       roughness: 0.8,
     });
     const openMaterial = cap.material;
@@ -388,7 +400,7 @@ export function createParkMap(canvas, createHead, invalidate) {
     );
     zones.forEach((z) => {
       [z.shallow, z.beach, z.cap].forEach((m, k) => {
-        surface(m, z.angle, z.polar);
+        m.quaternion.identity();
         m.position.set(0, 0, 0);
         m.scale.setScalar(radius + 0.004 + k * 0.006);
         m.updateMatrix();

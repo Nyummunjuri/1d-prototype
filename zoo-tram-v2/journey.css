@@ -1049,7 +1049,7 @@
 /* 2.8.6 · Polar opens from its lock on the map; chest ad button */
 .zone-label.zone-open{pointer-events:auto;cursor:pointer;font:inherit;font-size:max(12px,3cqw);font-weight:700;color:#25506a}
 .zone-label.zone-open:active{scale:.95}
-.zone-label.zone-open em{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;background:#ffad1f;color:#fff;font:900 12px/18px inherit;font-style:normal;text-align:center;border:2px solid #fff}
+.zone-label.zone-open em{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;background:#ffad1f;color:#fff;font-size:12px;font-weight:900;font-style:normal;text-align:center;border:2px solid #fff}
 .zone-label.can-unlock{animation:zone-nudge 1.4s ease-in-out infinite}
 @keyframes zone-nudge{50%{translate:0 -3px}}
 .ui-btn.ad{background:linear-gradient(#7ee08f,#3fbf62)!important;color:#fff!important;border-color:#fff!important}
@@ -1092,3 +1092,8 @@
 .level-gifts{flex:1}
 .level-unlock{display:flex;align-items:center;gap:4px;padding:2px 8px 2px 3px;border-radius:99px;background:#ffad1f;color:#fff;font-size:12px;font-weight:900}
 .level-unlock svg{width:22px;height:22px}
+
+/* 2.8.9 · badge text sits in the middle of the dot */
+.ui-nav em,.meta-nav em{min-width:20px!important;height:20px!important;padding:0 5px!important;line-height:1!important;font-weight:900;display:grid!important;place-items:center}
+.zone-label.zone-open em{display:grid;place-items:center;line-height:1;padding:0}
+.event-card em{display:grid;place-items:center;font-size:12px;font-weight:900;line-height:1}
