@@ -341,7 +341,7 @@ function blobMeal(animal, index, phase, u, config, food) {
     // Giraffe: stretch tall to the leaves on the pole.
     const reach = Math.min(1, u / 0.2),
       chew = Math.abs(Math.sin(u * 12));
-    head.rotation.set(0.1 * reach, Math.sin(u * 5) * 0.04, 0);
+    head.rotation.set(0.42 * reach, 0.2 * reach + Math.sin(u * 5) * 0.04, 0);
     head.scale.set(
       1 - 0.06 * reach,
       1 + 0.1 * reach - chew * 0.03,

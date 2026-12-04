@@ -1097,3 +1097,14 @@
 .ui-nav em,.meta-nav em{min-width:20px!important;height:20px!important;padding:0 5px!important;line-height:1!important;font-weight:900;display:grid!important;place-items:center}
 .zone-label.zone-open em{display:grid;place-items:center;line-height:1;padding:0}
 .event-card em{display:grid;place-items:center;font-size:12px;font-weight:900;line-height:1}
+
+/* 2.8.12 · cheat panel: tiny faded corner button */
+#cheat-fab{position:absolute;left:1%;bottom:.6%;z-index:40;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#0b2e4a55;color:#fff;font-size:14px;line-height:24px;opacity:.35}
+#cheat-fab:active,#cheat-fab:focus-visible{opacity:.9}
+#cheat-panel{position:absolute;left:2%;bottom:5%;z-index:41;width:min(300px,86%);max-height:70%;overflow:auto;padding:10px;border-radius:16px;background:#0b2e4ae8;color:#fff;box-shadow:0 10px 30px #0008;backdrop-filter:blur(8px)}
+#cheat-panel[hidden]{display:none}
+#cheat-panel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}
+#cheat-panel header button{width:26px;height:26px;border:0;border-radius:50%;background:#ffffff22;color:#fff;font-size:16px}
+#cheat-panel>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#cheat-panel>div button{padding:8px 6px;border:1px solid #ffffff33;border-radius:10px;background:#ffffff14;color:#fff;font-size:12px;font-weight:700;text-align:center}
+#cheat-panel>div button:active{background:#3fd1ff55}

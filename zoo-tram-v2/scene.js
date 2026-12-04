@@ -581,6 +581,42 @@ function reactiveGrass(parent, width) {
   parent.add(grass);
   return { update };
 }
+let crowdRound = null,
+  crowdStart = 0;
+// 2.8.11 · where a visitor is in their visit, from the day clock.
+// Returns a sideways offset from their spot, whether they are walking, and
+// the age of the arrival wave (or -1).
+function crowdWalk(elapsed, cage, slot) {
+  const WALK = 1.5,
+    AWAY = 6.5,
+    ease = (x) => x * x * (3 - 2 * x),
+    seed = Math.abs(Math.sin(cage * 12.9898 + slot * 78.233)) * 43758.5453 % 1,
+    side = slot % 2 ? 1 : -1,
+    arrive = 0.2 + ((slot * 0.41) % 1.8) + cage * 0.1;
+  if (elapsed < arrive) return { dx: side * AWAY, walking: false, hidden: true, hey: -1, dir: 0 };
+  if (elapsed < arrive + WALK) {
+    const k = ease((elapsed - arrive) / WALK);
+    return { dx: side * AWAY * (1 - k), walking: true, hidden: false, hey: -1, dir: -side };
+  }
+  const since = elapsed - arrive - WALK;
+  if (since < 0.9) return { dx: 0, walking: false, hidden: false, hey: since, dir: 0 };
+  // later: every 24-38 s this spot changes hands (leave one side, new face from the other)
+  const period = 16 + seed * 12,
+    phase = (since + seed * period) % period,
+    swap = Math.floor((since + seed * period) / period);
+  if (since < period * 0.5) return { dx: 0, walking: false, hidden: false, hey: -1, dir: 0 };
+  const out = (swap + slot) % 2 ? 1 : -1;
+  if (phase > period - WALK) {
+    const k = ease((phase - (period - WALK)) / WALK);
+    return { dx: out * AWAY * k, walking: true, hidden: false, hey: -1, dir: out };
+  }
+  if (phase < WALK) {
+    const k = ease(phase / WALK),
+      from = -((swap + slot - 1) % 2 ? 1 : -1);
+    return { dx: from * AWAY * (1 - k), walking: true, hidden: false, hey: -1, dir: -from };
+  }
+  return { dx: 0, walking: false, hidden: false, hey: -1, dir: 0 };
+}
 function visitor(index) {
   const g = new THREE.Group(),
     skin = [0xe3c1a0, 0xb98460, 0x8b6049, 0xf0d5b5][index % 4],
@@ -1264,7 +1300,8 @@ function addAnimal(g, type, index, j) {
   // Food rests on the ground (giraffe: on top of its feeding pole). No serving tray.
   if (index !== 2) meal.position.y = index === 5 ? 0.09 : 0.03;
   if (index === 2) {
-    meal.position.set(0.06, 1.6, 0.35);
+    // 2.8.11: lower and a little to the side so the pole never covers the face
+    meal.position.set(0.32, 1.22, 0.38);
     meal.scale.setScalar(animal.userData.baseScale);
     g.add(meal);
   }
@@ -1294,8 +1331,8 @@ function addAnimal(g, type, index, j) {
     animal.userData.washDrops = drops;
   }
   if (index === 2) {
-    cylinder(meal, 0x9f7954, 0, -1.25, -0.22, 0.06, 0.08, 2.5, 8);
-    box(meal, 0xc69b64, 0, -0.07, 0, 0.7, 0.14, 0.55, 0.1);
+    cylinder(meal, 0x9f7954, 0, -1.0, -0.12, 0.05, 0.07, 2.0, 8);
+    box(meal, 0xc69b64, 0, -0.06, 0, 0.52, 0.1, 0.42, 0.08);
   }
   const mealFood = new THREE.Group();
   mealFood.userData.dynamic = true;
@@ -2596,6 +2633,12 @@ export async function createScene(canvas) {
   // We update the scene once, then upload instance poses before color/shadow draws.
   scene.matrixWorldAutoUpdate = false;
   function update(dt, time, state) {
+    // 2.8.11: the crowd's own clock restarts with every new day (reduced motion: no walking)
+    if (state.round !== crowdRound || state.mode !== "playing") {
+      crowdRound = state.mode === "playing" ? state.round : null;
+      crowdStart = time;
+    }
+    const crowdClock = time > 0 ? time - crowdStart : 999;
     // Sunday night zoo: dim the sun, deepen the sky; restore on every other day.
     const night = state.event === "night" && state.mode !== "upgrades";
     if (night !== nightMode) {
@@ -3181,25 +3224,37 @@ export async function createScene(canvas) {
               (state.schoolTrip || event === "family" ? 0.72 : 1),
           );
         }
+        // 2.8.11 · a living crowd: everyone walks in when the day opens and
+        // gives a little "hey!" wave; later people drift off to another cage
+        // and someone new strolls in from the other side.
+        const crowd = flee ? null : crowdWalk(crowdClock, i, j);
         v.position.x =
           v.userData.homeX +
-          (flee ? v.userData.exitAge * (j % 2 ? 1 : -1) * 1.7 : 0);
+          (flee ? v.userData.exitAge * (j % 2 ? 1 : -1) * 1.7 : crowd.dx);
         v.position.y = v.userData.homeY;
+        if (crowd && crowd.hidden) v.visible = false;
         v.rotation.y = flee
           ? j % 2
             ? 1.4
             : -1.4
-          : Math.atan2(
-              g.userData.animal.position.x - v.position.x,
-              g.userData.animal.position.z - v.position.z,
-            ) * 0.6;
+          : crowd.walking
+            ? crowd.dir * 1.4
+            : Math.atan2(
+                g.userData.animal.position.x - v.position.x,
+                g.userData.animal.position.z - v.position.z,
+              ) * 0.6;
+        const reacting = mealPhase.stage === "reaction" && !flee;
         animateAudience(
           v,
-          mealPhase.stage === "reaction" && !flee ? mood : null,
-          t - eatEnd(i) - lead,
+          reacting ? mood : crowd && crowd.hey >= 0 ? "happy" : null,
+          reacting ? t - eatEnd(i) - lead : crowd ? crowd.hey : 0,
           i,
           j,
         );
+        if (crowd && crowd.walking) {
+          v.position.y += Math.abs(Math.sin(time * 9 + j)) * 0.05;
+          v.userData.arms.forEach((arm, k) => (arm.rotation.x = Math.sin(time * 9 + k * Math.PI) * 0.35));
+        }
         if (flee) {
           v.position.y += Math.abs(Math.sin(time * 15 + j)) * 0.07;
           v.userData.response = "leave";

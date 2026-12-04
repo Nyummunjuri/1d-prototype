@@ -1513,6 +1513,11 @@ try {
     window.__zoo.test = {
       meta: () => meta,
       summary: () => game.summary,
+      feed(food) {
+        const r = game.feed(food);
+        sync();
+        return r?.ok;
+      },
       metaSet(values) {
         Object.assign(meta.data, values);
         meta.changed();
@@ -1585,4 +1590,65 @@ try {
   console.error(error);
   $("loading")?.remove();
   $("error").hidden = false;
+}
+
+// ---------------- 2.8.12 · cheat panel (prototype only) ----------------
+// A small, faded button in the bottom-left corner, on the play screen and the zoo map.
+{
+  const CHEATS = [
+    ["coins", "+1000 coins", () => (game.coins += 1000)],
+    ["gems", "+100 gems", () => (meta.data.gems += 100)],
+    ["stars", "+20 stars", () => (game.stars += 20)],
+    ["xp", "+100 Zoo XP", () => meta.addXp(100)],
+    ["level", "+1 Zoo Level", () => meta.addXp(meta.levelNeed - meta.data.zoo.xp)],
+    ["chest", "+ Gold chest", () => meta.addChest("gold")],
+    ["chests", "Chests ready", () => meta.data.chests.forEach((c) => (c.finishAt = meta.now()))],
+    ["hour", "Skip 1 hour", () => meta.skip(3600000)],
+    ["box", "+5 food boxes", () => meta.live.grant({ foodBox: 5 }, { reveal: false })],
+    ["costume", "Costume box", () => meta.live.grant({ costumeBox: 1 })],
+    ["chef", "Start Chef", () => meta.live.force("michelin")],
+    ["school", "Start School", () => meta.live.force("school")],
+    ["race", "Start Race", () => meta.live.force("race")],
+    ["ads", "Reset ad limits", () => {
+      meta.live.d.ads = { key: "", used: 0 };
+      if (meta.data.chestAds) meta.data.chestAds.used = 0;
+    }],
+    ["time", "+1:00 day time", () => game.mode === "playing" && (game.time += 60)],
+    ["end", "End day now", () => {
+      if (game.mode !== "playing") return;
+      game.prep = 0;
+      game.started = true;
+      game.time = Math.min(game.time, 0.2);
+    }],
+  ];
+  const fab = document.createElement("button");
+  fab.id = "cheat-fab";
+  fab.type = "button";
+  fab.setAttribute("aria-label", "Cheats");
+  fab.textContent = "⚙";
+  const panel = document.createElement("section");
+  panel.id = "cheat-panel";
+  panel.hidden = true;
+  panel.innerHTML =
+    '<header><b>Cheats</b><button type="button" data-cheat="close" aria-label="Close">×</button></header><div>' +
+    CHEATS.map(([id, label]) => `<button type="button" data-cheat="${id}">${label}</button>`).join("") +
+    "</div>";
+  root.append(fab, panel);
+  fab.addEventListener("click", (e) => {
+    e.stopPropagation();
+    panel.hidden = !panel.hidden;
+  });
+  panel.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const b = e.target.closest("[data-cheat]");
+    if (!b) return;
+    if (b.dataset.cheat === "close") return (panel.hidden = true);
+    const c = CHEATS.find(([id]) => id === b.dataset.cheat);
+    c[2]();
+    meta.changed();
+    save();
+    overlayKey = "";
+    sync();
+    notice("Cheat: " + c[1]);
+  });
 }
