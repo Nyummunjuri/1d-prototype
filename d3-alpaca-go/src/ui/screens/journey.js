@@ -15,6 +15,8 @@ import { xs } from "../../app/navigation.js";
 import { createTutorialGuide } from "../tutorial-guide.js";
 import { createJourneyStage } from "../../scenes/journey-stage.js";
 import { SAVE_KEY } from "../../state/persistence.js";
+import { createCompanionFeedback } from "../companion-feedback.js";
+import { GA as CARE_ACTIONS, ku } from "./care.js";
 
 const escape = (value) =>
   String(value).replace(
@@ -49,7 +51,9 @@ export function createJourneyScreen(ctx) {
     raceTimer,
     raceGuide;
   const stage = createJourneyStage(ctx),
-    guide = createTutorialGuide(root);
+    guide = createTutorialGuide(root),
+    feedback = createCompanionFeedback(ctx, stage, () => render());
+  let feedPick = 0;
   let anchors = [],
     guidedRipe = false;
   let petCount = 0,
@@ -78,6 +82,7 @@ export function createJourneyScreen(ctx) {
     return el;
   };
   const run = (fn) => {
+    if (feedback.busy) return false;
     const result = fn();
     if (result === false) {
       dt.no?.();
@@ -91,8 +96,22 @@ export function createJourneyScreen(ctx) {
     return result;
   };
   const goView = (next) => {
+    if (feedback.busy) return;
     view = next;
     render();
+  };
+  const feed = (index) => {
+    if (feedback.busy) return false;
+    guide.clear();
+    return feedback.feed(index, () => game.feed(index));
+  };
+  const care = (kind = "pet") => {
+    if (feedback.busy) return false;
+    guide.clear();
+    return feedback.care(
+      CARE_ACTIONS.find((a) => a.id === kind),
+      () => game.care(kind),
+    );
   };
   const meters = () => {
     const a = game.selected(),
@@ -249,9 +268,10 @@ export function createJourneyScreen(ctx) {
   function addDragFeed(el) {
     let dragging = false;
     el.onclick = (event) => {
-      if (event.detail === 0) run(() => game.feed(0));
+      if (event.detail === 0) feed(0);
     };
     el.onpointerdown = (event) => {
+      if (feedback.busy) return;
       guide.clear();
       dragging = true;
       el.setPointerCapture(event.pointerId);
@@ -279,7 +299,7 @@ export function createJourneyScreen(ctx) {
         event.clientY >= rect.top &&
         event.clientY <= rect.bottom;
       reset();
-      if (hit) run(() => game.feed(0));
+      if (hit) feed(0);
       else {
         game.event("action_failed", { step: "feed", reason: "target" });
         hint(el, "Drag the carrot to Clover.", {
@@ -354,11 +374,12 @@ export function createJourneyScreen(ctx) {
         ),
       );
       const rub = () => {
+        if (feedback.busy) return;
         petCount++;
         actor?.set({ joy: 0.6 });
         if (petCount >= 3) {
           petCount = 0;
-          run(() => game.care());
+          care();
         } else
           root
             .querySelectorAll(".d3-hearts span")
@@ -586,8 +607,14 @@ export function createJourneyScreen(ctx) {
           `feed-${index}`,
           crop.icon,
           `${crop.name} · ${st.carrots[index]}`,
-          () => run(() => game.feed(index)),
-          { disabled: !st.carrots[index] },
+          () => {
+            feedPick = index;
+            render();
+          },
+          {
+            disabled: !st.carrots[index],
+            className: index === feedPick ? "selected" : "",
+          },
         ),
       );
       row.append(area("d3-small", `${escape(crop.hint)}`));
@@ -603,7 +630,48 @@ export function createJourneyScreen(ctx) {
       panel.append(row);
     }
     panel.append(
+      button(
+        "feed-now",
+        CROP_TYPES[feedPick].icon,
+        "FEED",
+        () => feed(feedPick),
+        {
+          disabled:
+            !st.carrots[feedPick] ||
+            (game.selected().energy >= 1 && game.selected().mood >= 100),
+        },
+      ),
       button("grow-food", "item-seeds", "Grow more food", () => goView("farm")),
+    );
+  }
+  function renderCare() {
+    const a = game.selected();
+    panel.append(
+      area(
+        "d3-heading",
+        `<h1>Care for ${escape(a.name)}</h1><p>Bond Lv${ku(a)} · ${a.bond || 0} hearts · Mood ${Math.round(a.mood ?? 75)}/100</p>`,
+      ),
+    );
+    for (const option of CARE_ACTIONS) {
+      const left = game.careRemaining(option.id);
+      panel.append(
+        button(
+          `care-${option.id}`,
+          option.icon,
+          `${option.name} · +${option.hearts} Bond · ${left} left today`,
+          () => care(option.id),
+          {
+            disabled:
+              !left || (option.carrot != null && st.carrots[option.carrot] < 1),
+          },
+        ),
+      );
+    }
+    panel.append(
+      area(
+        "d3-small",
+        "Pet and brush raise Bond and Mood. A treat uses 1 basic carrot.",
+      ),
     );
   }
   function renderFarm() {
@@ -1004,11 +1072,15 @@ export function createJourneyScreen(ctx) {
     });
   }
   function render() {
-    if (!active) return;
+    if (!active || feedback.busy) return;
     guide.clear();
     anchors = [];
     root.replaceChildren();
     showActor();
+    feedback.configure(
+      game.ftue ? d.ftue === "feed" : view === "feed",
+      game.ftue ? 0 : feedPick,
+    );
     document.body.classList.toggle("d3-ftue", game.ftue);
     if (game.blocked) {
       panel = area("d3-panel");
@@ -1050,13 +1122,7 @@ export function createJourneyScreen(ctx) {
       const quick = area("d3-quick d3-row");
       quick.append(
         button("quick-feed", "carrot-1", "Feed", () => goView("feed")),
-        button(
-          "quick-care",
-          "hand",
-          game.careRemaining() ? "Care" : "Care complete today",
-          () => run(() => game.care()),
-          { disabled: !game.careRemaining() },
-        ),
+        button("quick-care", "hand", "Care", () => goView("care")),
       );
       if (game.progression().wool)
         quick.append(
@@ -1072,6 +1138,7 @@ export function createJourneyScreen(ctx) {
           home: renderHome,
           train: renderTrain,
           feed: renderFeed,
+          care: renderCare,
           farm: renderFarm,
           career: renderCareer,
           trials: renderTrials,
@@ -1092,7 +1159,10 @@ export function createJourneyScreen(ctx) {
       enter() {
         active = true;
         ctx.post.flash.a = 0;
-        stage.enter(updateAnchors);
+        stage.enter((delta) => {
+          feedback.update(delta);
+          updateAnchors();
+        });
         render();
         timer = setInterval(updateTimers, 250);
       },
@@ -1100,6 +1170,7 @@ export function createJourneyScreen(ctx) {
         active = false;
         clearInterval(timer);
         guide.clear();
+        feedback.dispose();
         stage.leave();
       },
     },

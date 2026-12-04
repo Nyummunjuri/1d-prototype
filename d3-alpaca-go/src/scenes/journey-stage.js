@@ -96,7 +96,7 @@ export function createJourneyStage(ctx) {
     enter(callback) {
       zone = selectedId = null;
       frame = callback;
-      frameOff = S.onFrame(() => {
+      frameOff = S.onFrame((delta) => {
         const training = st.training;
         if (zone?.startsWith("ring:") && training && actor) {
           const drill = Uu(training.item),
@@ -117,7 +117,7 @@ export function createJourneyStage(ctx) {
               pos[1],
             );
         }
-        frame();
+        frame(delta);
       });
     },
     leave() {

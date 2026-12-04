@@ -24,6 +24,7 @@ import { retireAlpaca, W3, Y3, Yv, Kv, K3, $3, Ko } from "./breeding-rank.js";
 import { calculateRaceOdds, rollRacePlace } from "../race/odds.js";
 import { Gi } from "../race/simulation.js";
 import { encodeSave, writeSave } from "../state/persistence.js";
+import { GA as CARE_ACTIONS } from "../ui/screens/care.js";
 
 export function createD3Session(ctx, storage, key, loadInfo = {}) {
   const st = ctx.st,
@@ -204,9 +205,15 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     get ftue() {
       return d.ftue !== "done";
     },
-    careRemaining() {
+    careRemaining(kind = "pet") {
       const used = d.care[selected().id];
-      return used?.day === bangkokDay(now()) ? Math.max(0, 3 - used.count) : 3;
+      const limit = CARE_ACTIONS.find((a) => a.id === kind)?.per || 0;
+      // Older D3 saves only recorded Pet as count. Preserve that day's usage.
+      const count =
+        used?.day === bangkokDay(now())
+          ? (used[kind] ?? (kind === "pet" ? used.count || 0 : 0))
+          : 0;
+      return Math.max(0, limit - count);
     },
     woolWait() {
       const a = selected();
@@ -251,19 +258,33 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         { crop: index },
       );
     },
-    care() {
-      return commit("cared", () => {
-        const a = selected(),
-          day = bangkokDay(now()),
-          used = d.care[a.id];
-        if (used?.day === day && used.count >= 3 && d.ftue !== "pet")
-          return false;
-        d.care[a.id] = { day, count: (used?.day === day ? used.count : 0) + 1 };
-        a.bond = (a.bond || 0) + 1;
-        a.mood = Math.min(100, (a.mood || 75) + 10);
-        sync();
-        advance("pet", "train");
-      });
+    care(kind = "pet") {
+      return commit(
+        "cared",
+        () => {
+          const option = CARE_ACTIONS.find((item) => item.id === kind);
+          if (
+            !option ||
+            api.careRemaining(kind) <= 0 ||
+            (option.carrot != null && st.carrots[option.carrot] < 1)
+          )
+            return false;
+          const a = selected(),
+            day = bangkokDay(now()),
+            used = d.care[a.id];
+          d.care[a.id] = {
+            ...(used?.day === day ? used : {}),
+            day,
+            [kind]: option.per - api.careRemaining(kind) + 1,
+          };
+          if (option.carrot != null) st.carrots[option.carrot]--;
+          a.bond = (a.bond || 0) + option.hearts;
+          a.mood = Math.min(100, (a.mood ?? 75) + option.mood);
+          sync();
+          advance("pet", "train");
+        },
+        { kind },
+      );
     },
     train(drillId) {
       return commit(
