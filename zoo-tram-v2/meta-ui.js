@@ -53,6 +53,7 @@ const ANIMAL_ICON = ["lion", "zebra", "giraffe", "capybara", "hyrax", "raccoon"]
 const title = (art, text, sub = "") =>
   `<header class="ui-title">${art ? `<span class="ui-title-art">${icon(art)}</span>` : ""}<div><h2>${text}</h2>${sub ? `<p>${sub}</p>` : ""}</div></header>`;
 export function duration(ms) {
+  if (ms > 0 && ms < 60000) return Math.ceil(ms / 1000) + "s";
   const minutes = Math.ceil(Math.max(0, ms) / 60000);
   return minutes < 1
     ? "Ready!"
@@ -65,12 +66,10 @@ export function duration(ms) {
 export function metaNav(meta) {
   const live = meta.live,
     items = [
-      ["quests", "goalxp", "Goals"],
+      // Goals and Race live on the event cards; Polar opens from its lock on the map
       ["costumes", "crown", "Costumes"],
-      ["league", "race", "Race"],
       ["boosts", "bolt", "Boosts"],
       ["store", "bag", "Shop"],
-      ["polar", "snow", "Polar"],
     ];
   const badge = (id) =>
     id === "quests" && live.goalBadges
@@ -145,7 +144,7 @@ export function metaContent(tab, meta, game) {
                 ready
                   ? button("open-chest", "Open", `data-id="${c.id}"`, false, "go")
                   : active
-                    ? `${button("speed-chest", `${icon("gem")}${meta.chestCost(c)}`, `data-id="${c.id}"`, d.gems < meta.chestCost(c), "gem")}`
+                    ? `${button("ad", `▶ −${B.adMinutes}m <small>${meta.chestAdsLeft}/${B.chestAdsPerDay}</small>`, `data-kind="chest" data-id="${c.id}"`, !meta.chestAdsLeft, "ad")}${button("speed-chest", `${icon("gem")}${meta.chestCost(c)}`, `data-id="${c.id}"`, d.gems < meta.chestCost(c), "gem")}`
                     : button("start-chest", "Unlock", `data-id="${c.id}"`, other, "go")
               }</div></article>`;
             })
@@ -374,12 +373,15 @@ export function eventCards(meta) {
     cards.push({ tab: "events", art: "rat", kind: "chef", label: "Michelin Chef", end: d.michelin.endAt, tag: "Lv" + Math.min(5, d.michelin.level + 1) });
   if (live.schoolActive)
     cards.push({ tab: "events", art: "lollipop", kind: "school", label: "School trip", end: d.school.endAt, tag: String(d.school.candy) });
+  // a new zone only shows up once the player can actually open it
+  if (!meta.data.polar && meta.canUnlockPolar())
+    cards.push({ tab: "polar", art: "snow", kind: "polar", label: "Unlock Polar", note: "Unlock!", tag: "New" });
   if (live.raceActive)
     cards.push({ tab: "league", art: "race", kind: "race", label: "Zoo Race", end: d.race.endAt, tag: d.race.round + 1 + "/" + LIVE.race.targets.length });
   return `<div class="event-cards" aria-label="Events and goals">${cards
     .map(
       (c) =>
-        `<button class="event-card ${c.kind}" data-action="tab" data-tab="${c.tab}" aria-label="${c.label}"><span class="event-card-art">${icon(c.art)}</span>${c.badge ? `<em>${c.badge}</em>` : ""}${c.tag ? `<b class="event-card-tag">${c.tag}</b>` : ""}<small>${icon("clock")}${time(c.end, now)}</small></button>`,
+        `<button class="event-card ${c.kind}" data-action="tab" data-tab="${c.tab}" aria-label="${c.label}"><span class="event-card-art">${icon(c.art)}</span>${c.badge ? `<em>${c.badge}</em>` : ""}${c.tag ? `<b class="event-card-tag">${c.tag}</b>` : ""}<small>${c.end ? icon("clock") + time(c.end, now) : c.note}</small></button>`,
     )
     .join("")}</div>`;
 }

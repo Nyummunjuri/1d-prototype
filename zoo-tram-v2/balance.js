@@ -133,6 +133,9 @@ export const BALANCE = Object.freeze({
   chestSlots: 4,
   gemMinutes: 10,
   adMinutes: 30,
+  // 2.8.6: the very first chest unlocks in a few seconds; chest ads have their own daily quota
+  tutorialChestSeconds: 7,
+  chestAdsPerDay: 3,
   adsDaily: 5,
   adSeconds: 3,
   facilities: {

@@ -322,7 +322,14 @@ function showOffline() {
   });
 }
 async function playAd(kind, id) {
-  if (adPending || !meta.canAd) return;
+  if (adPending || (kind === "chest" ? !meta.chestAdsLeft : !meta.canAd)) return;
+  if (kind === "chest" && meta.data.purchases.removeAds) {
+    meta.adReward(kind, id);
+    save();
+    overlayKey = "";
+    sync();
+    return;
+  }
   // 2.7: the only ad in the game buys one more minute of the current day.
   if (kind === "extend") {
     if (!game.canExtend) return;
@@ -1256,15 +1263,14 @@ function renderOverlay() {
       '<button id="mini-tram" class="map-hit" data-action="tab" data-tab="tram" aria-label="Upgrade miniature tram"></button>' +
       PARK_ZONES.map(
         (z) =>
-          '<div id="zone-' +
-          z.id +
-          '" class="zone-label" aria-label="' +
-          z.name +
+          (z.id === "polar"
+            ? '<button data-action="tab" data-tab="polar" id="zone-polar" class="zone-label zone-open' + (!meta.data.polar && meta.canUnlockPolar() ? " can-unlock" : "") + '" aria-label="Polar'
+            : '<div id="zone-' + z.id + '" class="zone-label" aria-label="' + z.name) +
           (z.id === "polar" && meta.data.polar
             ? ', unlocked"><span aria-hidden="true">✨</span>'
             : ', locked"><span class="zone-lock" aria-hidden="true">' + icon("lock") + "</span>") +
           z.name +
-          "</div>",
+          (z.id === "polar" ? (!meta.data.polar && meta.canUnlockPolar() ? "<em>!</em>" : "") + "</button>" : "</div>"),
       ).join("") +
       (new URLSearchParams(location.search).has("debug")
         ? '<button class="debug-clock" data-action="tab" data-tab="debug">Test clock</button>'

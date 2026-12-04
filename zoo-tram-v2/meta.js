@@ -253,7 +253,10 @@ export class ZooMeta {
       this.notify("Chest slots full · make room for the next reward");
       return false;
     }
-    this.data.chests.push({ id: this.data.nextChest++, type, finishAt: null });
+    const chest = { id: this.data.nextChest++, type, finishAt: null };
+    this.data.chests.push(chest);
+    // first chest ever: starts unlocking right away and opens in seconds
+    if (!this.data.chestTutorialDone) this.startChest(chest.id);
     this.changed();
     return type;
   }
@@ -266,9 +269,17 @@ export class ZooMeta {
       this.data.chests.some((c) => c.finishAt > now)
     )
       return false;
-    c.finishAt = now + B.chests[c.type].minutes * 60000;
+    const tutorial = !this.data.chestTutorialDone;
+    c.finishAt = now + (tutorial ? B.tutorialChestSeconds * 1000 : B.chests[c.type].minutes * 60000);
+    this.data.chestTutorialDone = true;
     this.changed();
     return true;
+  }
+  // chest ads are separate from the "extend the day" ads
+  get chestAdsLeft() {
+    const key = new Date(this.now()).toDateString();
+    if (this.data.chestAds?.key !== key) this.data.chestAds = { key, used: 0 };
+    return Math.max(0, B.chestAdsPerDay - this.data.chestAds.used);
   }
   chestCost(c) {
     return Math.ceil(
@@ -285,7 +296,7 @@ export class ZooMeta {
     const c = this.data.chests.find((c) => c.id === id);
     if (!c || c.finishAt === null || c.finishAt <= this.now()) return false;
     const cost = this.chestCost(c);
-    if (ad) c.finishAt -= B.adMinutes * 60000;
+    if (ad) c.finishAt = Math.max(this.now(), c.finishAt - B.adMinutes * 60000);
     else if (this.spend(cost)) c.finishAt = this.now();
     else return false;
     this.changed();
@@ -479,9 +490,14 @@ export class ZooMeta {
     return this.live.adsLeft > 0;
   }
   adReward(kind, id) {
+    if (kind === "chest") {
+      if (!this.chestAdsLeft || !this.speedChest(id, true)) return false;
+      this.data.chestAds.used++;
+      this.changed();
+      return true;
+    }
     if (!this.canAd) return false;
     let ok = false;
-    if (kind === "chest") ok = this.speedChest(id, true);
     if (kind === "facility") ok = this.speedFacility(id, true);
     if (kind === "offline") ok = this.claimOffline(true);
     if (!ok) return false;

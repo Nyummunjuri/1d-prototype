@@ -1045,3 +1045,15 @@
 .goal-toast.done.show{animation:goal-done .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes goal-done{40%{transform:translate(-50%,0) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.goal-toast{transition:none}}
+
+/* 2.8.6 · Polar opens from its lock on the map; chest ad button */
+.zone-label.zone-open{pointer-events:auto;cursor:pointer;font:inherit;font-size:max(12px,3cqw);font-weight:700;color:#25506a}
+.zone-label.zone-open:active{scale:.95}
+.zone-label.zone-open em{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;background:#ffad1f;color:#fff;font:900 12px/18px inherit;font-style:normal;text-align:center;border:2px solid #fff}
+.zone-label.can-unlock{animation:zone-nudge 1.4s ease-in-out infinite}
+@keyframes zone-nudge{50%{translate:0 -3px}}
+.ui-btn.ad{background:linear-gradient(#7ee08f,#3fbf62)!important;color:#fff!important;border-color:#fff!important}
+.ui-btn.ad small{opacity:.85;font-size:.8em;margin-left:2px}
+.ui-chest .ui-actions{display:flex;flex-direction:column;gap:6px}
+.event-card.polar{background:linear-gradient(160deg,#e8fbffc8,#9fe3ff66)}
+.event-card.polar small{padding:1px 8px;color:#0f7fb0}
