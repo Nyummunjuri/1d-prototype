@@ -33,6 +33,7 @@ import { createScene } from "./scene.js";
 import { icon, fillIcons, EVENT_ART, BOOST_ART } from "./icons.js";
 import { ZooSound } from "./sound.js";
 import { flyChest } from "./chest-fly.js";
+import { createFtue } from "./ftue.js";
 import { installKitchenDrag } from "./drag.js";
 import { createHud } from "./hud.js";
 import { PARK_ZONES } from "./park-map.js";
@@ -51,6 +52,7 @@ let meta,
   savedMeta,
   metaModal,
   adPending = false,
+  chestFlying = false,
   view,
   hud,
   dragController,
@@ -155,6 +157,9 @@ const hasSavedGame = restore() === true;
 meta = new ZooMeta(game, savedMeta);
 game.meta = meta;
 rewardReveal = createRewardReveal({root,meta,save,sound});
+if (testMode && !new URLSearchParams(location.search).has("ftue"))
+  meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true };
+const ftue = createFtue({ root, game, meta });
 if (game.mode === "playing")
   game.dayStart.daily = structuredClone(meta.data.daily);
 if (META_PHASE >= 3) meta.collectOfflineOnReturn();
@@ -953,7 +958,8 @@ $("overlay").addEventListener("click", (event) => {
     game.openUpgrades();
     shopOpen = false;
     save();
-    if (s?.chestType)
+    if (s?.chestType) {
+      chestFlying = true;
       flyChest({
         root,
         type: s.chestType,
@@ -961,9 +967,14 @@ $("overlay").addEventListener("click", (event) => {
         slot: meta.data.chests.length - 1,
         sound,
         reducedMotion,
+      }).finally(() => {
+        chestFlying = false;
+        if (meta.kickTutorialChest()) sync();
       });
+    }
   }
   if (action === "next" && game.nextRound()) {
+    ftue.nextDay();
     game.shopOpen = false;
     resetView();
   }
@@ -1377,12 +1388,14 @@ try {
     lastTime = now;
     if (!document.hidden) {
       if (game.active) clock += dt;
+      ftue.update();
       handleEvents(game.tick(dt));
       flushReactions();
       sound.updateMusic(!game.paused);
       const rendered = view.update(dt, reducedMotion ? 0 : clock, game);
       if (now - lastMeta >= 1000) {
         meta.update();
+        if (game.mode === "upgrades" && !chestFlying && meta.kickTutorialChest()) overlayKey = "";
         updateDeadlines(root, meta.now());
         if (
           game.mode === "upgrades" &&

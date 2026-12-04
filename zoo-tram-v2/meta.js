@@ -149,6 +149,15 @@ export class ZooMeta {
         const [art, label] = B.zooLevel.unlockInfo[f];
         items.push({ art, label, value: "New" });
       }
+      if (reward.chest && this.data.chests.length >= B.chestSlots) {
+        // no free slot: the chest opens on the spot instead of being lost
+        const c = B.chests[reward.chest];
+        items.splice(items.findIndex((it) => it.label.endsWith("chest")), 1,
+          { art: "coin", label: "Chest coins", value: c.coins }, { art: "gem", label: "Chest gems", value: c.gems });
+        reward.coins = (reward.coins || 0) + c.coins;
+        reward.gems = (reward.gems || 0) + c.gems;
+        delete reward.chest;
+      }
       this.live.grant(reward, { reveal: false });
       this.queueReward("Zoo Level " + z.level + "!", reward.chest || "gold", items);
       this.notify("Zoo Level " + z.level + "!");
@@ -305,8 +314,8 @@ export class ZooMeta {
     }
     const chest = { id: this.data.nextChest++, type, finishAt: null };
     this.data.chests.push(chest);
-    // first chest ever: starts unlocking right away and opens in seconds
-    if (!this.data.chestTutorialDone) this.startChest(chest.id);
+    // first chest ever: unlocks by itself in seconds, starting once it lands in its slot
+    if (!this.data.chestTutorialDone) chest.autoStart = true;
     this.changed();
     return type;
   }
@@ -324,6 +333,12 @@ export class ZooMeta {
     this.data.chestTutorialDone = true;
     this.changed();
     return true;
+  }
+  kickTutorialChest() {
+    const c = this.data.chests.find((c) => c.autoStart);
+    if (!c) return false;
+    delete c.autoStart;
+    return this.startChest(c.id);
   }
   // chest ads are separate from the "extend the day" ads
   get chestAdsLeft() {

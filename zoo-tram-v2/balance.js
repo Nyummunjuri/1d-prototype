@@ -77,7 +77,7 @@ export const BALANCE = Object.freeze({
   polar: { species: 6, stars: 60, coins: 500 },
   // 2.8.8 · Zoo Level: one long-term level that gates features and zones
   zooLevel: {
-    xp: { served: 1, happy: 1, shows: 3, star: 10, goal: 5 },
+    xp: { served: 1, happy: 1, shows: 2, star: 3, goal: 5 },
     // XP to go from level n to n + 1
     need: (lv) => Math.round(25 + 20 * Math.pow(lv - 1, 1.3)),
     unlock: { facilities: 3, boosts: 4, michelin: 5, school: 6, race: 8, polar: 10, desert: 15, aquarium: 20, bird: 25 },

@@ -1108,3 +1108,34 @@
 #cheat-panel>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #cheat-panel>div button{padding:8px 6px;border:1px solid #ffffff33;border-radius:10px;background:#ffffff14;color:#fff;font-size:12px;font-weight:700;text-align:center}
 #cheat-panel>div button:active{background:#3fd1ff55}
+
+/* 2.8.14 · narrow-screen overlaps */
+#prep-banner{left:4%;transform:none;max-width:74%}
+.goal-toast{top:21%;max-width:58cqw}
+.chest-dock .empty-chest{background:#e8f7ffe6}
+
+/* 2.8.14 · first-time tutorial ghost hand */
+.ftue-hand{position:absolute;left:0;top:0;z-index:45;width:13cqw;height:13cqw;min-width:44px;min-height:44px;pointer-events:none;opacity:.9;filter:drop-shadow(0 4px 6px #0b2e4a55);animation:ftue-tap 1.1s ease-in-out infinite}
+.ftue-hand[hidden]{display:none}
+.ftue-hand svg{width:100%;height:100%;display:block}
+.ftue-hand::before{content:"";position:absolute;left:28%;top:2%;width:26%;height:26%;border-radius:50%;border:3px solid #fff;opacity:0;animation:ftue-ring 1.1s ease-out infinite}
+@keyframes ftue-tap{0%,100%{transform:translate(-30%,-8%) scale(1)}45%{transform:translate(-30%,-8%) scale(.86)}}
+@keyframes ftue-ring{0%,40%{opacity:0;transform:scale(.4)}50%{opacity:.9}100%{opacity:0;transform:scale(2.2)}}
+.ftue-pulse{animation:ftue-pulse 1.1s ease-in-out infinite!important}
+@keyframes ftue-pulse{50%{filter:brightness(1.25) drop-shadow(0 0 10px #fff6b0)}}
+@media(prefers-reduced-motion:reduce){.ftue-hand,.ftue-hand::before{animation:none}}
+.prepping .goal-toast{top:32%}
+
+/* 2.8.15 · arrow peek bubbles: food the next hungry cage that way wants */
+.arrow-peek{position:absolute;bottom:88%;left:50%;width:10.5cqw;height:10.5cqw;min-width:38px;min-height:38px;margin-left:calc(max(38px,10.5cqw) / -2);border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4fbff,#bfe6fb);border:2.5px solid #4fd36a;box-shadow:0 3px 8px #1f557a40;display:grid;place-items:center;pointer-events:none;opacity:0;transform:translateY(6px) scale(.5);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.arrow-peek.show{opacity:1;transform:none}
+.arrow-peek::after{content:"";position:absolute;bottom:-6px;left:50%;width:8px;height:8px;margin-left:-4px;background:inherit;border-right:2.5px solid;border-bottom:2.5px solid;border-color:inherit;transform:rotate(45deg);border-top:0;border-left:0}
+.arrow-peek i{display:grid;place-items:center;width:72%;height:72%}
+.arrow-peek i svg{width:100%;height:100%}
+.arrow-peek em{position:absolute;top:-6px;right:-8px;min-width:18px;padding:0 4px;border-radius:99px;background:#1f4b68;color:#fff;font:900 11px/18px inherit;font-style:normal;text-align:center}
+.arrow-peek em:empty{display:none}
+.arrow-peek[data-mood=warn]{border-color:#ffc23d}
+.arrow-peek[data-mood=late]{border-color:#ff5a4f;animation:peek-late .8s ease-in-out infinite}
+@keyframes peek-late{50%{transform:scale(1.08)}}
+.arrow:disabled .arrow-peek{opacity:.5}
+.prepping .arrow-peek{display:none}

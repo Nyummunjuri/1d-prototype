@@ -1013,6 +1013,9 @@ export class ZooGame {
   tick(dt) {
     if (!this.active || !this.started || !Number.isFinite(dt) || dt <= 0)
       return [];
+    // 2.8.14 · first-time tutorial can freeze the day: "all" stops everything,
+    // "cook" lets the kitchen work while the day clock and patience wait.
+    if (this.hold === "all") return [];
     const events = [];
     let remaining = this.prep > 0 ? dt : Math.min(dt, this.time);
     while (remaining > 1e-8) {
@@ -1028,6 +1031,10 @@ export class ZooGame {
           events.push({ type: "prepEnd" });
         }
         if (this.prep === 0) remaining = 0;
+        continue;
+      }
+      if (this.hold === "cook") {
+        this.stationStep(step, events);
         continue;
       }
       this.time = Math.max(0, this.time - step);

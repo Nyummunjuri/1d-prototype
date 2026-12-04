@@ -371,6 +371,35 @@ export function createHud({
     );
     for (const id of ["left", "right"])
       prop($(id), "disabled", game.travel > 0 || !game.active);
+    // 2.8.15 · peek bubbles on the arrows: what the nearest hungry cage that way wants
+    {
+      const owned = game.owned,
+        n = owned.length,
+        at = owned.indexOf(game.station);
+      for (const [id, dir, steps] of [["right", 1, Math.ceil((n - 1) / 2)], ["left", -1, Math.floor((n - 1) / 2)]]) {
+        let peek = $(id).querySelector(".arrow-peek");
+        if (!peek) {
+          peek = document.createElement("span");
+          peek.className = "arrow-peek";
+          peek.innerHTML = '<i></i><em></em>';
+          $(id).append(peek);
+        }
+        const hungry = [];
+        for (let k = 1; k <= steps; k++) {
+          const i = owned[(at + dir * k + n * 2) % n],
+            o = game.orders[i];
+          if (o?.active && !o.feed) hungry.push(o);
+        }
+        const show = game.mode === "playing" && game.active && !game.inPrep && hungry.length > 0;
+        toggle(peek, "show", show);
+        if (!show) continue;
+        const o = hungry[0],
+          left = o.patience / o.maxPatience;
+        html(peek.firstChild, icon(o.food));
+        text(peek.lastChild, hungry.length > 1 ? "+" + (hungry.length - 1) : "");
+        attr(peek, "data-mood", left > 0.5 ? "ok" : left > 0.25 ? "warn" : "late");
+      }
+    }
     renderOverlay();
     // Shop changes replace the overlay while the static 3D scene does not redraw.
     if (

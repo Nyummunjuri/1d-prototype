@@ -291,7 +291,7 @@ export function createParkMap(canvas, createHead, invalidate) {
     box(lock, 0xe0a21d, 0, 0.18, 0.085, 0.1, 0.14, 0.02);
     const shackle = mesh(lock, new THREE.TorusGeometry(0.14, 0.045, 8, 20, Math.PI), 0xdfe7ee, 0, 0.35, 0);
     shackle.rotation.z = 0;
-    lock.scale.setScalar(2.1);
+    lock.scale.setScalar(1.45);
     batchStatic(lock);
     // Biome details so each island reads before its label does.
     const decor = new THREE.Group();
@@ -407,7 +407,7 @@ export function createParkMap(canvas, createHead, invalidate) {
       });
       surface(z.model, z.angle, z.polar, 0.02, z.angle + Math.PI);
       surface(z.decor, z.angle, z.polar, 0.02, z.angle);
-      surface(z.lock, z.angle, z.polar - 0.05, 1.25, z.angle + Math.PI);
+      surface(z.lock, z.angle, z.polar - 0.05, 0.85, z.angle + Math.PI);
     });
     pond.position.y = radius + 0.02;
     pond.updateMatrix();
