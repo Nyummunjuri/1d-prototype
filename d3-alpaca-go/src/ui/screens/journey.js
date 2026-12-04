@@ -12,6 +12,9 @@ import { careerStatus, jp, Os } from "../../systems/career.js";
 import { K3, Ko, V3 } from "../../systems/breeding-rank.js";
 import { dt } from "../../audio/engine.js";
 import { xs } from "../../app/navigation.js";
+import { createTutorialGuide } from "../tutorial-guide.js";
+import { createJourneyStage } from "../../scenes/journey-stage.js";
+import { SAVE_KEY } from "../../state/persistence.js";
 
 const escape = (value) =>
   String(value).replace(
@@ -41,13 +44,14 @@ export function createJourneyScreen(ctx) {
   let active = false,
     view = "home",
     actor = null,
-    actorId = null,
     panel,
-    idle,
-    hintTimer,
     timer,
     raceTimer,
-    raceOverlay;
+    raceGuide;
+  const stage = createJourneyStage(ctx),
+    guide = createTutorialGuide(root);
+  let anchors = [],
+    guidedRipe = false;
   let petCount = 0,
     resetArmed = false,
     lastHintStep = null;
@@ -106,28 +110,79 @@ export function createJourneyScreen(ctx) {
     return box;
   };
   function showActor() {
-    const a = game.selected();
-    S.ownedCoats = new Set(st.herd.map((member) => member.coat));
-    if (actorId === a.id) return;
-    S.clearCast();
-    actor = S.put(a.coat, -1.14, 1.66, 0.55, { scale: a.foal ? 0.82 : 1.14 });
-    actorId = a.id;
-    actor.set({ speed: 0, walk: 0, joy: 0, sad: 0 });
+    const zone = game.ftue
+      ? ["plant", "harvest"].includes(d.ftue)
+        ? "farm"
+        : ["train", "race", "choose"].includes(d.ftue)
+          ? "ring"
+          : "feed"
+      : view === "farm"
+        ? "farm"
+        : view === "train"
+          ? "ring"
+          : "feed";
+    stage.set(zone, !game.ftue && zone !== "feed");
+    root.dataset.place = zone;
+    actor = stage.actor;
   }
-  function hint(target, drag = false) {
-    clearTimeout(idle);
-    clearTimeout(hintTimer);
+  function hint(target, text, options = {}) {
     if (!target) return;
-    idle = setTimeout(() => target.classList.add("d3-pulse"), 4000);
-    hintTimer = setTimeout(() => {
-      if (!active || !target.isConnected) return;
-      const hand = area(`d3-hand ${drag ? "drag" : ""}`, pic("hand"));
-      target.append(hand);
-      if (lastHintStep !== d.ftue) {
-        game.event("hint_shown", { step: d.ftue });
-        lastHintStep = d.ftue;
-      }
-    }, 8000);
+    guide.show(target, { text, ...options });
+    if (lastHintStep !== d.ftue) {
+      game.event("hint_shown", { step: d.ftue, kind: "white-glove" });
+      lastHintStep = d.ftue;
+    }
+  }
+  function pin(el, position, width, height) {
+    anchors.push(() => {
+      if (el.classList.contains("dragging")) return;
+      const p = position();
+      Object.assign(el.style, {
+        left: `${p.x - width / 2}px`,
+        top: `${p.y - height / 2}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+      });
+    });
+    return el;
+  }
+  function worldPlot(index, action) {
+    const plot = ctx.fields.F.field1[index];
+    const el = button(
+      `plot-${index}`,
+      "item-seeds",
+      "Plant in this soil",
+      action,
+      { className: "d3-world-plot", silent: true },
+    );
+    el.innerHTML = '<svg aria-hidden="true"><polygon/></svg>';
+    el.dataset.worldPlot = index;
+    el.dataset.plot = index;
+    root.append(el);
+    anchors.push(() => {
+      const points = plot.corners.map(([x, z]) => stage.project(x, 0.04, z));
+      const left = Math.min(...points.map((p) => p.x)),
+        top = Math.min(...points.map((p) => p.y));
+      const width = Math.max(...points.map((p) => p.x)) - left,
+        height = Math.max(...points.map((p) => p.y)) - top;
+      Object.assign(el.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+      });
+      el.querySelector("svg").setAttribute("viewBox", `0 0 ${width} ${height}`);
+      el.querySelector("polygon").setAttribute(
+        "points",
+        points.map((p) => `${p.x - left},${p.y - top}`).join(" "),
+      );
+      el.style.clipPath = `polygon(${points.map((p) => `${((p.x - left) / width) * 100}% ${((p.y - top) / height) * 100}%`).join(",")})`;
+    });
+    return el;
+  }
+  function updateAnchors() {
+    anchors.forEach((update) => update());
+    guide.update();
   }
   const dots = () =>
     area(
@@ -146,6 +201,7 @@ export function createJourneyScreen(ctx) {
     });
     el.replaceChildren();
     root.append(el);
+    pin(el, () => stage.mouth(), 320, 300);
     return el;
   }
   function startRace() {
@@ -167,52 +223,27 @@ export function createJourneyScreen(ctx) {
   }
   function stopRaceOverlay() {
     clearInterval(raceTimer);
-    raceOverlay?.remove();
-    raceOverlay = null;
-    document.body.classList.remove("d3-race-silent");
+    raceGuide?.clear();
+    raceGuide = null;
   }
   function startRaceOverlay() {
     stopRaceOverlay();
-    document.body.classList.add("d3-race-silent");
-    raceOverlay = area("d3-race-controls");
-    document.getElementById("ui").append(raceOverlay);
+    raceGuide = createTutorialGuide(document.getElementById("ui"));
     let previous = "";
     raceTimer = setInterval(() => {
       const state = ctx.race.state;
+      raceGuide.update();
       if (state === previous) return;
       previous = state;
-      raceOverlay.replaceChildren();
-      if (state === "prep")
-        raceOverlay.append(
-          button("race-start", "flag", "Start race", () => ctx.race.toGate(), {
-            silent: true,
-          }),
-        );
-      if (state === "run")
-        raceOverlay.append(
-          button(
-            "race-fast",
-            "arrow",
-            "Finish watching the race",
-            () => {
-              game.event("race_skipped");
-              ctx.race.skip();
-            },
-            { silent: true },
-          ),
-        );
-      if (state === "result") {
-        raceOverlay.innerHTML = pic("club-cup");
-        raceOverlay.append(
-          button(
-            "race-back",
-            "check",
-            "Return to the ranch",
-            () => ctx.race.leave(),
-            { silent: true },
-          ),
-        );
-      }
+      raceGuide.clear();
+      const target = document.querySelector(
+        state === "prep"
+          ? "#race .p-start"
+          : state === "result"
+            ? "#race .r-result .p-back"
+            : "#no-tutorial-target",
+      );
+      if (target) raceGuide.show(target);
     }, 150);
   }
   function addDragFeed(el) {
@@ -221,6 +252,7 @@ export function createJourneyScreen(ctx) {
       if (event.detail === 0) run(() => game.feed(0));
     };
     el.onpointerdown = (event) => {
+      guide.clear();
       dragging = true;
       el.setPointerCapture(event.pointerId);
       el.classList.add("dragging");
@@ -250,7 +282,10 @@ export function createJourneyScreen(ctx) {
       if (hit) run(() => game.feed(0));
       else {
         game.event("action_failed", { step: "feed", reason: "target" });
-        el.classList.add("d3-pulse");
+        hint(el, "Drag the carrot to Clover.", {
+          to: document.getElementById("d3-animal"),
+          gesture: "drag",
+        });
       }
     };
   }
@@ -259,7 +294,7 @@ export function createJourneyScreen(ctx) {
     panel.append(
       area(
         "d3-training",
-        `${pic(`train-${t.item}`)}${silent ? "" : `<h2>${escape(st.herd.find((a) => a.id === t.who)?.name)} is training</h2><p>Keep growing food or explore the next race.</p>`}<div class="d3-progress"><i data-training-bar></i></div>${silent ? "" : "<p data-training-time></p>"}`,
+        `${silent ? "<h2>Clover is running a lap!</h2>" : `${pic(`train-${t.item}`)}<h2>${escape(st.herd.find((a) => a.id === t.who)?.name)} is training</h2><p>Keep growing food or explore the next race.</p>`}<div class="d3-progress"><i data-training-bar></i></div><p data-training-time></p>`,
       ),
     );
     if (!silent)
@@ -271,27 +306,42 @@ export function createJourneyScreen(ctx) {
   }
   function renderFtue() {
     root.append(dots(), meters());
-    const stage = d.ftue;
-    panel = area("d3-panel d3-silent");
+    if (ctx.tutorial) {
+      const back = button(
+        "return-ranch",
+        "arrow",
+        "Back to my ranch",
+        returnToRanch,
+      );
+      back.classList.add("d3-preview-back");
+      root.append(back);
+    }
+    const step = d.ftue;
+    const location = ["plant", "harvest"].includes(step)
+      ? "Carrot Patch"
+      : ["train", "race", "choose"].includes(step)
+        ? "Training Ring"
+        : "Feeding Trough";
+    root.append(area("d3-location", location));
+    panel = area("d3-ftue-actions");
     root.append(panel);
-    if (stage === "meet") {
-      root.append(area("d3-memory", `${pic("cut-7")}${pic("club-cup")}`));
+    if (step === "meet") {
       const el = animalButton(() => run(() => game.meet()));
-      hint(el);
-    } else if (stage === "feed") {
-      animalButton(() => {});
-      root.append(area("d3-thought", pic("carrot-1")));
+      hint(el, "Meet Clover. Tap to say hello.");
+    } else if (step === "feed") {
+      const target = animalButton(() => {});
       const el = button(
         "feed",
         "carrot-1",
-        "Drag the carrot to your alpaca",
+        "Drag the carrot to Clover",
         () => {},
-        { silent: true },
+        { silent: true, className: "d3-carrot" },
       );
-      panel.append(el);
+      root.append(el);
+      pin(el, () => stage.project(0.2, 0.45, 2.1), 130, 150);
       addDragFeed(el);
-      hint(el, true);
-    } else if (stage === "pet") {
+      hint(el, "Drag the carrot to Clover.", { to: target, gesture: "drag" });
+    } else if (step === "pet") {
       panel.append(
         area(
           "d3-hearts",
@@ -330,60 +380,73 @@ export function createJourneyScreen(ctx) {
       el.onpointerup = el.onpointercancel = () => {
         held = false;
       };
-      hint(el);
-    } else if (stage === "train") {
-      if (st.training) trainingProgress(true);
-      else {
+      hint(el, "Give Clover a gentle rub.", { gesture: "rub" });
+    } else if (step === "train") {
+      if (st.training) {
+        trainingProgress(true);
+      } else {
         const el = button(
           "train-speed",
           "train-speed",
-          "Train speed",
+          "Start speed training in the ring",
           () => run(() => game.train("speed")),
-          { silent: true },
+          { silent: true, className: "d3-world-action" },
         );
-        panel.append(el);
-        hint(el);
+        el.innerHTML = '<span class="d3-place-label">Run a lap</span>';
+        root.append(el);
+        pin(el, () => stage.project(6.45, 0.02, -5.35), 360, 210);
+        hint(el, "Tap the training ring. Let's run a lap.");
       }
-    } else if (stage === "race") {
-      panel.append(
-        area(
-          "d3-ready-stats",
-          `${pic("stat-speed")}${pic("check")}${pic("stat-stamina")}${pic("check")}`,
-        ),
-      );
-      const el = button("enter", "flag", "Enter your first race", startRace, {
-        silent: true,
-      });
+    } else if (step === "race") {
+      panel.append(area("d3-training-done", `+18 Speed · +7 Power`));
+      const el = button("enter", "flag", "Go to the racecourse", startRace);
       panel.append(el);
-      hint(el);
-    } else if (stage === "plant" || stage === "harvest") {
+      hint(el, "Ready for your first race!");
+    } else if (step === "plant" || step === "harvest") {
       const plot = ctx.fields.F.field1[0],
         ripe = ctx.fields.stageOf(plot) === 2;
-      const el = button(
-        "plot-0",
-        plot.level < 0 ? "item-seeds" : ripe ? "carrot-1" : "crop-sprout",
-        plot.level < 0 ? "Plant" : "Harvest",
-        () =>
-          run(() => (stage === "plant" ? game.plant(0, 0) : game.harvest(0))),
-        { silent: true, className: "d3-soil" },
+      const el = worldPlot(0, () =>
+        run(() => (step === "plant" ? game.plant(0, 0) : game.harvest(0))),
       );
-      el.dataset.plot = 0;
-      panel.append(el);
-      panel.append(area("d3-progress", '<i data-crop-bar="0"></i>'));
-      hint(el);
-    } else if (stage === "choose") {
-      for (const drill of game.drills())
-        panel.append(
+      el.disabled = step === "harvest" && !ripe;
+      panel.append(
+        area(
+          "d3-crop-wait",
+          '<div class="d3-progress"><i data-crop-bar="0"></i></div>',
+        ),
+      );
+      guidedRipe = ripe;
+      hint(
+        el,
+        step === "plant"
+          ? "Tap the soil to plant carrots."
+          : ripe
+            ? "They're ready! Tap the carrots to harvest."
+            : "Your carrots are growing…",
+        { gesture: step === "harvest" && !ripe ? "wait" : "tap" },
+      );
+    } else if (step === "choose") {
+      panel.append(
+        area("d3-choice-title", "Back at the ring — choose your next drill."),
+      );
+      const row = area("d3-row");
+      for (const drill of game.drills()) {
+        row.append(
           button(
             `train-${drill.id}`,
             `train-${drill.id}`,
-            `Train ${drill.id}`,
-            () => run(() => game.train(drill.id)),
-            { silent: true },
+            `${STAT_NAMES[drill.main]} · ${drill.drill}`,
+            () =>
+              run(() => {
+                view = "train";
+                return game.train(drill.id);
+              }),
           ),
         );
-      // The second choice is unprompted. An idle hint is logged if help is needed.
-      hint(panel.querySelector("button"));
+      }
+      panel.append(row);
+      // Let the player make the choice; the glove shows where the choices are.
+      hint(row, "Which training will help Clover next?");
     }
   }
   function statRows(needs) {
@@ -575,33 +638,19 @@ export function createJourneyScreen(ctx) {
       );
     });
     panel.append(choices);
-    const plots = area("d3-plots");
+    panel.append(
+      area(
+        "d3-copy",
+        "Tap an empty bed in the patch to plant. Tap the grown carrots to harvest.",
+      ),
+    );
     ctx.fields.F.field1
       .slice(0, game.progression().beds)
       .forEach((plot, index) => {
-        const el = button(
-          `plot-${index}`,
-          plot.level < 0
-            ? "item-seeds"
-            : ctx.fields.stageOf(plot) === 2
-              ? CROP_TYPES[plot.level].icon
-              : "crop-sprout",
-          plot.level < 0
-            ? "Plant"
-            : ctx.fields.stageOf(plot) === 2
-              ? "Harvest"
-              : "Growing",
-          () =>
-            run(() =>
-              plot.level < 0 ? game.plant(index) : game.harvest(index),
-            ),
-          { className: "d3-soil" },
+        const el = worldPlot(index, () =>
+          run(() => (plot.level < 0 ? game.plant(index) : game.harvest(index))),
         );
-        el.dataset.plot = index;
-        el.append(area("d3-progress", `<i data-crop-bar="${index}"></i>`));
-        plots.append(el);
       });
-    panel.append(plots);
     panel.append(
       button("use-food", "carrot-1", "Feed or sell food", () => goView("feed")),
     );
@@ -848,6 +897,26 @@ export function createJourneyScreen(ctx) {
     );
     panel.append(
       button(
+        "tutorial-replay",
+        "hand",
+        ctx.tutorial
+          ? "Back to my ranch"
+          : "Try the tutorial · separate practice ranch",
+        () => {
+          if (ctx.tutorial) return returnToRanch();
+          game.save();
+          try {
+            localStorage.removeItem(`${SAVE_KEY}:test:tutorial`);
+            localStorage.removeItem(`${SAVE_KEY}:test:tutorial:backup`);
+          } catch {}
+          const url = new URL(location.href);
+          url.searchParams.set("tutorial", "1");
+          location.assign(url);
+        },
+      ),
+    );
+    panel.append(
+      button(
         "reset",
         "padlock",
         resetArmed ? "Erase this ranch and start again" : "Start a new ranch…",
@@ -867,6 +936,11 @@ export function createJourneyScreen(ctx) {
           render();
         }),
       );
+  }
+  function returnToRanch() {
+    const url = new URL(location.href);
+    url.searchParams.delete("tutorial");
+    location.assign(url);
   }
   function updateTimers() {
     if (!active) return;
@@ -898,7 +972,18 @@ export function createJourneyScreen(ctx) {
               ? CROP_TYPES[plot.level].icon
               : "crop-sprout",
         );
-      if (image.getAttribute("src") !== src) image.src = src;
+      if (image && image.getAttribute("src") !== src) image.src = src;
+      if (el.dataset.worldPlot != null) {
+        el.disabled = plot.level >= 0 && !ripe;
+        el.setAttribute(
+          "aria-label",
+          plot.level < 0
+            ? "Plant in this soil"
+            : ripe
+              ? "Harvest these carrots"
+              : "Carrots are growing",
+        );
+      }
       const label = el.querySelector(":scope > span");
       if (label)
         label.textContent =
@@ -908,6 +993,10 @@ export function createJourneyScreen(ctx) {
               ? "Harvest"
               : time(CROP_TYPES[plot.level].grow * 1000 - plot.t * 1000);
       el.classList.toggle("ripe", ripe);
+      if (game.ftue && d.ftue === "harvest" && ripe && !guidedRipe) {
+        guidedRipe = true;
+        hint(el, "They're ready! Tap the carrots to harvest.");
+      }
     });
     root.querySelectorAll("[data-crop-bar]").forEach((el) => {
       const p = ctx.fields.F.field1[Number(el.dataset.cropBar)];
@@ -916,8 +1005,8 @@ export function createJourneyScreen(ctx) {
   }
   function render() {
     if (!active) return;
-    clearTimeout(idle);
-    clearTimeout(hintTimer);
+    guide.clear();
+    anchors = [];
     root.replaceChildren();
     showActor();
     document.body.classList.toggle("d3-ftue", game.ftue);
@@ -993,6 +1082,7 @@ export function createJourneyScreen(ctx) {
     }
     if (game.error) root.append(area("d3-save-warning", escape(game.error)));
     updateTimers();
+    updateAnchors();
   }
   game.onChange = render;
   return {
@@ -1001,30 +1091,16 @@ export function createJourneyScreen(ctx) {
       keepW: 4,
       enter() {
         active = true;
-        actorId = null;
         ctx.post.flash.a = 0;
-        S.settle(
-          {
-            x: 0.25,
-            y: 0.58,
-            z: 1.45,
-            d: 5.1,
-            pitch: 12,
-            yaw: 28,
-            fov: 27,
-            near: 0.3,
-          },
-          1.04,
-          600,
-        );
+        stage.enter(updateAnchors);
         render();
         timer = setInterval(updateTimers, 250);
       },
       leave() {
         active = false;
         clearInterval(timer);
-        clearTimeout(idle);
-        clearTimeout(hintTimer);
+        guide.clear();
+        stage.leave();
       },
     },
   };

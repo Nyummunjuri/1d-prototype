@@ -1,0 +1,132 @@
+import { P } from "../vendor/three-runtime.js";
+import { h0, Uu, kB, zM } from "../ui/screens/training.js";
+
+// Uses the original ranch, ring path and crops. No separate tutorial world.
+export function createJourneyStage(ctx) {
+  const { S, st, session: game } = ctx;
+  let zone = null,
+    selectedId = null,
+    actor,
+    restoreRing,
+    frameOff,
+    frame = () => {};
+  const point = new P();
+  const project = (x, y, z) => {
+    const p = S.screen(point.set(x, y, z));
+    return { x: p.x / ctx.k, y: p.y / ctx.k };
+  };
+  const resetActor = () => {
+    if (!actor) return;
+    actor.set({ speed: 0, walk: 0, joy: 0, sad: 0, dash: 0 });
+    actor.jump?.over(null);
+  };
+  return {
+    get actor() {
+      return actor;
+    },
+    get zone() {
+      return zone?.split(":")[0];
+    },
+    project,
+    mouth() {
+      const p = actor.root.position;
+      return project(p.x, p.y + (game.selected().foal ? 0.65 : 0.9), p.z);
+    },
+    set(next, sidePanel = false) {
+      const a = game.selected();
+      S.ownedCoats = new Set(st.herd.map((member) => member.coat));
+      const key = `${next}:${sidePanel}`;
+      if (key !== zone) {
+        restoreRing?.();
+        restoreRing = null;
+        if (next === "ring") restoreRing = kB(S.scene, S.R.world);
+        const cam =
+          next === "ring"
+            ? {
+                x: 6.45 + (sidePanel ? 2.1 : 0),
+                y: 0.2,
+                z: -5.35,
+                d: 8.4,
+                pitch: 30,
+                yaw: 0,
+                fov: 32,
+                near: 0.3,
+              }
+            : next === "farm"
+              ? {
+                  x: 4.0 + (sidePanel ? 1.8 : 0),
+                  y: 0.02,
+                  z: -0.96,
+                  d: 7.8,
+                  pitch: 38,
+                  yaw: 28,
+                  fov: 32,
+                  near: 0.3,
+                }
+              : {
+                  x: 0.25,
+                  y: 0.58,
+                  z: 1.45,
+                  d: 5.1,
+                  pitch: 12,
+                  yaw: 28,
+                  fov: 27,
+                  near: 0.3,
+                };
+        zone ? S.to(cam, 850) : S.settle(cam, 1.04, 600);
+        zone = key;
+        selectedId = null;
+      }
+      if (selectedId !== a.id) {
+        S.clearCast();
+        const position =
+          next === "ring"
+            ? [6.45, -5.35]
+            : next === "farm"
+              ? [1.6, 0.6]
+              : [-1.14, 1.66];
+        actor = S.put(a.coat, ...position, 0.55, {
+          scale: a.foal ? 0.82 : 1.14,
+        });
+        selectedId = a.id;
+        resetActor();
+      }
+      if (!st.training || next !== "ring") resetActor();
+    },
+    enter(callback) {
+      zone = selectedId = null;
+      frame = callback;
+      frameOff = S.onFrame(() => {
+        const training = st.training;
+        if (zone?.startsWith("ring:") && training && actor) {
+          const drill = Uu(training.item),
+            time = Math.max(0, (game.now() - training.start) / 1000);
+          const pos = h0(drill, time),
+            ahead = h0(drill, time + 0.03);
+          actor.root.position.set(...pos);
+          actor.root.rotation.y = Math.atan2(
+            ahead[0] - pos[0],
+            ahead[2] - pos[2],
+          );
+          actor.set({ speed: drill.gait, walk: 0, joy: 0.4 });
+          if (drill.hops)
+            actor.jump?.over(
+              zM(drill, time),
+              1 / drill.pace,
+              drill.pace,
+              pos[1],
+            );
+        }
+        frame();
+      });
+    },
+    leave() {
+      frameOff?.();
+      frameOff = null;
+      restoreRing?.();
+      restoreRing = null;
+      resetActor();
+      zone = selectedId = null;
+    },
+  };
+}

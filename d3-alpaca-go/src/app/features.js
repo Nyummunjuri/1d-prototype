@@ -50,9 +50,14 @@ import { MC, _C } from "../ui/screens/retirement.js";
 var wC, iw, initFeatures;
 async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   const demo = new URLSearchParams(location.search).get("mode") === "demo";
+  const tutorial = new URLSearchParams(location.search).has("tutorial");
   const saveKey =
     SAVE_KEY +
-    (new URLSearchParams(location.search).has("clock") ? ":test" : "");
+    (tutorial
+      ? ":test:tutorial"
+      : new URLSearchParams(location.search).has("clock")
+        ? ":test"
+        : "");
   let storage;
   try {
     storage = window.localStorage;
@@ -72,7 +77,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     iw("./css/feature.css"),
     iw("./css/home.css"),
     iw("./css/field.css"),
-    ...(!demo ? [iw("./css/journey.css")] : []),
+    ...(!demo ? [iw("./css/journey.css?v=d3-journey-2")] : []),
     iA(),
   ]);
   let r = M("div");
@@ -88,6 +93,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   let l = {
       S: o,
       st: a,
+      tutorial,
       root: r,
       ranch: t,
       race: s,

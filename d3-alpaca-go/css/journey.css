@@ -1,4 +1,213 @@
 /* Uses the original game typefaces, art, stage and race presentation. */
+.d3-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.d3-guide-path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.d3-guide-path path {
+  fill: none;
+  stroke: #fff7ce;
+  stroke-width: 7px;
+  stroke-linecap: round;
+  stroke-dasharray: 2 18;
+  filter: drop-shadow(0 2px 2px #3c503a99);
+}
+.d3-glove {
+  position: absolute;
+  filter: drop-shadow(0 5px 3px #26362b66);
+  transform-origin: 38% 10%;
+  animation: d3-glove-tap 1.6s ease-in-out infinite;
+}
+.d3-glove svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.d3-glove.drag {
+  animation: d3-glove-drag 2.8s ease-in-out infinite;
+}
+.d3-glove.rub {
+  animation: d3-glove-rub 1.8s ease-in-out infinite;
+}
+.d3-guide-copy {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 85%;
+  padding: 13px 30px;
+  border: 3px solid white;
+  border-radius: 40px;
+  background: #fff9e7f5;
+  color: #38533f;
+  box-shadow: 0 5px 0 #4d633549;
+  font: 32px/1.2 Signika;
+  text-align: center;
+}
+.d3-location {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  padding: 10px 23px;
+  border: 3px solid white;
+  border-radius: 30px;
+  background: #fff7df;
+  color: #49643d;
+  font: 28px/1 Lilita;
+}
+.d3-preview-back {
+  position: absolute;
+  right: 32px;
+  top: 108px;
+}
+.d3-ftue-actions {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 18px;
+  width: max-content;
+  max-width: 80%;
+  pointer-events: auto;
+  color: #38533f;
+}
+.d3-ftue-actions .d3-training {
+  min-width: 460px;
+  padding: 18px 28px;
+  background: #fff9e7ed;
+  border: 3px solid white;
+  border-radius: 24px;
+}
+.d3-ftue-actions h2,
+.d3-ftue-actions p {
+  margin: 0 0 8px;
+  font: 30px/1.2 Signika;
+}
+.d3-ftue-actions [data-training-time] {
+  margin: 8px 0 0;
+}
+.d3-training-done,
+.d3-choice-title {
+  padding: 10px 24px;
+  border-radius: 24px;
+  background: #fff9e7ef;
+  font: 28px/1.2 Signika;
+}
+.d3-crop-wait {
+  width: 360px;
+}
+.d3-play .d3-carrot {
+  position: absolute;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  touch-action: none;
+}
+.d3-play .d3-carrot > img {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 5px 4px #38533f66);
+}
+.d3-play .d3-world-action {
+  position: absolute;
+  padding: 0;
+  background: #ffe88816;
+  border: 5px dashed #ffeb94;
+  border-radius: 50%;
+  box-shadow: 0 0 24px #ffde7555;
+  touch-action: manipulation;
+}
+.d3-world-action .d3-place-label {
+  position: absolute;
+  left: 50%;
+  bottom: -40px;
+  transform: translateX(-50%);
+  width: max-content;
+  padding: 10px 25px;
+  border-radius: 24px;
+  background: #fff7df;
+  font: 28px/1 Lilita;
+}
+.d3-play .d3-world-plot {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+.d3-play .d3-world-plot > svg {
+  width: 100%;
+  height: 100%;
+}
+.d3-world-plot polygon {
+  fill: #fff0a012;
+  stroke: #fff3ba;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  stroke-dasharray: 12 8;
+}
+.d3-world-plot.ripe polygon {
+  fill: #d7ff7033;
+  stroke: #ecffae;
+  stroke-dasharray: none;
+}
+.d3-world-plot:hover polygon,
+.d3-world-plot:focus-visible polygon {
+  fill: #fff4b044;
+  stroke: white;
+}
+@keyframes d3-glove-tap {
+  0%,
+  100% {
+    transform: translateY(14px) rotate(-7deg);
+  }
+  45%,
+  60% {
+    transform: translateY(0) scale(0.91);
+  }
+}
+@keyframes d3-glove-rub {
+  0%,
+  100% {
+    transform: translateX(-35px) rotate(-10deg);
+  }
+  50% {
+    transform: translateX(35px) rotate(8deg);
+  }
+}
+@keyframes d3-glove-drag {
+  0%,
+  12% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  65%,
+  82% {
+    transform: translate(var(--guide-dx), var(--guide-dy));
+    opacity: 1;
+  }
+  95%,
+  100% {
+    transform: translate(var(--guide-dx), var(--guide-dy));
+    opacity: 0;
+  }
+}
 .d3-play #bar {
   display: none !important;
 }
@@ -532,9 +741,6 @@
 }
 .d3-no {
   animation: d3-shake 0.25s;
-}
-.d3-race-silent #race {
-  visibility: hidden !important;
 }
 .d3-race-controls {
   position: absolute;
