@@ -1148,3 +1148,11 @@
 /* 2.8.17 · show bursts: leaves/hearts (giraffe), sparkles (raccoon) */
 .float-effect.show-burst svg{width:8cqw;height:8cqw}
 .float-effect.show-burst{animation-duration:1.3s}
+
+/* 2.8.20 · Asset Studio layered packs */
+.pack-card{position:relative;display:block;width:100%;height:100%}
+.iap-food-offer>.pack-card{height:auto}
+.pack-card.pack-live>:not(canvas){visibility:hidden}
+.pack-canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.ui-event-card .iap-hero{max-height:140px;margin:6px 0}
+.ui-offer>.ui-ribbon{z-index:3}

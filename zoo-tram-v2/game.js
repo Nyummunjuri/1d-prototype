@@ -34,6 +34,7 @@ import { icon, fillIcons, EVENT_ART, BOOST_ART } from "./icons.js";
 import { ZooSound } from "./sound.js";
 import { flyChest } from "./chest-fly.js";
 import { createFtue } from "./ftue.js";
+import { loadPackManifest, watchPacks } from "./pack-player.js";
 import { installKitchenDrag } from "./drag.js";
 import { createHud } from "./hud.js";
 import { PARK_ZONES } from "./park-map.js";
@@ -160,6 +161,11 @@ rewardReveal = createRewardReveal({root,meta,save,sound});
 if (testMode && !new URLSearchParams(location.search).has("ftue"))
   meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true };
 const ftue = createFtue({ root, game, meta });
+// 2.8.20 · Asset Studio packs: read assets/manifest.json once, never block start-up
+loadPackManifest().then(() => {
+  watchPacks(root);
+  overlayKey = "";
+});
 if (game.mode === "playing")
   game.dayStart.daily = structuredClone(meta.data.daily);
 if (META_PHASE >= 3) meta.collectOfflineOnReturn();

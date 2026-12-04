@@ -1,4 +1,5 @@
 import { BALANCE as B } from "./balance.js";
+import { packArt, hasPack } from "./pack-player.js";
 import { icon, EVENT_ART } from "./icons.js";
 import { RACERS, GOAL_TEXT, GOAL_ICON, COSTUMES, costumeById } from "./live.js";
 const LIVE = B.live;
@@ -185,16 +186,16 @@ export function metaContent(tab, meta, game) {
     return `${title("bag", "Zoo shop", "Prototype store · no real payments")}${
       d.purchases.starter
         ? ""
-        : `<article class="ui-offer"><div class="ui-ribbon">WELCOME PACK</div><div class="iap-hero"><img src="./assets/iap/starter-pack.webp" width="1200" height="800" alt="A crowned clay lion with a treasure chest, coins and gems"></div><h3>Starter Pack</h3><p class="iap-subtitle">A royal welcome to your zoo</p><div class="ui-offer-items"><div>${icon("coin")}<b>500</b></div><div>${icon("gems")}<b>30</b></div><div>${icon("crown")}<b>Lion crown</b></div></div><small>One-time offer</small>${button("purchase", B.starter.price, 'data-id="starter"', false, "buy big")}</article>`
+        : `<article class="ui-offer"><div class="ui-ribbon">WELCOME PACK</div><div class="iap-hero">${packArt("iap_starter", '<img src="./assets/iap/starter-pack.webp" width="1200" height="800" alt="A crowned clay lion with a treasure chest, coins and gems">')}</div><h3>Starter Pack</h3><p class="iap-subtitle">A royal welcome to your zoo</p><div class="ui-offer-items"><div>${icon("coin")}<b>500</b></div><div>${icon("gems")}<b>30</b></div><div>${icon("crown")}<b>Lion crown</b></div></div><small>One-time offer</small>${button("purchase", B.starter.price, 'data-id="starter"', false, "buy big")}</article>`
     }<h3 class="ui-h3">${icon("gem")} Gems</h3><div class="gem-grid ui-gems">${B.packs
       .map(
         (p, i) =>
-          `<button class="ui-gem-pack" data-meta="purchase" data-id="${p.id}"><span class="ui-gem-art"><img src="./assets/iap/${p.id}.webp" width="512" height="512" alt=""></span><b>${p.gems}</b><small>${p.price}</small></button>`,
+          `<button class="ui-gem-pack" data-meta="purchase" data-id="${p.id}"><span class="ui-gem-art">${packArt("iap_" + p.id, `<img src="./assets/iap/${p.id}.webp" width="512" height="512" alt="">`)}</span><b>${p.gems}</b><small>${p.price}</small></button>`,
       )
-      .join("")}</div><article class="iap-food-offer"><img src="./assets/iap/food-boxes.webp" width="1200" height="800" alt="Five food supply boxes"><div><h3>Ready to serve</h3><p>5 food boxes</p>${button("purchase", LIVE.foodBox.pack.price, `data-id="${LIVE.foodBox.pack.id}"`, false, "buy")}</div></article>${
+      .join("")}</div><article class="iap-food-offer">${packArt("iap_food_boxes", '<img src="./assets/iap/food-boxes.webp" width="1200" height="800" alt="Five food supply boxes">')}<div><h3>Ready to serve</h3><p>5 food boxes</p>${button("purchase", LIVE.foodBox.pack.price, `data-id="${LIVE.foodBox.pack.id}"`, false, "buy")}</div></article>${
       d.purchases.removeAds
         ? ""
-        : `<article class="iap-food-offer"><img src="./assets/iap/remove-ads.webp" width="1200" height="800" alt="A clay tram and a VIP ticket"><div><h3>Remove Ads</h3><p>+1:00 extensions skip the video</p>${button("purchase", B.removeAdsPrice, 'data-id="removeAds"', false, "buy")}</div></article>`
+        : `<article class="iap-food-offer">${packArt("iap_remove_ads", '<img src="./assets/iap/remove-ads.webp" width="1200" height="800" alt="A clay tram and a VIP ticket">')}<div><h3>Remove Ads</h3><p>+1:00 extensions skip the video</p>${button("purchase", B.removeAdsPrice, 'data-id="removeAds"', false, "buy")}</div></article>`
     }`;
   return null;
 }
@@ -309,7 +310,7 @@ function eventsTab(meta, game) {
   const tiers = LIVE.school.tiers,
     maxNeed = tiers.at(-1).need;
   const school = live.schoolActive
-    ? `<article class="ui-event-card school"><div class="ui-event-head">${icon("lollipop")}<div><h3>School trip</h3><small>${icon("clock")}${time(sc.endAt, now)} left</small></div><b class="ui-candy">${icon("lollipop")}${sc.candy}</b></div><p>Every meal makes the students throw lollipops into the cage. Tap them to collect.</p><div class="ui-tiers">${tiers
+    ? `<article class="ui-event-card school"><div class="ui-event-head">${icon("lollipop")}<div><h3>School trip</h3><small>${icon("clock")}${time(sc.endAt, now)} left</small></div><b class="ui-candy">${icon("lollipop")}${sc.candy}</b></div>${hasPack("iap_candy") ? `<div class="iap-hero">${packArt("iap_candy", "")}</div>` : ""}<p>Every meal makes the students throw lollipops into the cage. Tap them to collect.</p><div class="ui-tiers">${tiers
         .map(
           (t, k) =>
             `<div class="${sc.tiers.includes(k) ? "done" : sc.candy >= (tiers[k - 1]?.need || 0) ? "now" : ""}"><span class="need">${icon("lollipop")}${t.need}</span>${rewardChips(t.reward)}${sc.tiers.includes(k) ? `<i class="ok">${icon("check")}</i>` : ""}</div>`,

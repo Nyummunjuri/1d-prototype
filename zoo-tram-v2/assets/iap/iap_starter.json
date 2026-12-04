@@ -1,0 +1,41 @@
+{
+  "id": "iap_starter",
+  "size": [
+    1200,
+    800
+  ],
+  "layers": [
+    {
+      "id": "bg",
+      "anim": "none"
+    },
+    {
+      "id": "items",
+      "anim": "float",
+      "pivot": [
+        918,
+        470
+      ],
+      "px": 4,
+      "deg": 1.5,
+      "delay": 0.5,
+      "speed": 2.6
+    },
+    {
+      "id": "char",
+      "anim": "breathe",
+      "pivot": [
+        393,
+        688
+      ],
+      "amount": 0.03,
+      "speed": 2.6
+    },
+    {
+      "id": "fx",
+      "anim": "twinkle",
+      "speed": 1.4,
+      "min": 0.35
+    }
+  ]
+}
