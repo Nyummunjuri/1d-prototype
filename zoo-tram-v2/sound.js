@@ -11,9 +11,9 @@ export class ZooSound {
     this.errors = [];
     this.files = {
       busy: "ui-busy.ogg",
-      roar: "lion-roar.wav",
-      cheer: "crowd-cheer.wav",
-      coin: "coin-reward.wav",
+      roar: "lion-roar.ogg",
+      cheer: "crowd-cheer.ogg",
+      coin: "coin-reward.ogg",
       zebra: "zebra-call.ogg",
       giraffe: "giraffe-call.ogg",
       capybara: "capybara-call.ogg",
@@ -21,7 +21,7 @@ export class ZooSound {
       raccoon: "raccoon-call.ogg",
       bite: "feeding-bite.ogg",
       place: "food-place.ogg",
-      bgm: "bgm-soft-daylight.wav",
+      bgm: "bgm-soft-daylight.ogg",
     };
     this.musicSource = null;
     this.musicGain = null;

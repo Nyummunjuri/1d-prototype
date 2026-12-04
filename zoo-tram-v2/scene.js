@@ -2086,7 +2086,7 @@ export async function createScene(canvas) {
   const kitchen = new THREE.Group();
   scene.add(kitchen);
   const woodTexture = await new THREE.TextureLoader().loadAsync(
-    "./assets/maple-counter.png",
+    "./assets/maple-counter.webp",
   );
   woodTexture.colorSpace = THREE.SRGBColorSpace;
   woodTexture.wrapS = woodTexture.wrapT = THREE.RepeatWrapping;
