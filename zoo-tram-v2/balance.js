@@ -75,6 +75,29 @@ export const BALANCE = Object.freeze({
   populationBase: 45,
   populationStep: 35,
   polar: { species: 6, stars: 60, coins: 500 },
+  // 2.8.8 · Zoo Level: one long-term level that gates features and zones
+  zooLevel: {
+    xp: { served: 1, happy: 1, shows: 3, star: 10, goal: 5 },
+    // XP to go from level n to n + 1
+    need: (lv) => Math.round(25 + 20 * Math.pow(lv - 1, 1.3)),
+    unlock: { facilities: 3, boosts: 4, michelin: 5, school: 6, race: 8, polar: 10, desert: 15, aquarium: 20, bird: 25 },
+    unlockInfo: {
+      facilities: ["cart", "Facilities"],
+      boosts: ["bolt", "Boosts"],
+      michelin: ["rat", "Michelin Chef"],
+      school: ["lollipop", "School trip"],
+      race: ["race", "Zoo Race"],
+      polar: ["snow", "Polar zone"],
+      desert: ["lock", "Desert (soon)"],
+      aquarium: ["lock", "Aquarium (soon)"],
+      bird: ["lock", "Bird zone (soon)"],
+    },
+    // every level pays out; every 5th level adds a chest
+    reward: (lv) => ({
+      ...(lv % 2 ? { coins: 40 + lv * 20 } : { gems: 2 + Math.floor(lv / 4) }),
+      ...(lv % 5 === 0 ? { chest: lv >= 15 ? "giant" : lv >= 10 ? "gold" : "silver" } : {}),
+    }),
+  },
   gemsStart: 10,
   questReward: { coins: 40, gems: 2 },
   weeklyGoals: [30, 60],

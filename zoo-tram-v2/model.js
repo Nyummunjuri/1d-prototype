@@ -621,6 +621,7 @@ export class ZooGame {
     this.tips += tip;
     this.served++;
     this.meta?.record("served");
+    if (mood === "happy") this.meta?.record("happy");
     if (food === "fish") this.meta?.record("fish");
     if (mood === "show") this.meta?.record("shows");
     const live = this.meta?.live,

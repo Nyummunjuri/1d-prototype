@@ -106,6 +106,54 @@ export class ZooMeta {
     this.data.gems = Math.max(0, Number(this.data.gems) || 0);
     this.rollover();
     this.live = new ZooLive(this);
+    // 2.8.8 · Zoo Level. Older saves get a level from what they already
+    // played, and keep every feature they could already use.
+    if (!this.data.zoo) {
+      const days = Math.max(0, (game.nextDay || 1) - 1),
+        veteran = !!saved && (days > 0 || game.stars > 0);
+      this.data.zoo = { level: 1, xp: 0, legacy: [] };
+      if (veteran) {
+        let xp = game.stars * B.zooLevel.xp.star + days * 25;
+        while (xp >= B.zooLevel.need(this.data.zoo.level)) xp -= B.zooLevel.need(this.data.zoo.level++);
+        this.data.zoo.xp = xp;
+        const day = days + 1;
+        this.data.zoo.legacy = ["facilities", "boosts", ...(day >= 3 ? ["school"] : []), ...(day >= 4 ? ["michelin"] : []), ...(day >= 5 ? ["race"] : [])];
+      }
+    }
+  }
+  get level() {
+    return this.data.zoo.level;
+  }
+  get levelNeed() {
+    return B.zooLevel.need(this.data.zoo.level);
+  }
+  unlocked(feature) {
+    return this.data.zoo.level >= (B.zooLevel.unlock[feature] ?? 1) || this.data.zoo.legacy.includes(feature);
+  }
+  unlocksAt(level) {
+    return Object.entries(B.zooLevel.unlock).filter(([, lv]) => lv === level).map(([k]) => k);
+  }
+  addXp(n) {
+    if (!(n > 0)) return;
+    const z = this.data.zoo;
+    z.xp += n;
+    while (z.xp >= B.zooLevel.need(z.level)) {
+      z.xp -= B.zooLevel.need(z.level);
+      z.level++;
+      const reward = B.zooLevel.reward(z.level),
+        items = [];
+      if (reward.coins) items.push({ art: "coin", label: "Coins", value: reward.coins });
+      if (reward.gems) items.push({ art: "gem", label: "Gems", value: reward.gems });
+      if (reward.chest) items.push({ art: "chest" + reward.chest, label: reward.chest[0].toUpperCase() + reward.chest.slice(1) + " chest", value: 1 });
+      for (const f of this.unlocksAt(z.level)) {
+        const [art, label] = B.zooLevel.unlockInfo[f];
+        items.push({ art, label, value: "New" });
+      }
+      this.live.grant(reward, { reveal: false });
+      this.queueReward("Zoo Level " + z.level + "!", reward.chest || "gold", items);
+      this.notify("Zoo Level " + z.level + "!");
+    }
+    this.changed();
   }
   // Every gem sink goes through here so Keeper Goals can count spending.
   spend(gems) {
@@ -155,6 +203,8 @@ export class ZooMeta {
   record(id, amount = 1) {
     this.rollover();
     this.live?.count(id, amount);
+    const xp = B.zooLevel.xp[id];
+    if (xp && this.data.zoo) this.addXp(xp * amount);
   }
   claimQuest(id) {
     this.rollover();
@@ -207,6 +257,7 @@ export class ZooMeta {
     this.rollover();
     if (summary.early) return;
     this.data.weekly.stars += summary.roundStars;
+    this.addXp(summary.roundStars * B.zooLevel.xp.star);
     this.live.count("stars", summary.roundStars);
     if (summary.enclosures.every((e) => e.stars >= 2)) this.record("happyDay");
     const stars = Math.round(
@@ -236,8 +287,7 @@ export class ZooMeta {
     const p = B.polar;
     return (
       !this.data.polar &&
-      this.game.owned.length >= p.species &&
-      this.game.stars >= p.stars &&
+      this.unlocked("polar") &&
       this.game.coins >= p.coins
     );
   }

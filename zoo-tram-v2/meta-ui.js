@@ -70,7 +70,7 @@ export function metaNav(meta) {
       ["costumes", "crown", "Costumes"],
       ["boosts", "bolt", "Boosts"],
       ["store", "bag", "Shop"],
-    ];
+    ].filter(([id]) => id !== "boosts" || meta.unlocked("boosts"));
   const badge = (id) =>
     id === "quests" && live.goalBadges
       ? `<em>${live.goalBadges}</em>`
@@ -120,13 +120,13 @@ export function metaContent(tab, meta, game) {
       .map(([n, t]) => button("skip", "+" + t, `data-id="${n}"`))
       .join("")}${button("debug-funds", "Test coins + stars")}</div>`;
   if (tab === "quests") return goalsTab(meta);
+  if (tab === "level") return levelTab(meta);
   if (tab === "events") return eventsTab(meta, game);
   if (tab === "league") return raceTab(meta, game);
   if (tab === "costumes") return `${title("crown", "Costumes", "Dress your animals · share a wardrobe")}${costumeShop(meta, game)}`;
   if (tab === "polar") {
     const checks = [
-      [game.owned.length >= B.polar.species, "paw", `${game.owned.length}/${B.polar.species} species`],
-      [game.stars >= B.polar.stars, "star", `${game.stars}/${B.polar.stars} stars`],
+      [meta.unlocked("polar"), "star", `Zoo Lv ${meta.level}/${B.zooLevel.unlock.polar}`],
       [game.coins >= B.polar.coins, "coin", `${B.polar.coins} coins`],
     ];
     return `<div class="polar-card ui-polar"><div class="ui-polar-art">${icon("snow")}</div><h2>${d.polar ? "Polar unlocked!" : "Polar"}</h2><p>${d.polar ? "Coming soon · your unlock is saved." : "Penguins and seals beyond the savanna"}</p>${d.polar ? "" : `<div class="ui-checks">${checks.map(([ok, art, label]) => `<div class="${ok ? "ok" : ""}">${icon(art)}<b>${label}</b>${ok ? icon("check") : ""}</div>`).join("")}</div>${button("polar", "Unlock Polar", "", !meta.canUnlockPolar(), "go big")}`}</div>`;
@@ -268,8 +268,8 @@ function raceTab(meta, game) {
     r = live.d.race,
     now = meta.now();
   if (!live.raceActive) {
-    const soon = game.nextDay < LIVE.race.unlockDay;
-    return `<div class="ui-polar"><div class="ui-polar-art">${icon("race")}</div><h2>Zoo Race</h2><p>${soon ? `Opens on day ${LIVE.race.unlockDay}` : r.nextAt > now ? `Next race in ${time(r.nextAt, now)}` : "A new race starts with your next day"}</p>${r.results.length ? `<div class="ui-race-results">${r.results.map((x) => `<span class="p${x.place}">${x.place}</span>`).join("")}</div>` : ""}</div>`;
+    const soon = !meta.unlocked("race");
+    return `<div class="ui-polar"><div class="ui-polar-art">${icon("race")}</div><h2>Zoo Race</h2><p>${soon ? `Opens at Zoo Lv ${B.zooLevel.unlock.race}` : r.nextAt > now ? `Next race in ${time(r.nextAt, now)}` : "A new race starts with your next day"}</p>${r.results.length ? `<div class="ui-race-results">${r.results.map((x) => `<span class="p${x.place}">${x.place}</span>`).join("")}</div>` : ""}</div>`;
   }
   const target = LIVE.race.targets[r.round],
     rows = live.standings(),
@@ -300,8 +300,8 @@ function eventsTab(meta, game) {
         )
         .join("")}</div>${button("purchase", `${icon("foodbox")}×${LIVE.foodBox.pack.count} ${LIVE.foodBox.pack.price}`, `data-id="${LIVE.foodBox.pack.id}"`, false, "buy")}</article>`
     : `<article class="ui-event-card chef off"><div class="ui-event-head">${icon("rat")}<div><h3>Michelin Chef</h3><small>${
-        game.nextDay < LIVE.michelin.unlockDay
-          ? `Opens on day ${LIVE.michelin.unlockDay}`
+        !meta.unlocked("michelin")
+          ? `Opens at Zoo Lv ${B.zooLevel.unlock.michelin}`
           : mi.nextAt > now
             ? `Back in ${time(mi.nextAt, now)}`
             : "Arrives with your next day · 30 min"
@@ -320,7 +320,7 @@ function eventsTab(meta, game) {
           : button("purchase", `${icon("lollipop")}×2 drops ${LIVE.school.pack.price}`, `data-id="${LIVE.school.pack.id}"`, false, "buy")
       }</article>`
     : `<article class="ui-event-card school off"><div class="ui-event-head">${icon("lollipop")}<div><h3>School trip</h3><small>${
-        game.nextDay < LIVE.school.unlockDay ? `Opens on day ${LIVE.school.unlockDay}` : sc.nextAt > now ? `Next trip in ${time(sc.nextAt, now)}` : "Arrives with your next day · 24h"
+        !meta.unlocked("school") ? `Opens at Zoo Lv ${B.zooLevel.unlock.school}` : sc.nextAt > now ? `Next trip in ${time(sc.nextAt, now)}` : "Arrives with your next day · 24h"
       }</small></div></div></article>`;
   const boxes = `<article class="ui-row-card">${icon("foodbox")}<div><b>Food boxes ×${live.boxCount}</b><small>Ride on the mini tram · tap for a ready dish</small></div>${button("box-buy", `${icon("gem")}${LIVE.foodBox.gems}`, "", d.gems === undefined ? false : meta.data.gems < LIVE.foodBox.gems, "gem")}</article>`;
   return `${title("rat", "Events", "Timed bonuses on top of normal days")}${chef}${school}${boxes}${
@@ -384,4 +384,24 @@ export function eventCards(meta) {
         `<button class="event-card ${c.kind}" data-action="tab" data-tab="${c.tab}" aria-label="${c.label}"><span class="event-card-art">${icon(c.art)}</span>${c.badge ? `<em>${c.badge}</em>` : ""}${c.tag ? `<b class="event-card-tag">${c.tag}</b>` : ""}<small>${c.end ? icon("clock") + time(c.end, now) : c.note}</small></button>`,
     )
     .join("")}</div>`;
+}
+
+// ---------------- 2.8.8 · Zoo Level ----------------
+export function zooLevelRing(meta) {
+  const z = meta.data.zoo,
+    p = Math.min(1, z.xp / meta.levelNeed);
+  return `<button class="zoo-level" data-action="tab" data-tab="level" aria-label="Zoo level ${z.level}, ${z.xp} of ${meta.levelNeed} XP" style="--p:${p.toFixed(3)}"><b>${z.level}</b></button>`;
+}
+function levelTab(meta) {
+  const z = meta.data.zoo,
+    need = meta.levelNeed,
+    rows = [];
+  for (let lv = z.level + 1; lv <= z.level + 8; lv++) {
+    const r = B.zooLevel.reward(lv),
+      unlocks = meta.unlocksAt(lv).map((f) => B.zooLevel.unlockInfo[f]);
+    rows.push(
+      `<article class="level-row${lv === z.level + 1 ? " next" : ""}${unlocks.length ? " unlock" : ""}"><b class="level-num">${lv}</b><div class="level-gifts">${rewardChips(r)}</div>${unlocks.map(([art, label]) => `<span class="level-unlock">${icon(art)}${label}</span>`).join("")}</article>`,
+    );
+  }
+  return `${title("star", "Zoo Level " + z.level, "Serve meals, earn stars and finish goals to level up")}<div class="level-bar"><i style="width:${(Math.min(1, z.xp / need) * 100).toFixed(1)}%"></i><span>${z.xp} / ${need} XP</span></div><div class="level-list">${rows.join("")}</div>`;
 }

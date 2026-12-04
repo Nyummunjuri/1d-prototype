@@ -1057,3 +1057,38 @@
 .ui-chest .ui-actions{display:flex;flex-direction:column;gap:6px}
 .event-card.polar{background:linear-gradient(160deg,#e8fbffc8,#9fe3ff66)}
 .event-card.polar small{padding:1px 8px;color:#0f7fb0}
+
+/* 2.8.7 · empty chest list: keep the picture icon-sized */
+.ui-empty>svg{width:56px;height:56px;opacity:.7}
+
+/* 2.8.7 · open chest is hollow and lit: the rewards float up out of it */
+.reward-beam{position:absolute;left:31%;right:31%;top:-6%;bottom:50%;border-radius:45% 45% 0 0;background:linear-gradient(to top,#fff3b0f0,#fff8d000);filter:blur(5px);opacity:0;transform-origin:50% 100%;transform:scaleY(.15);transition:opacity .35s .15s,transform .6s .15s cubic-bezier(.2,.8,.3,1);pointer-events:none}
+.opening .reward-beam{opacity:.95;transform:scaleY(1)}
+.reward-float{position:absolute;inset:0;pointer-events:none}
+.reward-float span{position:absolute;left:50%;top:47%;width:24%;aspect-ratio:1;opacity:0;transform:translate(-50%,-50%) scale(.3);filter:drop-shadow(0 0 8px #fff2a8) drop-shadow(0 4px 4px #3b629335)}
+.reward-float svg{display:block;width:100%;height:100%}
+.opening .reward-float span{animation:reward-rise .85s cubic-bezier(.2,.9,.3,1.25) calc(.2s + var(--i) * .12s) forwards,reward-hover 2.4s ease-in-out calc(1.1s + var(--i) * .15s) infinite}
+@keyframes reward-rise{to{opacity:1;transform:translate(calc(-50% + var(--x) * 120%),-160%) scale(1)}}
+@keyframes reward-hover{50%{translate:0 -6px}}
+.reward-backdrop.instant .reward-float span{animation:reward-hover 2.4s ease-in-out infinite;opacity:1;transform:translate(calc(-50% + var(--x) * 120%),-160%) scale(1)}
+.reward-backdrop.instant .reward-beam{transition:none}
+@media(prefers-reduced-motion:reduce){.reward-float span{animation:none!important;opacity:1;transform:translate(calc(-50% + var(--x) * 120%),-160%) scale(1)}}
+
+/* 2.8.8 · Zoo Level ring on the map + level panel */
+.zoo-level{position:absolute;top:10.6%;left:4%;width:15cqw;height:15cqw;min-width:54px;min-height:54px;padding:0;border:0;border-radius:50%;pointer-events:auto;z-index:3;background:conic-gradient(#3fd1ff calc(var(--p) * 360deg),#ffffff55 0);box-shadow:0 4px 12px #1f557a40;display:grid;place-items:center}
+.zoo-level::before{content:"";position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#2f7fd6,#174d9a);box-shadow:inset 0 2px 4px #ffffff55}
+.zoo-level b{position:relative;color:#fff;font-size:max(18px,5.6cqw);font-weight:900;text-shadow:0 2px 0 #0d3a7a}
+.zoo-level:active{scale:.95}
+.park-mode .park-title{left:calc(4% + max(54px,15cqw) + 2.5cqw)}
+.zone-lv{margin-left:4px;padding:0 5px;border-radius:99px;background:#1f4b68;color:#fff;font-size:.78em;font-weight:900}
+.level-bar{position:relative;height:22px;margin:4px 0 12px;border-radius:99px;background:#d4e8f2;overflow:hidden;box-shadow:inset 0 1px 3px #1f4b6826}
+.level-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3fd1ff,#2f7fd6)}
+.level-bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:900;color:#173f5c}
+.level-list{display:flex;flex-direction:column;gap:8px}
+.level-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:16px;background:#fff;box-shadow:0 2px 0 #cfe3ec}
+.level-row.next{outline:2px solid #3fd1ff}
+.level-row.unlock{background:linear-gradient(#fffbe8,#fff3c4)}
+.level-num{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#1f5fa8;color:#fff;font-weight:900}
+.level-gifts{flex:1}
+.level-unlock{display:flex;align-items:center;gap:4px;padding:2px 8px 2px 3px;border-radius:99px;background:#ffad1f;color:#fff;font-size:12px;font-weight:900}
+.level-unlock svg{width:22px;height:22px}

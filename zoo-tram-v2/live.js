@@ -177,7 +177,7 @@ export class ZooLive {
       sc.double = false;
       this.changed();
     }
-    if (sc.startAt === null && round >= L.school.unlockDay && now >= sc.nextAt)
+    if (sc.startAt === null && this.meta.unlocked("school") && now >= sc.nextAt)
       this.startSchool(now);
     const ra = d.race;
     if (ra.startAt !== null && (now >= ra.endAt || ra.round >= L.race.targets.length)) {
@@ -185,7 +185,7 @@ export class ZooLive {
       ra.startAt = ra.endAt = null;
       this.changed();
     }
-    if (ra.startAt === null && round >= L.race.unlockDay && now >= ra.nextAt)
+    if (ra.startAt === null && this.meta.unlocked("race") && now >= ra.nextAt)
       this.startRace(now);
   }
   startSchool(now = this.now()) {
@@ -225,7 +225,7 @@ export class ZooLive {
   get michelinReady() {
     return (
       this.d.michelin.startAt === null &&
-      (this.game.round || 1) >= L.michelin.unlockDay &&
+      this.meta.unlocked("michelin") &&
       this.now() >= this.d.michelin.nextAt
     );
   }
@@ -437,6 +437,7 @@ export class ZooLive {
     const g = this.d.goals;
     g.claimed[day + ":" + i] = true;
     g.points += t.points;
+    this.meta.addXp(B.zooLevel.xp.goal);
     const text = this.grant(t.reward);
     this.notify(`+${t.points} Keeper XP · ${text}`);
     L.goals.track.forEach((m, k) => {

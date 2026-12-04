@@ -7,6 +7,7 @@ import {
   metaNav,
   chestDock,
   eventCards,
+  zooLevelRing,
   metaSummary,
   updateDeadlines,
 } from "./meta-ui.js";
@@ -943,6 +944,10 @@ $("overlay").addEventListener("click", (event) => {
     shopOpen = false;
     save();
   }
+  if (action === "zone-future") {
+    meta.notify(button.dataset.name + (button.dataset.level ? " · Zoo Lv " + button.dataset.level : "") + " · Future plan");
+    return;
+  }
   if (action === "upgrades") {
     const s = game.mode === "summary" ? game.summary : null;
     game.openUpgrades();
@@ -1252,10 +1257,11 @@ function renderOverlay() {
       '<span>Animals</span></button><button id="park-tram" data-action="tab" data-tab="tram">' +
       icon("tram") +
       "<span>Tram</span></button>" +
-      (META_PHASE >= 3
+      (META_PHASE >= 3 && meta.unlocked("facilities")
         ? '<button id="park-facilities" data-action="tab" data-tab="facilities">' + icon("cart") + "<span>Facilities</span></button>"
         : "") +
       "</div>" +
+      zooLevelRing(meta) +
       eventCards(meta) +
       (META_PHASE >= 4
         ? '<div class="map-gems">' + icon("gem") + "<b>" + meta.data.gems + "</b></div>"
@@ -1265,12 +1271,13 @@ function renderOverlay() {
         (z) =>
           (z.id === "polar"
             ? '<button data-action="tab" data-tab="polar" id="zone-polar" class="zone-label zone-open' + (!meta.data.polar && meta.canUnlockPolar() ? " can-unlock" : "") + '" aria-label="Polar'
-            : '<div id="zone-' + z.id + '" class="zone-label" aria-label="' + z.name) +
+            : '<button data-action="zone-future" data-name="' + z.name + '" data-level="' + (B.zooLevel.unlock[z.id] || "") + '" id="zone-' + z.id + '" class="zone-label zone-open zone-future" aria-label="' + z.name) +
           (z.id === "polar" && meta.data.polar
             ? ', unlocked"><span aria-hidden="true">✨</span>'
             : ', locked"><span class="zone-lock" aria-hidden="true">' + icon("lock") + "</span>") +
           z.name +
-          (z.id === "polar" ? (!meta.data.polar && meta.canUnlockPolar() ? "<em>!</em>" : "") + "</button>" : "</div>"),
+          (!meta.data.polar || z.id !== "polar" ? (B.zooLevel.unlock[z.id] && !meta.unlocked(z.id) ? '<small class="zone-lv">Lv ' + B.zooLevel.unlock[z.id] + "</small>" : "") : "") +
+          (z.id === "polar" ? (!meta.data.polar && meta.canUnlockPolar() ? "<em>!</em>" : "") : "") + "</button>",
       ).join("") +
       (new URLSearchParams(location.search).has("debug")
         ? '<button class="debug-clock" data-action="tab" data-tab="debug">Test clock</button>'
