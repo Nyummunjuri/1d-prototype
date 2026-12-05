@@ -29,6 +29,12 @@ import { GA as CARE_ACTIONS, HA, wM } from "../ui/screens/care.js";
 export function createD3Session(ctx, storage, key, loadInfo = {}) {
   const st = ctx.st,
     d = st.d3;
+  // Old saves beyond the first race have already learned the core. Their farm
+  // remains intact and the next goal now teaches it without a forced sequence.
+  if (["plant", "harvest", "choose"].includes(d.ftue)) d.ftue = "done";
+  d.ordersDelivered ??= d.events.filter(
+    (e) => e.name === "order_delivered",
+  ).length;
   let error = loadInfo.error || "",
     blocked = !!loadInfo.blocked,
     onChange = () => {};
@@ -90,6 +96,18 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     d.ftue = to;
     event("ftue_step_started", { step: to });
   };
+  const reconcileIntro = () => {
+    // A paused lesson must recognise real actions done during free play. Never
+    // consume another item or require another day's care quota just to resume.
+    if (d.ftue === "done") return;
+    if (selected().career?.next > 0) {
+      advance(d.ftue, "done");
+      return;
+    }
+    if (st.missions.feed > 0) advance("feed", "pet");
+    if (d.events.some((e) => e.name === "cared")) advance("pet", "train");
+    if (st.missions.train > 0) advance("train", "race");
+  };
   const sync = () => {
     const a = selected();
     st.career.who = a.id;
@@ -116,7 +134,11 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
       careBonuses: { mood, bond },
       gains: trainingGains(drill, boost),
       ms:
-        d.ftue === "train" ? D3_BALANCE.introTrainingMs : D3_BALANCE.trainingMs,
+        d.ftue === "train"
+          ? D3_BALANCE.introTrainingMs
+          : (a.generation || 1) <= 2
+            ? D3_BALANCE.earlyTrainingMs
+            : D3_BALANCE.trainingMs,
     };
   };
   const trained = () => {
@@ -209,7 +231,13 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
       return !!loadInfo.recovered;
     },
     get ftue() {
-      return d.ftue !== "done";
+      return d.ftue !== "done" && !d.introPaused;
+    },
+    pauseIntro(paused = true) {
+      return commit(paused ? "intro_paused" : "intro_resumed", () => {
+        d.introPaused = paused;
+        if (!paused) reconcileIntro();
+      });
     },
     careRemaining(kind = "pet") {
       const used = d.care[selected().id];
@@ -244,7 +272,10 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
       });
     },
     meet() {
-      return commit("meet", () => advance("meet", "feed"));
+      return commit("meet", () => {
+        advance("meet", "feed");
+        reconcileIntro();
+      });
     },
     feed(index = 0) {
       return commit(
@@ -261,6 +292,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           a.energy = st.career.energy;
           a.mood = st.career.mood;
           advance("feed", "pet");
+          reconcileIntro();
         },
         { crop: index },
       );
@@ -289,6 +321,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           a.mood = Math.min(100, (a.mood ?? 75) + option.mood);
           sync();
           advance("pet", "train");
+          reconcileIntro();
         },
         { kind },
       );
@@ -341,7 +374,9 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           const p = ctx.fields.F.field1[index],
             crop = CROP_TYPES[level];
           if (
-            !progression(st).farm ||
+            // Free basic seeds remain an escape route if food runs out before
+            // the first ribbon. Advanced crops still follow career unlocks.
+            (!progression(st).farm && level !== 0) ||
             index >= progression(st).beds ||
             !crop ||
             level > Math.min(3, progression(st).wins) ||
@@ -412,6 +447,13 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
             return false;
           st.wool[color] -= D3_BALANCE.orderWool;
           st.coins += D3_BALANCE.orderCoins;
+          d.ordersDelivered++;
+          d.lastOrder = {
+            color,
+            count: D3_BALANCE.orderWool,
+            coins: D3_BALANCE.orderCoins,
+            at: now(),
+          };
         },
         { color },
       );
@@ -552,7 +594,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
               };
               d.pendingRace = null;
               if (career && pending.cup === 0 && place <= 3)
-                advance("race", "plant");
+                advance("race", "done");
             },
             { race: pending.id, place },
           );

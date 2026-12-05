@@ -11,6 +11,7 @@ import { COAT_CATALOG } from "../scenes/alpaca/model.js";
 import { gameDate } from "../platform/clock.js";
 import { createD3Session } from "../systems/d3-session.js";
 import { createJourneyScreen } from "../ui/screens/journey.js";
+import { closeButton } from "../ui/journey-panel.js";
 import { P_, initCatalog } from "../data/catalog.js";
 import { FeatureStage, Vv } from "../scenes/feature-stage.js";
 import { initCareerRules, seedDemoCareers } from "../systems/career.js";
@@ -77,7 +78,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     iw("./css/feature.css"),
     iw("./css/home.css"),
     iw("./css/field.css"),
-    ...(!demo ? [iw("./css/journey.css?v=d3-journey-4")] : []),
+    ...(!demo ? [iw("./css/journey.css?v=d3-journey-5")] : []),
     iA(),
   ]);
   let r = M("div");
@@ -200,6 +201,15 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
         (p = x),
         (o.keepW = f.keepW ?? 1.5),
         f.enter(b));
+      if (!demo && ["shear", "skills", "retire", "born"].includes(x)) {
+        const close = closeButton(() => {
+          if (xs()) return;
+          if (x === "born" || x === "retire") l.session.finishPresentation();
+          l.go("journey", { view: "home", closed: true });
+        }, "d3-close-scene");
+        close.classList.add("d3-route-close");
+        r.append(close);
+      }
     },
     close: () => {
       m &&
@@ -248,6 +258,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
         (l.hPx = b),
         o.setSize(x, b),
         l.hub.layout(y, w));
+      if (!demo) r.style.setProperty("--d3-tap", `${Math.max(96, 44 / w)}px`);
     },
   };
 }

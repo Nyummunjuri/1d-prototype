@@ -1,5 +1,5 @@
 // D3 experiment values, not measured retention or a guarantee of 180 minutes.
-export const D3_BUILD = "d3-journey-4";
+export const D3_BUILD = "d3-journey-5";
 export const FTUE_STEPS = [
   "meet",
   "feed",
@@ -14,6 +14,7 @@ export const FTUE_STEPS = [
 export const D3_BALANCE = {
   introTrainingMs: 8000,
   trainingMs: 108000,
+  earlyTrainingMs: 25000,
   trainingEnergy: 20,
   initialCoins: 120,
   initialCarrots: 6,

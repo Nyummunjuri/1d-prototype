@@ -1,5 +1,6 @@
 import { P } from "../vendor/three-runtime.js";
-import { h0, Uu, kB, zM } from "../ui/screens/training.js";
+import { h0, Uu, kB, zM, MR, wR } from "../ui/screens/training.js";
+import { dt } from "../audio/engine.js";
 
 // Uses the original ranch, ring path and crops. No separate tutorial world.
 export function createJourneyStage(ctx) {
@@ -11,6 +12,14 @@ export function createJourneyStage(ctx) {
     frameOff,
     frame = () => {};
   const point = new P();
+  let trainingEffects;
+  const clearTraining = () => {
+    if (!trainingEffects) return;
+    trainingEffects.dust.drop();
+    trainingEffects.sack?.drop();
+    trainingEffects.actor.onStep = trainingEffects.actor.onLand = null;
+    trainingEffects = null;
+  };
   const project = (x, y, z) => {
     const p = S.screen(point.set(x, y, z));
     return { x: p.x / ctx.k, y: p.y / ctx.k };
@@ -37,6 +46,7 @@ export function createJourneyStage(ctx) {
       S.ownedCoats = new Set(st.herd.map((member) => member.coat));
       const key = `${next}:${sidePanel}`;
       if (key !== zone) {
+        clearTraining();
         restoreRing?.();
         restoreRing = null;
         if (next === "ring") restoreRing = kB(S.scene, S.R.world);
@@ -78,6 +88,7 @@ export function createJourneyStage(ctx) {
         selectedId = null;
       }
       if (selectedId !== a.id) {
+        clearTraining();
         S.clearCast();
         const position =
           next === "ring"
@@ -91,7 +102,10 @@ export function createJourneyStage(ctx) {
         selectedId = a.id;
         resetActor();
       }
-      if (!st.training || next !== "ring") resetActor();
+      if (!st.training || next !== "ring") {
+        clearTraining();
+        resetActor();
+      }
     },
     enter(callback) {
       zone = selectedId = null;
@@ -101,6 +115,29 @@ export function createJourneyStage(ctx) {
         if (zone?.startsWith("ring:") && training && actor) {
           const drill = Uu(training.item),
             time = Math.max(0, (game.now() - training.start) / 1000);
+          if (trainingEffects?.item !== training.item) {
+            clearTraining();
+            const dust = MR(S.scene, 14),
+              sack = drill.sack ? wR(S.scene) : null;
+            trainingEffects = { item: training.item, actor, dust, sack };
+            actor.onStep = () => {
+              const p = actor.root.position,
+                yaw = actor.root.rotation.y;
+              for (let i = 0; i < 3; i++)
+                dust.kick(
+                  p.x - Math.sin(yaw) * 0.4 + (Math.random() - 0.5) * 0.3,
+                  p.z - Math.cos(yaw) * 0.4 + (Math.random() - 0.5) * 0.3,
+                  (0.42 + Math.random() * 0.3) * drill.dust,
+                  -Math.sin(yaw) * drill.pace * 0.4,
+                  -Math.cos(yaw) * drill.pace * 0.4,
+                );
+              dt.step?.(0.14 * drill.dust);
+            };
+            actor.onLand = () => {
+              actor.onStep();
+              actor.onStep();
+            };
+          }
           const pos = h0(drill, time),
             ahead = h0(drill, time + 0.03);
           actor.root.position.set(...pos);
@@ -109,6 +146,18 @@ export function createJourneyStage(ctx) {
             ahead[2] - pos[2],
           );
           actor.set({ speed: drill.gait, walk: 0, joy: 0.4 });
+          trainingEffects.dust.step(delta);
+          if (trainingEffects.sack) {
+            const [x, , z] = h0(drill, time - drill.sack),
+              yaw = actor.root.rotation.y;
+            trainingEffects.sack.pull(
+              x,
+              z,
+              pos[0] - Math.sin(yaw) * 0.4,
+              pos[2] - Math.cos(yaw) * 0.4,
+              time,
+            );
+          }
           if (drill.hops)
             actor.jump?.over(
               zM(drill, time),
@@ -121,6 +170,7 @@ export function createJourneyStage(ctx) {
       });
     },
     leave() {
+      clearTraining();
       frameOff?.();
       frameOff = null;
       restoreRing?.();

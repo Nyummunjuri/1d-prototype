@@ -11,6 +11,9 @@
 .d3-play #feat[data-interaction] button {
   pointer-events: none;
 }
+.d3-play #feat[data-interaction] button.d3-close {
+  pointer-events: auto;
+}
 .d3-play #feat[data-interaction] .d3-carrot {
   visibility: hidden;
 }
@@ -248,7 +251,7 @@
   bottom: 124px;
   width: 46%;
   padding: 24px 28px;
-  overflow: auto;
+  overflow: hidden;
   background: #fff9e7f2;
   border: 4px solid #fff;
   border-radius: 28px;
@@ -262,6 +265,85 @@
   flex-direction: column;
   gap: 14px;
   font: 26px/1.25 Signika;
+}
+.d3-panel-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 4px 12px;
+  touch-action: pan-y;
+}
+.d3-panel-content > * {
+  flex-shrink: 0;
+}
+.d3-panel-content > :first-child {
+  padding-right: 100px;
+}
+.d3-panel-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 12px;
+  border-top: 2px solid #d5cfad;
+  padding-top: 14px;
+}
+.d3-panel-actions:empty {
+  display: none;
+}
+.d3-panel-actions .d3-button {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--d3-tap, 100px);
+}
+.d3-panel-actions #d3-feed-now {
+  background: #c9e2a8;
+  border-color: #709343;
+}
+.d3-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: var(--d3-tap, 100px);
+  height: var(--d3-tap, 100px);
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #f4dfad;
+  color: #714d31;
+  font: 64px/1 Signika !important;
+  z-index: 55;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 3px 0 #b59a6e;
+}
+#feat > .d3-close {
+  top: 112px;
+  right: 24px;
+}
+#feat > .d3-route-close {
+  top: 18px;
+  right: 24px;
+}
+.d3-play #feat:has(.d3-route-close) > .fx-purse {
+  right: 145px;
+}
+.d3-open-plan {
+  position: absolute;
+  right: 32px;
+  top: 110px;
+}
+.d3-ranch-goal {
+  position: absolute;
+  right: 32px;
+  top: 235px;
+  max-width: 40%;
+  padding: 14px 22px;
+  background: #fff9e7ed;
+  border-radius: 18px;
+  font: 26px Signika;
 }
 .d3-heading h1 {
   font: 42px/1.05 Lilita;

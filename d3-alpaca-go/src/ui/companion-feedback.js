@@ -252,9 +252,11 @@ export function createCompanionFeedback(ctx, stage, onDone) {
         prop.style.left = `${p.x}px`;
         prop.style.top = `${p.y}px`;
       }
-      const due = queue.filter((item) => item.time <= elapsed);
-      queue = queue.filter((item) => item.time > elapsed);
-      for (const item of due) item.fn();
+      if (queue.length) {
+        const due = queue.filter((item) => item.time <= elapsed);
+        queue = queue.filter((item) => item.time > elapsed);
+        for (const item of due) item.fn();
+      }
       if (busy && elapsed >= end) {
         finish();
         onDone();

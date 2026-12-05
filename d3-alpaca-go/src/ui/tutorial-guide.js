@@ -13,10 +13,12 @@ export function createTutorialGuide(host) {
     route,
     target,
     destination,
-    mode = "tap";
+    mode = "tap",
+    previous = "";
   const clear = () => {
     layer?.remove();
     layer = hand = caption = route = target = destination = null;
+    previous = "";
   };
   const update = () => {
     if (!layer || !target?.isConnected) return;
@@ -35,6 +37,14 @@ export function createTutorialGuide(host) {
       host.id === "ui"
         ? Math.max(48, Math.min(100, host.clientHeight * 0.13))
         : 110;
+    const hidden = !target.getClientRects().length;
+    const handHidden = !!target.disabled || mode === "wait";
+    const signature =
+      [start.x, start.y, end.x, end.y, size]
+        .map((n) => n.toFixed(2))
+        .join(",") + `:${hidden}:${handHidden}`;
+    if (signature === previous) return;
+    previous = signature;
     hand.style.width = `${size}px`;
     hand.style.height = `${size * 1.2}px`;
     hand.style.left = `${start.x - size * 0.38}px`;
@@ -43,8 +53,8 @@ export function createTutorialGuide(host) {
     hand.style.setProperty("--guide-dy", `${end.y - start.y}px`);
     if (route)
       route.setAttribute("d", `M${start.x} ${start.y} L${end.x} ${end.y}`);
-    layer.hidden = !target.getClientRects().length;
-    hand.hidden = !!target.disabled || mode === "wait";
+    layer.hidden = hidden;
+    hand.hidden = handHidden;
   };
   return {
     clear,
