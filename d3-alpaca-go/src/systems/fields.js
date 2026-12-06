@@ -197,7 +197,7 @@ export function initialize() {
           }),
             (this.asleep = !0),
             (this.all = Object.values(this.F).flat()));
-          if (t.st.d3) {
+          if (t.st.d3 || t.st.original) {
             for (const [field, plots] of Object.entries(this.F))
               plots.forEach((plot, index) => {
                 const saved = t.st.plots?.[field]?.[index];
@@ -301,13 +301,14 @@ export function initialize() {
           this.raf = requestAnimationFrame(n);
         }
         tick(t) {
-          if (!this.asleep || this.ctx.st.d3)
+          if (!this.asleep || this.ctx.st.d3 || this.ctx.st.original?.started)
             for (let e of this.all) {
               if (e.level < 0) continue;
               let n = this.stageOf(e);
-              ((e.t = this.ctx.st.d3
-                ? Math.max(0, (this.ctx.now() - e.plantedAt) / 1000)
-                : e.t + t),
+              ((e.t =
+                this.ctx.st.d3 || this.ctx.st.original
+                  ? Math.max(0, (this.ctx.now() - e.plantedAt) / 1000)
+                  : e.t + t),
                 this.stageOf(e) !== n &&
                   (this.animate(e), this.stageOf(e) === 2 && this.onRipe?.(e)));
             }

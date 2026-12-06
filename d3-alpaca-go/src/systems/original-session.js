@@ -1,0 +1,200 @@
+import { COAT_CATALOG } from "../scenes/alpaca/model.js";
+import { n_ } from "../scenes/ranch.js";
+import {
+  encodeOriginalSave,
+  writeOriginalSave,
+} from "../state/original-save.js";
+import { createOriginalOnboarding } from "../ui/original-onboarding.js";
+import { M, ao, _v } from "../ui/components.js";
+
+// Native screens own actions. This adapter persists their results and provides
+// lesson/unlock metadata; it never substitutes D3 gameplay or reward formulas.
+export function createOriginalSession(ctx, storage, key, loaded) {
+  const { st, ranch, S } = ctx;
+  let active = false,
+    signature = "",
+    warned = false,
+    herdKey = "";
+  const pool = [...ranch.herd];
+  const download = (raw, name) => {
+    const url = URL.createObjectURL(
+      new Blob([raw], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  function syncHerd() {
+    const next = st.herd.map((a) => a.id + ":" + a.coat).join("|");
+    if (next === herdKey) return;
+    herdKey = next;
+    for (const actor of pool) {
+      ranch.scene.remove(actor.lo.root);
+      if (actor.hi) ranch.scene.remove(actor.hi.root);
+    }
+    const used = new Set();
+    ranch.herd = st.herd.map((a, index) => {
+      let actor = pool.find((x) => x.num === a.coat && !used.has(x));
+      if (!actor) {
+        actor = new n_(
+          ranch,
+          a.id,
+          -2 + (index % 4),
+          2 + Math.floor(index / 4),
+          "a",
+          a.coat,
+        );
+        pool.push(actor);
+      }
+      used.add(actor);
+      actor.originalId = a.id;
+      ranch.scene.add(actor.cur.root);
+      return actor;
+    });
+    ranch.hero = ranch.herd[0];
+    if (!ranch.herd.includes(ranch.sel)) ranch.dropSel();
+    S.ownedCoats = new Set(st.herd.map((a) => a.coat));
+  }
+  syncHerd();
+  const guide = createOriginalOnboarding(ctx);
+  // Original Home's three decorative buttons only bounced; their actual native
+  // popups already exist. Connect them so the teaching sequence can reach them.
+  for (const [selector, route] of [
+    [".hw-task", "missions"],
+    [".hw-mail", "mail"],
+    [".hw-gift", "gift"],
+  ])
+    ctx.home.root
+      .querySelector(selector)
+      ?.addEventListener("click", () => ctx.go(route));
+  function save(force = false, fromMenu = false) {
+    if ((!active && !fromMenu) || loaded.blocked) return false;
+    st.plots = ctx.fields.snapshot();
+    // Clock samples are not progress. Persist action/timer checkpoints, not every idle frame.
+    const stateSignature = JSON.stringify(st, (key, value) =>
+      key === "lastNow" ? undefined : value,
+    );
+    if (!force && signature === stateSignature) return true;
+    try {
+      writeOriginalSave(
+        storage,
+        encodeOriginalSave(st, COAT_CATALOG, ctx.now()),
+        key,
+      );
+      signature = stateSignature;
+      warned = false;
+      return true;
+    } catch {
+      if (!warned)
+        ctx.home.toast(
+          "Could not save. Keep this tab open and export a backup from the main menu.",
+        );
+      warned = true;
+      return false;
+    }
+  }
+  const settled = new WeakSet();
+  ctx.race.settleOriginal = (spec, place, amount) => {
+    if (settled.has(ctx.race.sim)) return 0;
+    settled.add(ctx.race.sim);
+    spec.after?.(place);
+    st.coins += amount;
+    st.original.lessons.raced = true;
+    _v(st);
+    guide.observe();
+    save(true);
+    return amount;
+  };
+  const click = () =>
+    queueMicrotask(() => {
+      if (active) {
+        guide.observe();
+        save();
+      }
+    });
+  document.addEventListener("click", click);
+  window.addEventListener("pagehide", () => save(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) save(true);
+  });
+  setInterval(() => {
+    if (!active) return;
+    guide.observe();
+    syncHerd();
+    save();
+  }, 750);
+  return {
+    save,
+    guide,
+    get active() {
+      return active;
+    },
+    selected: () => ctx.who(),
+    start() {
+      if (loaded.blocked) {
+        this.options();
+        return false;
+      }
+      active = true;
+      st.original.started = true;
+      guide.start();
+      save(true);
+      return true;
+    },
+    suspend() {
+      save(true);
+      active = false;
+      guide.stop();
+    },
+    allowRoute: (route) => !active || guide.allowRoute(route),
+    routeChanged(route) {
+      ctx.originalRoute = route;
+      guide.routeChanged(route);
+      save();
+    },
+    options() {
+      ctx.popup((panel, close) => {
+        panel.append(
+          M(
+            "div",
+            "fx-pophead",
+            loaded.blocked ? "Saved ranch needs attention" : "Saved ranch",
+          ),
+        );
+        panel.append(
+          M(
+            "p",
+            "fx-popt",
+            loaded.blocked
+              ? "Your saved file is kept. Export it before starting a new ranch."
+              : "Progress saves automatically on this device.",
+          ),
+        );
+        panel.append(
+          ao("Export backup", () =>
+            download(
+              loaded.blocked
+                ? loaded.raw
+                : encodeOriginalSave(st, COAT_CATALOG, ctx.now()),
+              "alpaca-go-original-save.json",
+            ),
+          ),
+        );
+        if (!loaded.blocked)
+          panel.append(
+            ao(
+              st.original.hints ? "Pause hints" : "Resume hints",
+              () => {
+                st.original.hints = !st.original.hints;
+                save(true, true);
+                close();
+              },
+              "plain",
+            ),
+          );
+      }, "small");
+    },
+  };
+}

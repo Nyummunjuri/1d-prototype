@@ -109,6 +109,7 @@ function Rz(i, t, e) {
 }
 function routeScreen(i, t) {
   if (i === "home" && Jn?.ctx.session) i = "journey";
+  Jn?.ctx.original?.routeChanged(i);
   return Jn.has(i)
     ? (hr.hide(),
       (_0.style.display = "none"),
@@ -173,6 +174,7 @@ async function bootGame() {
     startNavigation(
       {
         route: routeScreen,
+        allow: (route) => Jn?.ctx.original?.allowRoute(route) ?? true,
         known: (l) => l === "home" || l === "race" || Jn.has(l) || hr.has(l),
         tabOf: (l) =>
           l === "home"
@@ -234,8 +236,8 @@ async function bootGame() {
         document.getElementById("loading").classList.add("gone");
         if (Jn.has("title")) {
           if (Jn.ctx.autoStart) {
-            Jn.ctx.startPlaying();
-            navigate("journey");
+            if (Jn.ctx.startPlaying() !== false)
+              navigate(Jn.ctx.startRoute || "journey");
           } else navigate("title");
         }
       },

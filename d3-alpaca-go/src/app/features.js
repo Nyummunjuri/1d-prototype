@@ -18,6 +18,13 @@ import { gameDate } from "../platform/clock.js";
 import { createD3Session } from "../systems/d3-session.js";
 import { createJourneyScreen } from "../ui/screens/journey.js";
 import { createTitleScreen } from "../ui/screens/title.js";
+import { createOriginalPlayer } from "../state/original-player.js";
+import {
+  ORIGINAL_SAVE_KEY,
+  loadOriginalSave,
+  encodeOriginalSave,
+} from "../state/original-save.js";
+import { createOriginalSession } from "../systems/original-session.js";
 import { createRewardFeedback } from "../ui/reward-feedback.js";
 import { closeButton } from "../ui/journey-panel.js";
 import { P_, initCatalog } from "../data/catalog.js";
@@ -59,6 +66,8 @@ import { MC, _C } from "../ui/screens/retirement.js";
 var wC, iw, initFeatures;
 async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   const demo = new URLSearchParams(location.search).get("mode") === "demo";
+  const journey = new URLSearchParams(location.search).get("mode") === "d3";
+  const original = !demo && !journey;
   const tutorial = new URLSearchParams(location.search).has("tutorial");
   // An explicit New Game/practice/return action may reload the renderer. The
   // one-use URL flag only continues the current save; it never deletes a save.
@@ -70,7 +79,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     history.replaceState(null, "", clean);
   }
   const saveKey =
-    SAVE_KEY +
+    (journey ? SAVE_KEY : ORIGINAL_SAVE_KEY) +
     (tutorial
       ? ":test:tutorial"
       : new URLSearchParams(location.search).has("clock")
@@ -89,20 +98,25 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
       },
     };
   }
-  const loaded = demo ? {} : loadSave(storage, saveKey);
-  const playable = hasPlayedRanch(loaded.state);
+  const loaded = demo
+    ? {}
+    : (original ? loadOriginalSave : loadSave)(storage, saveKey);
+  const playable = original
+    ? !!loaded.state?.original?.started
+    : hasPlayedRanch(loaded.state);
   if (!demo) restoreCoats(COAT_CATALOG, loaded.coats);
   await Promise.all([
     iw("./css/feature.css"),
     iw("./css/home.css"),
     iw("./css/field.css"),
-    ...(!demo ? [iw("./css/journey.css?v=d3-journey-7")] : []),
-    ...(!demo ? [iw("./css/ranch-experience.css?v=d3-journey-13")] : []),
-    ...(!demo ? [iw("./css/ranch-learning.css?v=d3-journey-12")] : []),
-    ...(!demo ? [iw("./css/journey-art.css?v=d3-journey-13")] : []),
-    ...(!demo ? [iw("./css/ranch-tools.css?v=d3-journey-13")] : []),
+    ...(journey ? [iw("./css/journey.css?v=d3-journey-7")] : []),
+    ...(journey ? [iw("./css/ranch-experience.css?v=d3-journey-13")] : []),
+    ...(journey ? [iw("./css/ranch-learning.css?v=d3-journey-12")] : []),
+    ...(journey ? [iw("./css/journey-art.css?v=d3-journey-13")] : []),
+    ...(journey ? [iw("./css/ranch-tools.css?v=d3-journey-13")] : []),
     ...(!demo ? [iw("./css/title.css?v=d3-journey-11")] : []),
-    ...(!demo ? [iw("./css/ui-language.css?v=d3-journey-12")] : []),
+    ...(journey ? [iw("./css/ui-language.css?v=d3-journey-12")] : []),
+    ...(original ? [iw("./css/original-onboarding.css?v=original-1")] : []),
     iA(),
   ]);
   let r = M("div");
@@ -110,7 +124,10 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   let o = new FeatureStage(t, e),
     a = demo
       ? createInitialState()
-      : (playable && loaded.state) || createNewPlayer(gameDate().getTime());
+      : (playable && loaded.state) ||
+        (original ? createOriginalPlayer : createNewPlayer)(
+          gameDate().getTime(),
+        );
   (demo && seedDemoCareers(a),
     (n.addCoins = (x) => {
       ((a.coins += x), xs() ? setTimeout(() => _v(a), 420) : _v(a));
@@ -119,6 +136,8 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
       S: o,
       st: a,
       tutorial,
+      isOriginal: original,
+      startRoute: original ? "home" : "journey",
       autoStart,
       root: r,
       ranch: t,
@@ -157,7 +176,12 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
       now: () =>
         a.d3
           ? (a.d3.lastNow = Math.max(a.d3.lastNow, gameDate().getTime()))
-          : gameDate().getTime(),
+          : a.original
+            ? (a.original.lastNow = Math.max(
+                a.original.lastNow,
+                gameDate().getTime(),
+              ))
+            : gameDate().getTime(),
     },
     c = M("div", "toast");
   r.append(c);
@@ -194,7 +218,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     ...l.extras.screens,
   };
   (Object.assign(d, iC(l)), (l.has = (x) => x in d));
-  if (!demo) {
+  if (journey) {
     l.feedback = createRewardFeedback(l);
     l.hasRanch = () => playable || (!!l.session && a.d3.entered === true);
     l.needsRecovery = !!loaded.blocked;
@@ -227,6 +251,34 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     Object.assign(d, createTitleScreen(l));
     document.body.classList.add("d3-play");
   }
+  if (original) {
+    l.original = createOriginalSession(l, storage, saveKey, loaded);
+    l.hasRanch = () => playable || a.original.started;
+    l.needsRecovery = l.saveBlocked = !!loaded.blocked;
+    l.startPlaying = () => l.original.start();
+    l.replaceRanch = () => {
+      l.original.suspend();
+      try {
+        // A dedicated slot survives the new ranch's ordinary autosave backups.
+        const previous = storage.getItem(saveKey);
+        if (previous) storage.setItem(saveKey + ":before-new-game", previous);
+        const fresh = createOriginalPlayer(gameDate().getTime());
+        fresh.original.started = true;
+        storage.setItem(
+          saveKey,
+          encodeOriginalSave(fresh, {}, gameDate().getTime()),
+        );
+      } catch {
+        return false;
+      }
+      const url = new URL(location.href);
+      url.searchParams.set("start", "1");
+      location.assign(url);
+      return true;
+    };
+    Object.assign(d, createTitleScreen(l));
+    document.body.classList.add("original-play");
+  }
   let f = null,
     p = null,
     m = !1;
@@ -254,7 +306,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
         (p = x),
         (o.keepW = f.keepW ?? 1.5),
         f.enter(b));
-      if (!demo && ["shear", "skills", "retire", "born"].includes(x)) {
+      if (journey && ["shear", "skills", "retire", "born"].includes(x)) {
         const close = closeButton(() => {
           if (xs()) return;
           if (x === "born" || x === "retire") l.session.finishPresentation();
@@ -275,7 +327,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
         r.classList.remove("on", "pop-only"),
         o.leave(),
         l.hub.back(),
-        !a.d3 && tC(l));
+        !a.d3 && (!a.original || a.original.lessons.missionsSeen) && tC(l));
     },
     lean(x, b) {
       if (typeof x == "function") return x(b);

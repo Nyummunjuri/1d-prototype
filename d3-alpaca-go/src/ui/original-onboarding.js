@@ -1,0 +1,478 @@
+import { WHITE_GLOVE } from "./tutorial-guide.js";
+import { P } from "../vendor/three-runtime.js";
+
+// A removable teaching layer over native controls. No alternate activity UI.
+export function createOriginalOnboarding(ctx) {
+  const { st } = ctx,
+    lessons = st.original.lessons;
+  const host = document.querySelector("#ui");
+  const layer = document.createElement("div");
+  layer.className = "og-guide";
+  const hand = document.createElement("div");
+  hand.className = "og-glove";
+  hand.innerHTML = WHITE_GLOVE;
+  const copy = document.createElement("div");
+  copy.className = "og-copy";
+  const text = document.createElement("span");
+  const next = document.createElement("button");
+  next.type = "button";
+  next.textContent = "Got it";
+  copy.append(text, next);
+  layer.append(hand, copy);
+  host.append(layer);
+  const world = document.createElement("button");
+  world.className = "og-world-target";
+  world.id = "original-world-target";
+  world.type = "button";
+  host.append(world);
+  let running = false,
+    route = "title",
+    target = null,
+    worldId = null,
+    timer = 0,
+    guidedPlace = null;
+  let nextAction = null;
+  next.onclick = () => {
+    nextAction?.();
+    ctx.original?.save(true);
+    render();
+  };
+  world.onclick = () => {
+    if (worldId) ctx.hub.tap(worldId);
+  };
+  const visible = (el) =>
+    !!el?.getClientRects().length &&
+    getComputedStyle(el).visibility !== "hidden" &&
+    getComputedStyle(el).opacity !== "0";
+  const find = (selector, word) =>
+    [...document.querySelectorAll(selector)].find(
+      (el) =>
+        visible(el) &&
+        (!word ||
+          el.textContent.trim().toUpperCase().includes(word.toUpperCase())),
+    );
+  const on = (selector, word) => find(selector, word);
+  function observe() {
+    if (st.missions.feed) lessons.fed = true;
+    if (st.herd.some((a) => (a.bond || 0) > 0)) lessons.cared = true;
+    if (st.training || st.missions.train) lessons.trainingStarted = true;
+    if (st.missions.train) lessons.trained = true;
+    if (ctx.fields?.all.some((p) => p.level >= 0) || st.missions.harvest)
+      lessons.planted = true;
+    if (st.missions.harvest) lessons.harvested = true;
+    if (st.herd.some((a) => a.career?.results?.length)) lessons.raced = true;
+    if (st.missions.shear) lessons.shorn = true;
+    if (st.missions.breed) lessons.bred = true;
+  }
+  const reason = (to) => {
+    if (["home", "title", "herd", "feed"].includes(to)) return null;
+    if (to === "care") return lessons.fed ? null : "Feed Clover first.";
+    if (to === "train") return lessons.cared ? null : "Care for Clover first.";
+    if (["farm", "storage"].includes(to))
+      return lessons.trainingStarted
+        ? null
+        : "Start Clover's first training to open the Carrot Patch.";
+    if (["route", "races", "race", "skills"].includes(to))
+      return lessons.trained ? null : "Finish Clover's first training.";
+    if (to === "shear")
+      return lessons.raced
+        ? null
+        : "Visit the Shearing Shed after your first race.";
+    if (to === "orders")
+      return lessons.shorn
+        ? null
+        : "Collect your first fleece to meet Rosa's orders.";
+    if (to === "missions")
+      return lessons.ordersSeen ? null : "Visit Rosa's wool orders first.";
+    if (
+      [
+        "mail",
+        "gift",
+        "ranch",
+        "locked",
+        "shop",
+        "parents",
+        "breed",
+        "retire",
+        "born",
+        "headline",
+        "champ",
+        "club",
+      ].includes(to)
+    )
+      return lessons.missionsSeen
+        ? null
+        : "Meet these ranch activities after shearing, orders and Missions.";
+    return null;
+  };
+  function allowRoute(to) {
+    observe();
+    const why = reason(to);
+    if (why) {
+      ctx.home.toast(why);
+      return false;
+    }
+    if (to === "orders") lessons.ordersSeen = true;
+    if (to === "missions") lessons.missionsSeen = true;
+    return true;
+  }
+  function markGates() {
+    const elements = [...document.querySelectorAll("#bar [data-to]")].map(
+      (el) => [el, el.dataset.to],
+    );
+    for (const [selector, to] of [
+      [".hw-cup", "champ"],
+      [".hg-goal", "route"],
+      [".hw-breed", "parents"],
+      [".hw-orders", "orders"],
+      [".hw-task", "missions"],
+      [".hw-mail", "mail"],
+      [".hw-gift", "gift"],
+    ]) {
+      const el = document.querySelector(".home " + selector);
+      if (el) elements.push([el, to]);
+    }
+    for (const [el, to] of elements) {
+      const why = reason(to);
+      el.toggleAttribute("data-og-locked", !!why);
+      if (why) el.setAttribute("aria-label", why);
+      else el.removeAttribute("aria-label");
+    }
+    for (const el of document.querySelectorAll("#feat .ah-act")) {
+      const to = { CARE: "care", TRAIN: "train", SKILLS: "skills" }[
+        el.textContent.trim()
+      ];
+      el.toggleAttribute("data-og-locked", !!reason(to));
+    }
+  }
+  function clear() {
+    target?.classList.remove("og-focus");
+    target = null;
+    layer.hidden = world.hidden = true;
+    worldId = null;
+  }
+  function point(el, message, { read = false, done = null } = {}) {
+    if (!el || !visible(el)) {
+      clear();
+      return;
+    }
+    if (target !== el) {
+      target?.classList.remove("og-focus");
+      target = el;
+    }
+    target.classList.toggle("og-focus", !read || !!done);
+    layer.hidden = false;
+    hand.hidden = read;
+    text.textContent = message;
+    next.hidden = !done;
+    nextAction = done;
+    position();
+  }
+  function position() {
+    if (worldId) {
+      const place = ctx.B[worldId],
+        b = host.getBoundingClientRect();
+      const p = ctx.ranch.toScreen(new P(place.x, place.h * 0.45, place.z));
+      world.style.left = `${p.x - 27}px`;
+      world.style.top = `${p.y - 27}px`;
+      world.hidden =
+        p.z > 1 || p.x < 0 || p.y < 0 || p.x > b.width || p.y > b.height;
+      if (world.hidden && guidedPlace !== worldId) {
+        // Native Home can return with the next building off screen. Use its own
+        // camera transition once per visit; never chase the player's camera drag.
+        guidedPlace = worldId;
+        ctx.hub.lean(place, 700);
+      }
+    }
+    if (!target || layer.hidden) return;
+    const root = host.getBoundingClientRect(),
+      b = target.getBoundingClientRect();
+    const w = root.width,
+      h = root.height;
+    const x = b.x - root.x + b.width / 2,
+      y = b.y - root.y + b.height / 2;
+    const flip = y > h - 78;
+    hand.style.left = `${Math.max(4, Math.min(w - 55, x - (flip ? 43 : 18)))}px`;
+    hand.style.top = `${Math.max(0, Math.min(h - 64, y - (flip ? 55 : 7)))}px`;
+    hand.classList.toggle("above", flip);
+    // The caption stays in scene space, away from native top/side panels and CTAs.
+    const cw =
+      route === "train" ? Math.min(260, w * 0.25) : Math.min(300, w * 0.43);
+    copy.style.maxWidth = `${cw}px`;
+    const cb = copy.getBoundingClientRect();
+    const candidates =
+      route === "home"
+        ? [
+            [w / 2 - cb.width / 2, h - Math.max(66, 120 * ctx.k) - cb.height],
+            [w / 2 - cb.width / 2, 8],
+          ]
+        : [
+            [w / 2 - cb.width / 2, 8],
+            [16, h - cb.height - 82],
+            [16, 68],
+            [w / 2 - cb.width / 2, h - cb.height - 84],
+          ];
+    const blockers = [
+      ...document.querySelectorAll(
+        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head",
+      ),
+    ]
+      .filter(visible)
+      .map((e) => e.getBoundingClientRect());
+    let best = candidates[0],
+      score = Infinity;
+    for (const c of candidates) {
+      c[0] = Math.max(8, Math.min(w - cb.width - 8, c[0]));
+      c[1] = Math.max(8, Math.min(h - cb.height - 8, c[1]));
+      const overlaps = blockers.reduce(
+        (sum, r) =>
+          sum +
+          Math.max(
+            0,
+            Math.min(c[0] + root.x + cb.width, r.right) -
+              Math.max(c[0] + root.x, r.left),
+          ) *
+            Math.max(
+              0,
+              Math.min(c[1] + root.y + cb.height, r.bottom) -
+                Math.max(c[1] + root.y, r.top),
+            ),
+        0,
+      );
+      if (overlaps < score) {
+        best = c;
+        score = overlaps;
+      }
+    }
+    copy.style.left = `${best[0]}px`;
+    copy.style.top = `${best[1]}px`;
+  }
+  const place = (id, message) => {
+    worldId = id;
+    world.hidden = false;
+    world.setAttribute("aria-label", ctx.B[id].name);
+    position();
+    point(world, message);
+  };
+  const back = (message) =>
+    point(on("#feat .fx-back") || on('#bar [data-to="home"]'), message);
+  function render() {
+    observe();
+    markGates();
+    if (
+      !running ||
+      route === "title" ||
+      !st.original.hints ||
+      document.querySelector("#shield.on,#feat .fx-veil")
+    ) {
+      clear();
+      return;
+    }
+    world.hidden = true;
+    worldId = null;
+    if (route === "race") {
+      if (ctx.race.state !== "prep" || lessons.raceExplained) {
+        clear();
+        return;
+      }
+      if (!lessons.raceStats)
+        point(
+          on("#race .p-stats"),
+          "Speed and Stamina prepare Clover for the Debut.",
+          {
+            read: true,
+            done: () => {
+              lessons.raceStats = true;
+            },
+          },
+        );
+      else
+        point(
+          on("#race .p-style"),
+          "Choose a running style, then press START.",
+        );
+      return;
+    }
+    let step = !lessons.fed
+      ? "feed"
+      : !lessons.cared
+        ? "care"
+        : !lessons.trainingStarted
+          ? "train"
+          : !lessons.planted
+            ? "plant"
+            : !lessons.harvested
+              ? "harvest"
+              : !lessons.trained
+                ? "training"
+                : !lessons.raced
+                  ? "race"
+                  : !lessons.shorn
+                    ? "shear"
+                    : !lessons.ordersSeen
+                      ? "orders"
+                      : !lessons.missionsSeen
+                        ? "missions"
+                        : "done";
+    layer.dataset.step = step;
+    if (step === "feed") {
+      if (route === "home")
+        place("trough", "Clover needs energy. Tap the feeding trough.");
+      else if (route === "feed") {
+        if (!lessons.foodChosen)
+          point(on("#feat .tg-card"), "Choose a carrot.");
+        else
+          point(
+            on("#feat .fx-dock .fx-cta") || on("#feat .fx-dock"),
+            "Press FEED. Watch Clover eat and gain energy.",
+          );
+      } else back("Return to the ranch and tap the trough.");
+    } else if (step === "care") {
+      if (route === "feed" && on("#feat .eating")) clear();
+      else if (route === "home")
+        point(on('#bar [data-to="herd"]'), "Open Alpacas to care for Clover.");
+      else if (route === "herd")
+        point(on("#feat .ah-act", "CARE"), "Open Clover's care page.");
+      else if (route === "care")
+        point(
+          on("#feat .cr-go", "PET"),
+          "Press PET. Care improves mood and training.",
+        );
+      else back("Clover is fed. Go back to meet the care tools.");
+    } else if (step === "train") {
+      if (on("#feat .cr-prop")) clear();
+      else if (route === "home") place("ring", "Tap the Training Ring.");
+      else if (route === "herd")
+        point(on("#feat .ah-act", "TRAIN"), "Open training for Clover.");
+      else if (route === "train")
+        point(on("#feat .fx-dock"), "Speed helps the Debut. Press TRAIN.");
+      else back("Clover is ready to train. Go back.");
+    } else if (step === "plant" || step === "harvest") {
+      if (route === "home")
+        place(
+          "field1",
+          step === "plant"
+            ? "Training keeps going. Grow Clover's next meal."
+            : "Your carrots are growing. Visit the patch.",
+        );
+      else if (route === "farm") {
+        if (step === "plant")
+          point(
+            on("#feat .fx-dock"),
+            "Drag Carrot to soil, or press PLANT. Basic seeds are free.",
+            { read: true },
+          );
+        else if (on("#feat .cp-w.ripe"))
+          point(
+            on("#feat .cp-w.ripe"),
+            "Pull the ripe carrots to collect them.",
+          );
+        else
+          point(
+            on("#feat .cp-w.grow"),
+            "Carrots are growing. Training continues too.",
+            { read: true },
+          );
+      } else back("Go back to the ranch. The Carrot Patch is now ready.");
+    } else if (step === "training") {
+      const ready =
+        st.training && Date.now() >= st.training.start + st.training.ms;
+      if (route === "home" && ready)
+        place("ring", "Training is ready. Tap the ring for Clover's results.");
+      else if (route === "train")
+        point(
+          on("#feat .tr-clock"),
+          "Training continues. You can grow more food while you wait.",
+          { read: true },
+        );
+      else if (route === "home")
+        point(
+          on(".home .hub-bub.clock"),
+          "Training continues. You can keep growing food.",
+          { read: true },
+        );
+      else back("Your carrots are stored. Return to the ranch when ready.");
+    } else if (step === "race") {
+      if (route === "train")
+        point(
+          on("#feat .fx-dock"),
+          "Training complete. Press DONE to keep playing.",
+        );
+      else if (route === "home")
+        point(
+          on(".home .hg-goal"),
+          "Open Clover's Debut from the career goal.",
+        );
+      else if (route === "route")
+        point(
+          on("#feat .fx-dock"),
+          "Check the race requirements. Press ENTER when ready.",
+        );
+      else if (route === "races")
+        point(
+          on("#feat .rc-row,#feat .rc-card", "Career"),
+          "Open Clover's Career.",
+        );
+      else back("Return to the ranch and open Clover's career goal.");
+    } else if (step === "shear") {
+      if (route === "home")
+        place(
+          "shed",
+          "Your first race opens more ranch activities. Visit the Shearing Shed.",
+        );
+      else if (route === "shear")
+        clear(); // The original rub/shear teaching already owns this scene.
+      else back("Explore your ranch between cups. Go back for shearing.");
+    } else if (step === "orders") {
+      if (route === "home")
+        point(on(".home .hw-orders"), "Use your wool in Rosa's orders.");
+      else if (route === "shear") {
+        const done = on("#feat .fx-dock", "DONE");
+        if (ctx.shearLive?.mode === "done" && done)
+          point(done, "Wool collected. Press DONE to return.");
+        else clear();
+      } else if (route === "storage")
+        point(
+          on("#feat .fx-dock"),
+          "Open WOOL ORDERS to see deliveries and rewards.",
+        );
+      else back("Take your wool back to the ranch.");
+    } else if (step === "missions") {
+      if (route === "home")
+        point(
+          on(".home .hw-task"),
+          "Check Missions for rewards from what you have done.",
+        );
+      else back("Return to the ranch to check your mission rewards.");
+    } else clear();
+  }
+  document.addEventListener("click", (event) => {
+    if (!running) return;
+    if (event.target.closest("#feat .tg-card")) lessons.foodChosen = true;
+    if (event.target.closest("#race .p-style") && lessons.raceStats) {
+      lessons.raceExplained = true;
+      clear();
+    }
+  });
+  clear();
+  return {
+    observe,
+    allowRoute,
+    start() {
+      running = true;
+      clearInterval(timer);
+      timer = setInterval(render, 150);
+    },
+    stop() {
+      running = false;
+      clearInterval(timer);
+      clear();
+    },
+    routeChanged(nextRoute) {
+      route = nextRoute;
+      guidedPlace = null;
+      clear();
+      if (running) render();
+    },
+  };
+}

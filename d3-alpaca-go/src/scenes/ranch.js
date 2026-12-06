@@ -164,10 +164,10 @@ export function initialize() {
     },
   ];
   n_ = class {
-    constructor(t, e, n, s, r) {
+    constructor(t, e, n, s, r, coat = $F[e]) {
       ((this.R = t),
         (this.key = e),
-        (this.num = $F[e]),
+        (this.num = coat),
         (this.area = r),
         (this.x = n),
         (this.z = s),

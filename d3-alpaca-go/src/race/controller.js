@@ -942,7 +942,9 @@ export function initialize() {
           : Math.round((m3[t.rank - 1] * jT(s)) / m3[0] / 10) * 10;
       (s.settle
         ? (a = s.settle(t.rank, a))
-        : ((this.banked += a), s.after?.(t.rank)),
+        : this.settleOriginal
+          ? (a = this.settleOriginal(s, t.rank, a))
+          : ((this.banked += a), s.after?.(t.rank)),
         this.ui.showResult(
           this.sim,
           a,

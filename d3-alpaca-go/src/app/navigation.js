@@ -90,19 +90,21 @@ function dD(i, t, e) {
 function navigate(i, t, { lean: e, replace: n = !1, cut: s = !1 } = {}) {
   return xs()
     ? !1
-    : Is.pop(i)
-      ? !0
-      : Is.known(i)
-        ? (dD(i, t, n),
-          ru
-            ? (yv(i, t), !0)
-            : (M_(() => yv(i, t), {
-                lean: e,
-                cut: s,
-                under: oo.on && !!Is.tabOf(i) && !__(),
-              }),
-              !0))
-        : (Is.toast("Coming soon"), !1);
+    : Is.allow && !Is.allow(i, t)
+      ? !1
+      : Is.pop(i)
+        ? !0
+        : Is.known(i)
+          ? (dD(i, t, n),
+            ru
+              ? (yv(i, t), !0)
+              : (M_(() => yv(i, t), {
+                  lean: e,
+                  cut: s,
+                  under: oo.on && !!Is.tabOf(i) && !__(),
+                }),
+                !0))
+          : (Is.toast("Coming soon"), !1);
 }
 function navigateBack(i) {
   if (xs()) return !1;

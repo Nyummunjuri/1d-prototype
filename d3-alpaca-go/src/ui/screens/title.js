@@ -20,8 +20,11 @@ export function createTitleScreen(ctx) {
   const play = () => {
     if (busy) return;
     busy = true;
-    ctx.startPlaying();
-    ctx.go("journey");
+    if (ctx.startPlaying() === false) {
+      busy = false;
+      return;
+    }
+    ctx.go(ctx.startRoute || "journey");
   };
   const replace = () => {
     if (busy) return;
@@ -73,7 +76,7 @@ export function createTitleScreen(ctx) {
         summary.className = "d3-title-summary";
         const selected =
           ctx.session?.selected() ||
-          ctx.st.herd.find((a) => a.id === ctx.st.d3.selected) ||
+          ctx.st.herd.find((a) => a.id === ctx.st.d3?.selected) ||
           ctx.st.herd[0];
         summary.textContent = ctx.saveBlocked
           ? "Your saved ranch needs attention."
@@ -107,6 +110,12 @@ export function createTitleScreen(ctx) {
         label.textContent = "Practice ranch";
         choices.append(label);
       }
+      if (ctx.original && (ctx.hasRanch() || ctx.needsRecovery))
+        choices.append(
+          button("original-save-options", "Save options", () =>
+            ctx.original.options(),
+          ),
+        );
     }
     if (error) {
       const message = document.createElement("p");
@@ -126,6 +135,7 @@ export function createTitleScreen(ctx) {
       keepW: 4,
       enter() {
         ctx.session?.suspend();
+        ctx.original?.suspend();
         ctx.feedback?.clear();
         document.body.classList.remove("d3-ftue");
         root.classList.remove("d3-alpaca-moving", "d3-caring");
