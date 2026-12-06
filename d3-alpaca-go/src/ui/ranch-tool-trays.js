@@ -56,12 +56,16 @@ export function renderRanchTools(view, ui) {
       const el = item(
         `feed-${index}`,
         crop.icon,
-        `Feed 1 ${crop.name}`,
+        crop.name,
         `${st.carrots[index]} left · ${crop.hint}`,
         () => {},
         !st.carrots[index] || full,
       );
       el.classList.add("d3-food-action");
+      el.setAttribute(
+        "aria-label",
+        `Feed 1 ${crop.name}. ${st.carrots[index]} left. ${crop.hint}`,
+      );
       addDragFeed(el, index, target);
     });
     if (!st.carrots.some((n) => n > 0))
@@ -92,9 +96,7 @@ export function renderRanchTools(view, ui) {
       }
     }
   } else if (view === "farm") {
-    const index = st.d3.crop,
-      cost = D3_BALANCE.seedCosts[index];
-    title.textContent = `${CROP_TYPES[index].name} · ${cost ? `${cost} coins per bed` : "free"} · tap soil`;
+    title.textContent = "Plant food";
     if (st.carrots.reduce((sum, n) => sum + n, 0) >= st.cap)
       title.textContent = "Pantry full · feed or sell carrots";
     row.setAttribute("role", "group");
@@ -106,7 +108,7 @@ export function renderRanchTools(view, ui) {
         `crop-${index}`,
         crop.icon,
         crop.name,
-        `${D3_BALANCE.seedCosts[index]} coins · ${selected ? "✓ Selected" : "Select"}`,
+        `${D3_BALANCE.seedCosts[index] ? `${D3_BALANCE.seedCosts[index]} coins / bed` : "Free seeds"} · ${selected ? "✓ Selected" : "Select"}`,
         () => {
           st.d3.crop = index;
           game.save();
@@ -139,7 +141,7 @@ export function renderRanchTools(view, ui) {
         const action = item(
           `train-${drill.id}`,
           `train-${drill.id}`,
-          `Train ${STAT_NAMES[drill.main]}`,
+          STAT_NAMES[drill.main],
           `+${plan.gains[drill.main]} ${STAT_NAMES[drill.main]} · +${plan.gains[drill.side]} ${STAT_NAMES[drill.side]}<br>20 energy · ${time(plan.ms)}`,
           () => run(() => game.train(drill.id)),
           a.retired || a.energy < 0.2,

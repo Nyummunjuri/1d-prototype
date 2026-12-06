@@ -1,8 +1,17 @@
-// One feeding action for tap, keyboard and drag. Vertical touch movement keeps
-// the pantry scrollable; a horizontal drag uses a viewport-sized image ghost.
+// One feeding action for tap, keyboard and drag. The detailed pantry scrolls
+// vertically; the ranch tray scrolls horizontally and accepts upward drags.
 export function bindFeedingGesture(
   el,
-  { root, target, busy, feed, onDrag, onCancel, allowVertical = false },
+  {
+    root,
+    target,
+    busy,
+    feed,
+    onDrag,
+    onCancel,
+    allowVertical = false,
+    panHorizontal = false,
+  },
 ) {
   let pointer = null,
     ghost = null,
@@ -28,6 +37,14 @@ export function bindFeedingGesture(
     if (!pointer.dragging) {
       if (Math.hypot(dx, dy) < 10) return;
       suppressClick = true;
+      if (
+        panHorizontal &&
+        e.pointerType === "touch" &&
+        Math.abs(dx) > Math.abs(dy) * 2
+      ) {
+        reset();
+        return;
+      }
       if (
         !allowVertical &&
         e.pointerType === "touch" &&

@@ -4,6 +4,10 @@ import { dt } from "../audio/engine.js";
 import { RANCH_VIEW, FEED_VIEW } from "./ranch-camera.js";
 import { createRanchArrival } from "./ranch-arrival.js";
 
+// Keep the blue hurdle in the scene. Flat drills take the open side of the ring;
+// speed and Guts share the original hurdle lane, with their own pace/rewards.
+const FLAT_RING = { x: 6.6, z: -4.3, half: 0.8, bend: 0.5 };
+
 // Uses the original ranch, ring path and crops. No separate tutorial world.
 export function createJourneyStage(ctx, onArrived = () => {}) {
   const { S, st, session: game } = ctx;
@@ -211,14 +215,7 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
           }
         }
         const training = st.training;
-        // The original ring only shows a hurdle for Hurdle run (Guts).
-        // Other drills follow a flat path; a visible hurdle suggests a broken jump.
-        if (hurdle)
-          hurdle.visible = zone?.startsWith("ring:")
-            ? !!(
-                training?.who === game.selected().id && Uu(training.item)?.hops
-              )
-            : (originalJumpVisible ?? true);
+        if (hurdle) hurdle.visible = true;
         if (
           !handoff &&
           zone?.startsWith("ring:") &&
@@ -231,7 +228,14 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
             clearTraining();
             const dust = MR(S.scene, 14),
               sack = drill.sack ? wR(S.scene) : null;
-            trainingEffects = { item: training.item, actor, dust, sack };
+            const motion = drill.id === "speed" ? { ...drill, hops: 4 } : drill;
+            trainingEffects = {
+              item: training.item,
+              actor,
+              dust,
+              sack,
+              motion,
+            };
             actor.onStep = () => {
               const p = actor.root.position,
                 yaw = actor.root.rotation.y;
@@ -250,8 +254,10 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
               actor.onStep();
             };
           }
-          const pos = h0(drill, time),
-            ahead = h0(drill, time + 0.03);
+          const motion = trainingEffects.motion,
+            lane = motion.hops ? undefined : FLAT_RING,
+            pos = h0(motion, time, lane),
+            ahead = h0(motion, time + 0.03, lane);
           actor.root.position.set(...pos);
           actor.root.rotation.y = Math.atan2(
             ahead[0] - pos[0],
@@ -260,7 +266,7 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
           actor.set({ speed: drill.gait, walk: 0, joy: 0.4 });
           trainingEffects.dust.step(delta);
           if (trainingEffects.sack) {
-            const [x, , z] = h0(drill, time - drill.sack),
+            const [x, , z] = h0(motion, time - drill.sack, lane),
               yaw = actor.root.rotation.y;
             trainingEffects.sack.pull(
               x,
@@ -270,9 +276,9 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
               time,
             );
           }
-          if (drill.hops)
+          if (motion.hops)
             actor.jump?.over(
-              zM(drill, time),
+              zM(motion, time),
               1 / drill.pace,
               drill.pace,
               pos[1],

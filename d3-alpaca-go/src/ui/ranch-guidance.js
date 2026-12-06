@@ -107,7 +107,7 @@ export function renderHerdSwitcher(ui) {
 export function teachRanchContext({ view, st, root, guide, careTool }) {
   const learned = st.d3.learning.lessons;
   const definitions = {
-    feed: ["feed", "#d3-feed-0", "Drag food to your alpaca, or tap to feed."],
+    feed: ["feed", "#d3-feed-0", "Swipe for food. Tap or drag up to feed."],
     care: [
       careTool,
       "#d3-animal",

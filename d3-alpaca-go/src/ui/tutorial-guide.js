@@ -14,14 +14,19 @@ export function createTutorialGuide(host) {
     target,
     destination,
     mode = "tap",
-    previous = "";
+    previous = "",
+    lastUpdate = 0;
   const clear = () => {
     layer?.remove();
     layer = hand = caption = route = target = destination = null;
     previous = "";
+    lastUpdate = 0;
   };
-  const update = () => {
+  const update = (force = false) => {
     if (!layer || !target?.isConnected) return;
+    const now = performance.now();
+    if (!force && now - lastUpdate < 100) return;
+    lastUpdate = now;
     const box = host.getBoundingClientRect();
     const scale = box.width / host.clientWidth || 1;
     const center = (element) => {
@@ -103,7 +108,7 @@ export function createTutorialGuide(host) {
         layer.append(caption);
       }
       host.append(layer);
-      update();
+      update(true);
     },
   };
 }

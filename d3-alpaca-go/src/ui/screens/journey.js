@@ -89,6 +89,8 @@ export function createJourneyScreen(ctx) {
   let careTool = "pet";
   let anchors = [],
     guidedRipe = false;
+  let anchorState = [],
+    anchorObstacles = [];
   let petCount = 0,
     lastHintStep = null;
   let introHomeStep = d.introAtRanch ? d.ftue : null;
@@ -352,8 +354,36 @@ export function createJourneyScreen(ctx) {
     return `Tap a bed to plant ${crop.name} · ${cost ? `${cost} coins` : "free"}.`;
   }
   function updateAnchors() {
-    anchors.forEach((update) => update());
-    guide.update();
+    const p = actor?.root.position;
+    const state = [
+      ctx.k,
+      ctx.W,
+      ...S.camera.matrixWorld.elements,
+      ...S.camera.projectionMatrix.elements,
+      p?.x,
+      p?.y,
+      p?.z,
+    ];
+    const moved = state.some((value, i) => value !== anchorState[i]);
+    if (moved) {
+      anchorState = state;
+      if (anchors.length) {
+        const box = root.getBoundingClientRect();
+        anchorObstacles = [
+          ...root.querySelectorAll(".d3-objective,.d3-herd-switcher"),
+        ].map((el) => {
+          const b = el.getBoundingClientRect();
+          return {
+            left: (b.left - box.left) / ctx.k,
+            right: (b.right - box.left) / ctx.k,
+            top: (b.top - box.top) / ctx.k,
+            bottom: (b.bottom - box.top) / ctx.k,
+          };
+        });
+        anchors.forEach((update) => update());
+      }
+    }
+    guide.update(moved);
   }
   const dots = () =>
     area(
@@ -487,15 +517,7 @@ export function createJourneyScreen(ctx) {
       const bubblePoint = () => {
         const p = point(),
           result = { ...p, x: p.x + offsetX, y: p.y + offset };
-        const rootBox = root.getBoundingClientRect();
-        for (const obstacle of root.querySelectorAll(
-          ".d3-objective,.d3-herd-switcher",
-        )) {
-          const b = obstacle.getBoundingClientRect(),
-            left = (b.left - rootBox.left) / ctx.k,
-            right = (b.right - rootBox.left) / ctx.k,
-            top = (b.top - rootBox.top) / ctx.k,
-            bottom = (b.bottom - rootBox.top) / ctx.k;
+        for (const { left, right, top, bottom } of anchorObstacles) {
           if (
             result.x + size / 2 > left &&
             result.x - size / 2 < right &&
@@ -621,6 +643,7 @@ export function createJourneyScreen(ctx) {
         root,
         target,
         allowVertical: game.ftue || !!el.closest(".d3-tool-tray"),
+        panHorizontal: !!el.closest(".d3-tool-tray"),
         busy: () => feedback.busy,
         feed: () => feed(index),
         onDrag: () => guide.clear(),
@@ -639,7 +662,7 @@ export function createJourneyScreen(ctx) {
     panel.append(
       area(
         "d3-training",
-        `${silent ? "<h2>Clover is running a lap!</h2>" : `${pic(`train-${t.item}`)}<h2>${escape(st.herd.find((a) => a.id === t.who)?.name)} is training</h2><p>Keep growing food or explore the next race.</p>`}<div class="d3-progress"><i data-training-bar></i></div><p data-training-time></p>`,
+        `${silent ? "<h2>Clover is running and jumping!</h2>" : `${pic(`train-${t.item}`)}<h2>${escape(st.herd.find((a) => a.id === t.who)?.name)} is training</h2><p>Keep growing food or explore the next race.</p>`}<div class="d3-progress"><i data-training-bar></i></div><p data-training-time></p>`,
       ),
     );
     if (!silent)
@@ -736,12 +759,12 @@ export function createJourneyScreen(ctx) {
           () => run(() => game.train("speed")),
           { silent: true, className: "d3-world-action" },
         );
-        el.innerHTML = '<span class="d3-place-label">Run a lap</span>';
+        el.innerHTML = '<span class="d3-place-label">Run & jump</span>';
         el.classList.remove("d3-button");
         delete el.dataset.intent;
         root.append(el);
         pin(el, () => stage.project(6.45, 0.02, -5.35), 360, 210);
-        hint(el, "Tap the training ring. Let's run a lap.");
+        hint(el, "Tap the ring. Clover will run and jump the blue hurdle.");
       }
     } else if (step === "race") {
       const gains = d.lastTraining?.gains || [];
@@ -1595,6 +1618,7 @@ export function createJourneyScreen(ctx) {
     cameraDispose = null;
     guide.clear();
     anchors = [];
+    anchorState = [];
     root.replaceChildren();
     root.dataset.mode = game.ftue
       ? "intro"
