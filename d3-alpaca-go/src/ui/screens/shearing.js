@@ -220,7 +220,10 @@ export function initialize() {
                 }, 150));
             };
           (Mt(y, 190),
-            _t(`Pet ${u.name}`, "Rub to make friends"),
+            _t(
+              d3 ? `Calm ${u.name} for shearing` : `Pet ${u.name}`,
+              d3 ? "Rub until all six hearts are full" : "Rub to make friends",
+            ),
             (A.style.display = ""),
             (C.style.display = "none"),
             (et.style.display = st.style.display = "none"),
@@ -367,7 +370,9 @@ export function initialize() {
                   joy: 1,
                 }),
                 A.classList.add("full"),
-                (I.textContent = `${u.name} trusts you!`),
+                (I.textContent = d3
+                  ? "Ready! Shearing starts next."
+                  : `${u.name} trusts you!`),
                 O.off(),
                 K.classList.add("fall"),
                 setTimeout(() => K.remove(), 420),

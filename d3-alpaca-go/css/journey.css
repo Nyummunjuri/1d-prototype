@@ -139,6 +139,34 @@
   height: 100%;
   filter: drop-shadow(0 5px 4px #38533f66);
 }
+.d3-play .d3-carrot > span {
+  position: absolute;
+  top: 100%;
+  white-space: nowrap;
+  background: #fff9e7;
+  border: 3px solid white;
+  border-radius: 20px;
+  padding: 8px 14px;
+}
+.d3-food-ghost {
+  position: fixed;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 4px 3px #38533f66);
+  z-index: 10000;
+  pointer-events: none;
+}
+.d3-play #feat > .d3-feed-target {
+  pointer-events: none;
+  border: 5px dashed transparent;
+  border-radius: 50%;
+}
+.d3-play #feat.d3-feeding-drag > .d3-feed-target {
+  border-color: #ffefac;
+  background: #fff4a826;
+}
 .d3-play .d3-world-action {
   position: absolute;
   padding: 0;
@@ -297,10 +325,6 @@
   flex: 1;
   min-width: 0;
   min-height: var(--d3-tap, 100px);
-}
-.d3-panel-actions #d3-feed-now {
-  background: #c9e2a8;
-  border-color: #709343;
 }
 .d3-close {
   position: absolute;
@@ -603,18 +627,48 @@
   width: 90%;
   min-width: 0;
 }
-.d3-food-row > .d3-button:first-child {
+.d3-food-row > .d3-food-action {
   flex: 1;
+  justify-content: flex-start;
+  min-height: var(--d3-tap);
+  touch-action: pan-y;
 }
-.d3-food-row > .d3-button:last-child {
-  width: 130px;
-  flex-direction: column;
+.d3-food-action > span {
+  text-align: left;
 }
-.d3-food-row > .d3-button:last-child span {
-  font-size: 20px;
+.d3-food-action .d3-small {
+  margin-top: 6px;
 }
-.d3-food-row > .d3-small {
-  width: 125px;
+.d3-crops .d3-seed-choice {
+  box-shadow: none;
+  background: #fff9e7;
+  border: 3px dashed #b6a06b;
+  gap: 6px;
+}
+.d3-crops .d3-seed-choice.selected {
+  border-style: solid;
+  border-color: #5e874c;
+  background: #e4efcf;
+}
+.d3-seed-state {
+  font: 20px/1.2 Signika;
+  font-weight: bold;
+}
+.d3-navigation {
+  position: relative;
+  padding-right: 30px;
+}
+.d3-navigation::after {
+  content: "›";
+  font: 30px/1 Signika;
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.d3-secondary {
+  background: #f7f1df;
+  box-shadow: none;
 }
 .d3-stop {
   display: flex;

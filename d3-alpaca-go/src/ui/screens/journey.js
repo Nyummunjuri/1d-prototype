@@ -15,6 +15,7 @@ import { createTutorialGuide } from "../tutorial-guide.js";
 import { createJourneyStage } from "../../scenes/journey-stage.js";
 import { SAVE_KEY } from "../../state/persistence.js";
 import { createCompanionFeedback } from "../companion-feedback.js";
+import { bindFeedingGesture } from "../feeding-gesture.js";
 import { GA as CARE_ACTIONS, ku } from "./care.js";
 import { artFallback, bindArtImage } from "../art-assets.js";
 import { pendingPresentation } from "../d3-presentations.js";
@@ -68,6 +69,7 @@ export function createJourneyScreen(ctx) {
     guide = createTutorialGuide(root),
     feedback = createCompanionFeedback(ctx, stage, () => render());
   let feedPick = 0;
+  let foodBindings = [];
   let anchors = [],
     guidedRipe = false;
   let petCount = 0,
@@ -151,6 +153,7 @@ export function createJourneyScreen(ctx) {
   };
   const feed = (index) => {
     if (feedback.busy) return false;
+    feedPick = index;
     guide.clear();
     return feedback.feed(index, () => game.feed(index));
   };
@@ -267,6 +270,11 @@ export function createJourneyScreen(ctx) {
     });
     return el;
   }
+  function plantInstruction() {
+    const crop = CROP_TYPES[d.crop],
+      cost = D3_BALANCE.seedCosts[d.crop];
+    return `Tap a bed to plant ${crop.name} · ${cost ? `${cost} coins` : "free"}.`;
+  }
   function updateAnchors() {
     anchors.forEach((update) => update());
     guide.update();
@@ -333,49 +341,31 @@ export function createJourneyScreen(ctx) {
       if (target) raceGuide.show(target);
     }, 150);
   }
-  function addDragFeed(el) {
-    let dragging = false;
-    el.onclick = (event) => {
-      if (event.detail === 0) feed(0);
-    };
-    el.onpointerdown = (event) => {
-      if (feedback.busy) return;
-      guide.clear();
-      dragging = true;
-      el.setPointerCapture(event.pointerId);
-      el.classList.add("dragging");
-    };
-    el.onpointermove = (event) => {
-      if (!dragging) return;
-      const rect = root.getBoundingClientRect();
-      el.style.position = "fixed";
-      el.style.left = `${(event.clientX - rect.left) / ctx.k - 60}px`;
-      el.style.top = `${(event.clientY - rect.top) / ctx.k - 60}px`;
-    };
-    const reset = () => {
-      dragging = false;
-      el.style.cssText = "";
-      el.classList.remove("dragging");
-    };
-    el.onpointercancel = reset;
-    el.onpointerup = (event) => {
-      if (!dragging) return;
-      const rect = document.getElementById("d3-animal").getBoundingClientRect();
-      const hit =
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom;
-      reset();
-      if (hit) feed(0);
-      else {
-        game.event("action_failed", { step: "feed", reason: "target" });
-        hint(el, "Drag the carrot to Clover.", {
-          to: document.getElementById("d3-animal"),
-          gesture: "drag",
-        });
-      }
-    };
+  function feedTarget() {
+    const el = area("d3-animal d3-feed-target");
+    el.id = "d3-animal";
+    el.setAttribute("aria-hidden", "true");
+    root.append(el);
+    pin(el, () => stage.mouth(), 320, 300);
+    return el;
+  }
+  function addDragFeed(el, index, target) {
+    foodBindings.push(
+      bindFeedingGesture(el, {
+        root,
+        target,
+        busy: () => feedback.busy,
+        feed: () => feed(index),
+        onDrag: () => guide.clear(),
+        onCancel: () => {
+          if (game.ftue && d.ftue === "feed" && el.isConnected)
+            hint(
+              el,
+              "Tap to feed Clover. You can also drag the carrot to Clover.",
+            );
+        },
+      }),
+    );
   }
   function trainingProgress(silent) {
     const t = st.training;
@@ -418,18 +408,14 @@ export function createJourneyScreen(ctx) {
       const el = animalButton(() => run(() => game.meet()));
       hint(el, "Meet Clover. Tap to say hello.");
     } else if (step === "feed") {
-      const target = animalButton(() => {});
-      const el = button(
-        "feed",
-        "carrot-1",
-        "Drag the carrot to Clover",
-        () => {},
-        { silent: true, className: "d3-carrot" },
-      );
+      const target = feedTarget();
+      const el = button("feed", "carrot-1", "Feed 1 Carrot", () => {}, {
+        className: "d3-carrot",
+      });
       root.append(el);
       pin(el, () => stage.project(0.2, 0.45, 2.1), 130, 150);
-      addDragFeed(el);
-      hint(el, "Drag the carrot to Clover.", { to: target, gesture: "drag" });
+      addDragFeed(el, 0, target);
+      hint(el, "Tap to feed Clover. You can also drag the carrot to Clover.");
     } else if (step === "pet") {
       panel.append(
         area(
@@ -470,7 +456,9 @@ export function createJourneyScreen(ctx) {
       el.onpointerup = el.onpointercancel = () => {
         held = false;
       };
-      hint(el, "Give Clover a gentle rub.", { gesture: "rub" });
+      const pet = button("care-pet", "hand", "Pet · +1 Bond", () => care());
+      panel.append(pet);
+      hint(pet, "Tap Pet to make Clover happy.");
     } else if (step === "train") {
       if (st.training) {
         trainingProgress(true);
@@ -664,7 +652,7 @@ export function createJourneyScreen(ctx) {
     panel.append(
       area(
         "d3-heading",
-        "<h1>One goal. Your plan.</h1><p>Pick the two stats your next race needs.</p>",
+        "<h1>One goal. Your plan.</h1><p>Choose one drill. Each drill trains two stats.</p>",
       ),
     );
     if (st.training) {
@@ -677,7 +665,7 @@ export function createJourneyScreen(ctx) {
       const el = button(
         `train-${drill.id}`,
         `train-${drill.id}`,
-        STAT_NAMES[drill.main],
+        `Train ${STAT_NAMES[drill.main]}`,
         () => run(() => game.train(drill.id)),
         { disabled: game.selected().retired || game.selected().energy < 0.2 },
       );
@@ -724,58 +712,52 @@ export function createJourneyScreen(ctx) {
       );
   }
   function renderFeed() {
-    if (!st.carrots[feedPick]) {
-      const available = st.carrots.findIndex((n) => n > 0);
-      if (available >= 0) feedPick = available;
-    }
+    const target = feedTarget();
+    const full = game.selected().energy >= 1 && game.selected().mood >= 100;
     panel.append(
       area(
         "d3-heading",
-        "<h1>Food for the next run</h1><p>Energy powers training. Basic carrots always grow for free.</p>",
+        `<h1>Food for the next run</h1><p>Tap to feed. You can also drag a carrot to ${escape(game.selected().name)}.</p>`,
       ),
     );
     for (const [index, crop] of CROP_TYPES.entries()) {
       const row = area("d3-food-row");
-      row.append(
-        button(
-          `feed-${index}`,
-          crop.icon,
-          `${crop.name} · ${st.carrots[index]}`,
-          () => {
-            feedPick = index;
-            render();
-          },
-          {
-            disabled: !st.carrots[index],
-            className: index === feedPick ? "selected" : "",
-          },
-        ),
+      const el = button(
+        `feed-${index}`,
+        crop.icon,
+        `Feed 1 ${crop.name}`,
+        () => {},
+        {
+          disabled: !st.carrots[index] || full,
+          className: "d3-food-action",
+        },
       );
-      row.append(area("d3-small", `${escape(crop.hint)}`));
-      row.append(
-        button(
-          `sell-${index}`,
-          "ui:coin",
-          "Sell 1 · 5 coins",
-          () => run(() => game.sellCarrot(index)),
-          { disabled: !st.carrots[index] },
-        ),
+      el.querySelector("span").append(
+        area("d3-small", `${st.carrots[index]} left · ${escape(crop.hint)}`),
       );
+      el.setAttribute(
+        "aria-label",
+        `Feed 1 ${crop.name}. ${st.carrots[index]} left. ${crop.hint}`,
+      );
+      addDragFeed(el, index, target);
+      row.append(el);
       panel.append(row);
     }
     panelFooter.append(
       button(
-        "feed-now",
-        CROP_TYPES[feedPick].icon,
-        `FEED · ${CROP_TYPES[feedPick].name}`,
-        () => feed(feedPick),
-        {
-          disabled:
-            !st.carrots[feedPick] ||
-            (game.selected().energy >= 1 && game.selected().mood >= 100),
-        },
+        "grow-food",
+        "item-seeds",
+        "Grow more food",
+        () => goView("farm"),
+        { className: "d3-navigation" },
       ),
-      button("grow-food", "item-seeds", "Grow more food", () => goView("farm")),
+      button(
+        "open-sell-food",
+        "ui:coin",
+        "Sell food",
+        () => goView("sell-food"),
+        { className: "d3-navigation d3-secondary" },
+      ),
     );
     if (!st.carrots.some((n) => n > 0))
       panel.prepend(
@@ -784,10 +766,36 @@ export function createJourneyScreen(ctx) {
           "No food left. Basic carrot seeds are free in the patch.",
         ),
       );
-    else if (game.selected().energy >= 1 && game.selected().mood >= 100)
+    else if (full)
       panel.prepend(
         area("d3-copy", "Full and happy. You can train or prepare a race."),
       );
+  }
+  function renderSellFood() {
+    panel.append(
+      area(
+        "d3-heading",
+        "<h1>Sell food</h1><p>Sell one carrot for 5 coins. Keep some for feeding.</p>",
+      ),
+    );
+    for (const [index, crop] of CROP_TYPES.entries()) {
+      const el = button(
+        `sell-${index}`,
+        crop.icon,
+        `Sell 1 ${crop.name}`,
+        () => run(() => game.sellCarrot(index)),
+        { disabled: !st.carrots[index] },
+      );
+      el.querySelector("span").append(
+        area("d3-small", `+5 coins · ${st.carrots[index]} left`),
+      );
+      panel.append(el);
+    }
+    panelFooter.append(
+      button("back-to-feed", "arrow", "Back to feeding", () => goView("feed"), {
+        className: "d3-navigation",
+      }),
+    );
   }
   function renderCare() {
     const a = game.selected();
@@ -803,7 +811,7 @@ export function createJourneyScreen(ctx) {
         button(
           `care-${option.id}`,
           option.icon,
-          `${option.name} · +${option.hearts} Bond · ${left} left today`,
+          `${option.id === "treat" ? "Give carrot juice" : option.name} · +${option.hearts} Bond · ${left} left today`,
           () => care(option.id),
           {
             disabled:
@@ -834,28 +842,36 @@ export function createJourneyScreen(ctx) {
         ),
       );
     const choices = area("d3-crops");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "Choose seeds, then tap a bed to plant");
     CROP_TYPES.forEach((crop, index) => {
       if (index > Math.min(3, game.progression().wins)) return;
-      choices.append(
-        button(
-          `crop-${index}`,
-          crop.icon,
-          `${crop.name} · ${D3_BALANCE.seedCosts[index]} coins`,
-          () => {
-            d.crop = index;
-            game.save();
-            render();
-          },
-          { className: index === d.crop ? "selected" : "" },
-        ),
+      const selected = index === d.crop;
+      const el = button(
+        `crop-${index}`,
+        crop.icon,
+        `${crop.name}`,
+        () => {
+          d.crop = index;
+          game.save();
+          render();
+        },
+        { className: `d3-seed-choice ${selected ? "selected" : ""}` },
       );
+      el.setAttribute("aria-pressed", String(selected));
+      el.setAttribute(
+        "aria-label",
+        `Choose ${crop.name} seeds. ${D3_BALANCE.seedCosts[index]} coins per bed.`,
+      );
+      el.append(
+        area("d3-small", `${D3_BALANCE.seedCosts[index]} coins per bed`),
+        area("d3-seed-state", selected ? "✓ Selected" : "Select seeds"),
+      );
+      choices.append(el);
     });
     panel.append(choices);
     panel.append(
-      area(
-        "d3-copy",
-        "Tap an empty bed in the patch to plant. Tap the grown carrots to harvest.",
-      ),
+      area("d3-copy", `${plantInstruction()} Tap grown carrots to harvest.`),
     );
     ctx.fields.F.field1
       .slice(0, game.progression().beds)
@@ -869,7 +885,7 @@ export function createJourneyScreen(ctx) {
           hint(
             el,
             plot.level < 0
-              ? "Tap this bed to plant free carrots."
+              ? plantInstruction()
               : ripe
                 ? "Tap the carrots to harvest."
                 : "Carrots are growing. You can explore while they grow.",
@@ -1269,7 +1285,7 @@ export function createJourneyScreen(ctx) {
         el.setAttribute(
           "aria-label",
           plot.level < 0
-            ? "Plant in this soil"
+            ? plantInstruction()
             : ripe
               ? "Harvest these carrots"
               : "Carrots are growing",
@@ -1304,6 +1320,7 @@ export function createJourneyScreen(ctx) {
     if (!active || feedback.busy) return;
     const scroll = renderedView === view ? panel?.scrollTop || 0 : 0;
     renderedView = view;
+    foodBindings.splice(0).forEach((dispose) => dispose());
     guide.clear();
     anchors = [];
     root.replaceChildren();
@@ -1360,8 +1377,12 @@ export function createJourneyScreen(ctx) {
       root.append(nav);
       const quick = area("d3-quick d3-row");
       quick.append(
-        button("quick-feed", "carrot-1", "Feed", () => goView("feed")),
-        button("quick-care", "hand", "Care", () => goView("care")),
+        button("quick-feed", "carrot-1", "Feed", () => goView("feed"), {
+          className: "d3-navigation",
+        }),
+        button("quick-care", "hand", "Care", () => goView("care"), {
+          className: "d3-navigation",
+        }),
       );
       if (game.progression().wool)
         quick.append(
@@ -1382,6 +1403,7 @@ export function createJourneyScreen(ctx) {
               home: renderHome,
               train: renderTrain,
               feed: renderFeed,
+              "sell-food": renderSellFood,
               care: renderCare,
               farm: renderFarm,
               career: renderCareer,
@@ -1445,6 +1467,7 @@ export function createJourneyScreen(ctx) {
         active = false;
         clearInterval(timer);
         clearTimeout(presentationTimer);
+        foodBindings.splice(0).forEach((dispose) => dispose());
         guide.clear();
         feedback.dispose();
         stage.leave();
