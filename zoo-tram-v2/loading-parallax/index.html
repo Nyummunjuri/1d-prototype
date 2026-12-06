@@ -5,11 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Zoo Tram — Loading (parallax)</title>
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#1d3b45;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-  body{display:flex;align-items:center;justify-content:center;font-family:Fredoka,"Baloo 2",system-ui,sans-serif}
+  body{display:flex;align-items:center;justify-content:center;font-family:"Arial Rounded MT Bold","Nunito","Varela Round",system-ui,sans-serif}
   #frame{position:relative;height:100%;overflow:hidden;background:#58e3fd;box-shadow:0 0 40px rgba(0,0,0,.35)}
   #stage{position:absolute;left:0;top:0;width:941px;height:1672px;transform-origin:0 0}
   .L{position:absolute;display:block;will-change:transform;pointer-events:none;-webkit-user-drag:none}
@@ -17,10 +15,9 @@
   #ui{position:absolute;left:0;right:0;bottom:0;padding:0 12% calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;pointer-events:none}
   #tip{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:86%;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.82);color:#1f6b74;font-weight:500;font-size:clamp(12px,3.4vw,15px);text-align:center;box-shadow:0 3px 0 rgba(0,90,110,.18);pointer-events:none;transition:opacity .4s}
   #bar{position:relative;width:100%;max-width:340px;height:22px;border-radius:999px;background:rgba(255,255,255,.85);box-shadow:0 4px 0 rgba(0,70,60,.25),inset 0 2px 0 rgba(255,255,255,.9)}
-  #fill{position:absolute;left:4px;top:4px;bottom:4px;width:0;border-radius:999px;background:linear-gradient(#ffb04a,#ff7a1a);box-shadow:inset 0 -3px 0 rgba(180,60,0,.25)}
-  #knob{position:absolute;z-index:2;top:50%;width:40px;height:36px;margin:-21px 0 0 -20px;left:4px;background:url(img/steak.webp) center/contain no-repeat;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
+  #fill{position:absolute;left:4px;right:4px;top:4px;bottom:4px;transform:scaleX(0);transform-origin:0 50%;will-change:transform;border-radius:999px;background:linear-gradient(#ffb04a,#ff7a1a);box-shadow:inset 0 -3px 0 rgba(180,60,0,.25)}
   #label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7a3500;font-weight:700;font-size:13px;letter-spacing:.08em;text-shadow:0 0 3px #fff,0 0 2px #fff;z-index:1}
-  #start{display:none;padding:6px 22px;border-radius:999px;background:linear-gradient(#ffb04a,#ff7a1a);color:#fff;font-weight:700;font-size:clamp(17px,5vw,22px);letter-spacing:.06em;text-shadow:0 2px 0 rgba(150,60,0,.45);box-shadow:0 4px 0 rgba(150,60,0,.35);animation:pulse 1s ease-in-out infinite}
+  #start{display:none;pointer-events:auto;cursor:pointer;padding:6px 22px;border-radius:999px;background:linear-gradient(#ffb04a,#ff7a1a);color:#fff;font-weight:700;font-size:clamp(17px,5vw,22px);letter-spacing:.06em;text-shadow:0 2px 0 rgba(150,60,0,.45);box-shadow:0 4px 0 rgba(150,60,0,.35);animation:pulse 1s ease-in-out infinite}
   @keyframes pulse{50%{transform:scale(1.08)}}
   #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 </style>
@@ -30,7 +27,7 @@
   <div id="stage"></div>
   <div id="tip">Tilt your phone or drag to look around</div>
   <div id="ui">
-    <div id="bar"><div id="fill"></div><div id="label">LOADING 0%</div><div id="knob"></div></div>
+    <div id="bar"><div id="fill"></div><div id="label">LOADING 0%</div></div>
     <div id="start">TAP TO START</div>
   </div>
   <div id="flash"></div>
@@ -125,27 +122,29 @@ function spawnPuff(t){
   puffs.push({el:p,t0:t,x:420+205+(Math.random()*24-12),y:831+120,dx:(Math.random()*30-10),life:2.2+Math.random()*.8});
 }
 // ---- loading progress (fake, loops for the prototype) ----
-const fill=document.getElementById('fill'),knob=document.getElementById('knob'),label=document.getElementById('label'),startBtn=document.getElementById('start'),bar=document.getElementById('bar'),flash=document.getElementById('flash'),tip=document.getElementById('tip');
+const fill=document.getElementById('fill'),label=document.getElementById('label'),startBtn=document.getElementById('start'),bar=document.getElementById('bar'),flash=document.getElementById('flash'),tip=document.getElementById('tip');
 const TIPS=['Tip: Feed animals fast and they show off a trick!','Tip: Clean cages keep your star rating high.','Tip: Upgrade the tram to cook more dishes at once.'];
 let prog=0,done=false,startT=performance.now(),tipI=-1;
 function nextTip(){tip.style.opacity=0;setTimeout(()=>{tipI=(tipI+1)%TIPS.length;tip.textContent=TIPS[tipI];tip.style.opacity=1;},400);}
 setTimeout(nextTip,3500);setInterval(nextTip,7000);
+const GAME_URL='../index.html'; // Zoo Tram v2 game
+let leaving=false;
 function onTap(){
-  if(!done)return;
-  flash.style.opacity=1;
-  setTimeout(()=>{flash.style.opacity=0;prog=0;done=false;startT=performance.now();startBtn.style.display='none';bar.style.display='block';},260);
+  if(!done||leaving)return;
+  leaving=true;flash.style.opacity=1;
+  setTimeout(()=>{location.href=GAME_URL;},250);
 }
+startBtn.addEventListener('click',onTap);
+let shown=-1;
+const LOAD_SECS=2.6;
 function updateLoading(now){
   if(done)return;
-  const el=(now-startT)/1000;
-  // stepped, slightly uneven fill like a real load (~6 s)
-  const target=Math.min(1,el/6+0.04*Math.sin(el*2.3));
-  prog=Math.max(prog,Math.min(1,target));
-  const w=bar.clientWidth-8;
-  fill.style.width=(w*prog)+'px';knob.style.left=(4+w*prog)+'px';
-  knob.style.transform=`rotate(${Math.sin(now/180)*10}deg)`;
-  label.textContent='LOADING '+Math.round(prog*100)+'%';
-  if(prog>=1){done=true;bar.style.display='none';startBtn.style.display='block';}
+  const k=Math.min(1,(now-startT)/1000/LOAD_SECS);
+  prog=1-Math.pow(1-k,2.2); // smooth ease-out, no stalls
+  fill.style.transform=`scaleX(${prog.toFixed(4)})`;
+  const pct=Math.round(prog*100);
+  if(pct!==shown){shown=pct;label.textContent='LOADING '+pct+'%';}
+  if(k>=1){done=true;bar.style.display='none';startBtn.style.display='block';}
 }
 // ---- idle animations ----
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
