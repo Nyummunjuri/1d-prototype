@@ -29,70 +29,55 @@ const LAYERS = [
 ];
 const HYRAX_TOP = 1388; // canvas y just above the hyrax's head: menu buttons sit above it
 const SKY_TOP = '#58e3fd';
+const DEG = Math.PI / 180;
 
-function anim(a, t, L) {
+// Idle motion per layer, applied around the layer's origin (canvas units).
+function anim(ctx, a, t, L) {
   const ph = L.ph || 0, s = L.s || 1;
   switch (a) {
-    case 'cloud': return `translateX(${Math.sin(t*.12+ph)*16}px)`;
-    case 'giraffe': return `rotate(${Math.sin(t*1.1)*1.4}deg)`;
-    case 'lion': return `translateY(${Math.sin(t*1.7)*9}px) rotate(${Math.sin(t*1.7+.6)*2.2}deg)`;
-    case 'steak': return `translateY(${Math.sin(t*1.7+.9)*7}px) rotate(${Math.sin(t*2.3)*9}deg)`;
-    case 'raccoon': return `scale(${1+Math.sin(t*2.6)*.012},${1-Math.sin(t*2.6)*.02})`;
-    case 'tram': return `translateY(${-Math.abs(Math.sin(t*5.5))*3}px) rotate(${Math.sin(t*5.5)*.35}deg)`;
-    case 'hyrax': return `scale(1,${1+Math.sin(t*1.9)*.018})`;
-    case 'leaf': return `rotate(${s*(Math.sin(t*.9+ph)*3+Math.sin(t*2.3+ph*2)*.8)}deg)`;
-    case 'bush': return `skewX(${Math.sin(t*1.1)*2}deg)`;
+    case 'cloud': ctx.translate(Math.sin(t*.12+ph)*16, 0); break;
+    case 'giraffe': ctx.rotate(Math.sin(t*1.1)*1.4*DEG); break;
+    case 'lion': ctx.translate(0, Math.sin(t*1.7)*9); ctx.rotate(Math.sin(t*1.7+.6)*2.2*DEG); break;
+    case 'steak': ctx.translate(0, Math.sin(t*1.7+.9)*7); ctx.rotate(Math.sin(t*2.3)*9*DEG); break;
+    case 'raccoon': ctx.scale(1+Math.sin(t*2.6)*.012, 1-Math.sin(t*2.6)*.02); break;
+    case 'tram': ctx.translate(0, -Math.abs(Math.sin(t*5.5))*3); ctx.rotate(Math.sin(t*5.5)*.35*DEG); break;
+    case 'hyrax': ctx.scale(1, 1+Math.sin(t*1.9)*.018); break;
+    case 'leaf': ctx.rotate(s*(Math.sin(t*.9+ph)*3+Math.sin(t*2.3+ph*2)*.8)*DEG); break;
+    case 'bush': ctx.transform(1, 0, Math.tan(Math.sin(t*1.1)*2*DEG), 1, 0, 0); break;
   }
-  return '';
 }
 
 // Builds the scene inside `root` (the #loading cover). Returns {setProgress, complete}.
+// The whole scene is painted into ONE canvas: a single small GPU layer, so phones never run out of
+// graphics memory and drop the buttons/title drawn on top (seen on Android Chrome with ~20 image layers).
 export function mountLoadingScene(root, {actions, fill, label} = {}) {
   const MIN_SECS = 2; // the gauge always takes at least this long, even when files arrive instantly
   const t0 = performance.now();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const view = document.createElement('div');
-  view.className = 'lp-view';
-  view.setAttribute('aria-hidden', 'true');
-  const stage = document.createElement('div');
-  stage.className = 'lp-stage';
-  view.appendChild(stage);
-  root.prepend(view);
-  const els = [];
-  let puffBox;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'lp-view';
+  canvas.setAttribute('aria-hidden', 'true');
+  root.prepend(canvas);
+  const ctx = canvas.getContext('2d', {alpha: false});
+  const imgs = {};
   for (const L of LAYERS) {
-    let el;
-    if (L.id === 'puffs') {
-      el = document.createElement('div');
-      el.style.cssText = `left:0;top:0;width:${W}px;height:${H}px`;
-      puffBox = el;
-    } else if (L.id === 'sky') {
-      el = document.createElement('div');
-      el.style.cssText = `left:0;top:-1200px;width:${W}px;height:${H+1200}px;background:${SKY_TOP}`;
-      const im = new Image();
-      im.src = 'assets/loading/sky.webp'; im.alt = ''; im.draggable = false;
-      im.style.cssText = `position:absolute;left:0;top:1200px;width:${W}px;height:${H}px`;
-      el.appendChild(im);
-    } else {
-      const [x, y, w, h] = BOX[L.id];
-      el = new Image();
-      el.src = `assets/loading/${L.id}.webp`; el.alt = ''; el.draggable = false;
-      el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-      if (L.o) el.style.transformOrigin = `${L.o[0]*100}% ${L.o[1]*100}%`;
-    }
-    el.classList.add('lp-layer');
-    stage.appendChild(el);
-    els.push({L, el});
+    if (L.id === 'puffs') continue;
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = `assets/loading/${L.id}.webp`;
+    imgs[L.id] = im;
   }
+
   // Cover the root with overscan. Tall screens keep the full width, pinned to the bottom, and the sky continues above.
-  let s = 1, oy = 0;
+  let s = 1, ox = 0, oy = 0, dpr = 1;
   function fit() {
     const fw = root.clientWidth || 1, fh = root.clientHeight || 1;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const bw = Math.round(fw * dpr), bh = Math.round(fh * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
     const sw = fw / (W - 2*MX);
-    let ox;
     if ((H - 2*MY) * sw >= fh) { s = Math.max(sw, fh / (H - 2*MY)); ox = (fw - W*s) / 2; oy = (fh - H*s) / 2; }
     else { s = sw; ox = (fw - W*s) / 2; oy = fh - (H - MY) * s; }
-    stage.style.transform = `translate(${ox}px,${oy}px) scale(${s})`;
     if (actions) actions.style.bottom = Math.max(64, fh - (oy + HYRAX_TOP*s)) + 'px';
   }
   const ro = new ResizeObserver(fit); ro.observe(root); fit();
@@ -109,32 +94,54 @@ export function mountLoadingScene(root, {actions, fill, label} = {}) {
   root.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) fromPointer(e); });
   root.addEventListener('pointerdown', fromPointer);
 
+  // Steam puff sprite, drawn once.
+  const puffImg = document.createElement('canvas');
+  puffImg.width = puffImg.height = 64;
+  { const p = puffImg.getContext('2d'), g = p.createRadialGradient(25.6, 25.6, 0, 32, 32, 32);
+    g.addColorStop(0, '#fffffff2'); g.addColorStop(.55, '#ffffff8c'); g.addColorStop(.72, '#fff0'); g.addColorStop(1, '#fff0');
+    p.fillStyle = g; p.fillRect(0, 0, 64, 64); }
+  const puffs = []; let nextPuff = 0;
+
+  function draw(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = SKY_TOP; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr*s, 0, 0, dpr*s, dpr*ox, dpr*oy);
+    for (const L of LAYERS) {
+      const sx = -cx*L.d, sy = -cy*L.d*.6;
+      if (L.id === 'puffs') {
+        for (const p of puffs) {
+          const k = (t - p.t0) / p.life, sz = p.sz * (.5 + k*1.4);
+          ctx.globalAlpha = (k < .15 ? k/.15 : 1 - (k - .15)/.85) * .8;
+          ctx.drawImage(puffImg, sx + p.x + p.dx*k + p.sz/2 - sz/2, sy + p.y - k*95 + p.sz/2 - sz/2, sz, sz);
+        }
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      const im = imgs[L.id];
+      if (!im.complete || !im.naturalWidth) continue;
+      const [x, y, w, h] = BOX[L.id], o = L.o || [.5, .5];
+      ctx.save();
+      ctx.translate(x + w*o[0] + sx, y + h*o[1] + sy);
+      if (!reduce) anim(ctx, L.a, t, L);
+      if (L.a === 'arc' && !reduce) ctx.globalAlpha = .7 + .3*Math.sin(t*3.2);
+      ctx.drawImage(im, -w*o[0], -h*o[1], w, h);
+      ctx.restore();
+    }
+  }
+
   // Progress shown smoothly; the real value only ever moves forward.
   let target = 0, shown = 0, finished = false, doneResolve = null, lastPct = -1;
-  const puffs = []; let nextPuff = 0;
   function loop(now) {
     if (!root.isConnected) { ro.disconnect(); return; }
     const t = now / 1000, idle = now - lastInput > 2500;
     const ax = idle ? Math.sin(t*.35)*.55 : tx, ay = idle ? Math.sin(t*.27+1)*.35 : ty;
     cx += (ax - cx) * .06; cy += (ay - cy) * .06;
-    for (const {L, el} of els) {
-      const extra = reduce ? '' : anim(L.a, t, L);
-      if (L.a === 'arc') el.style.opacity = reduce ? 1 : (.7 + .3*Math.sin(t*3.2));
-      el.style.transform = `translate3d(${(-cx*L.d).toFixed(2)}px,${(-cy*L.d*.6).toFixed(2)}px,0) ${extra}`;
-    }
     if (!reduce && t > nextPuff) {
-      const p = document.createElement('div'); p.className = 'lp-puff';
-      const sz = 18 + Math.random()*14; p.style.width = p.style.height = sz + 'px';
-      puffBox.appendChild(p);
-      puffs.push({el:p, t0:t, x:625 + (Math.random()*24 - 12), y:951, dx:Math.random()*30 - 10, life:2.2 + Math.random()*.8});
+      puffs.push({t0:t, sz:18 + Math.random()*14, x:625 + (Math.random()*24 - 12), y:951, dx:Math.random()*30 - 10, life:2.2 + Math.random()*.8});
       nextPuff = t + .55 + Math.random()*.35;
     }
-    for (let i = puffs.length - 1; i >= 0; i--) {
-      const p = puffs[i], k = (t - p.t0) / p.life;
-      if (k >= 1) { p.el.remove(); puffs.splice(i, 1); continue; }
-      p.el.style.transform = `translate(${p.x + p.dx*k}px,${p.y - k*95}px) scale(${.5 + k*1.4})`;
-      p.el.style.opacity = (k < .15 ? k/.15 : 1 - (k - .15)/.85) * .8;
-    }
+    for (let i = puffs.length - 1; i >= 0; i--) if ((t - puffs[i].t0) / puffs[i].life >= 1) puffs.splice(i, 1);
+    draw(t);
     if (fill) {
       const k = Math.min(1, (now - t0) / 1000 / MIN_SECS);
       const cap = 1 - Math.pow(1 - k, 2); // time floor: smooth ease-out over MIN_SECS
