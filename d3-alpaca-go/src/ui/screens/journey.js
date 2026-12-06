@@ -16,6 +16,12 @@ import { createJourneyStage } from "../../scenes/journey-stage.js";
 import { SAVE_KEY } from "../../state/persistence.js";
 import { createCompanionFeedback } from "../companion-feedback.js";
 import { bindFeedingGesture } from "../feeding-gesture.js";
+import { bindRanchCamera } from "../../scenes/ranch-camera.js";
+import {
+  TOOL_VIEWS,
+  createToolTray,
+  renderRanchTools,
+} from "../ranch-tool-trays.js";
 import { GA as CARE_ACTIONS, ku } from "./care.js";
 import { artFallback, bindArtImage } from "../art-assets.js";
 import { pendingPresentation } from "../d3-presentations.js";
@@ -62,7 +68,7 @@ export function createJourneyScreen(ctx) {
     raceTimer,
     raceGuide;
   let presentationTimer;
-  let panelOpen = true,
+  let panelOpen = false,
     panelFooter,
     renderedView;
   const stage = createJourneyStage(ctx),
@@ -70,6 +76,7 @@ export function createJourneyScreen(ctx) {
     feedback = createCompanionFeedback(ctx, stage, () => render());
   let feedPick = 0;
   let foodBindings = [];
+  let cameraDispose;
   let anchors = [],
     guidedRipe = false;
   let petCount = 0,
@@ -116,8 +123,9 @@ export function createJourneyScreen(ctx) {
   const goView = (next) => {
     if (feedback.busy) return;
     view = next;
-    panelOpen = true;
+    panelOpen = next !== "home";
     render();
+    if (next === "home") stage.resetCamera();
   };
   const contentUI = () => ({
     st,
@@ -132,6 +140,7 @@ export function createJourneyScreen(ctx) {
     startRace,
   });
   const closePanel = () => {
+    stage.cancelArrival();
     feedback.dispose();
     view = "home";
     panelOpen = false;
@@ -185,18 +194,27 @@ export function createJourneyScreen(ctx) {
     return box;
   };
   function showActor() {
+    const baseView = view.replace(/-details$/, "");
     const zone = game.ftue
-      ? ["plant", "harvest"].includes(d.ftue)
-        ? "farm"
-        : ["train", "race", "choose"].includes(d.ftue)
-          ? "ring"
-          : "feed"
-      : view === "farm"
-        ? "farm"
-        : view === "train"
-          ? "ring"
-          : "feed";
-    stage.set(zone, !game.ftue && zone !== "feed");
+      ? d.ftue === "meet"
+        ? "arrival"
+        : ["plant", "harvest"].includes(d.ftue)
+          ? "farm"
+          : ["train", "race", "choose"].includes(d.ftue)
+            ? "ring"
+            : "feed"
+      : !panelOpen || view === "home"
+        ? "ranch"
+        : baseView === "farm"
+          ? "farm"
+          : baseView === "train"
+            ? "ring"
+            : "feed";
+    stage.set(
+      zone,
+      !game.ftue && !TOOL_VIEWS.includes(view) && panelOpen,
+      !game.ftue && TOOL_VIEWS.includes(view),
+    );
     root.dataset.place = zone;
     actor = stage.actor;
   }
@@ -216,6 +234,9 @@ export function createJourneyScreen(ctx) {
         return;
       }
       const p = position();
+      el.hidden =
+        p.z != null &&
+        (p.z < -1 || p.z > 1 || p.x < -width || p.x > ctx.W + width);
       const signature = `${p.x.toFixed(2)},${p.y.toFixed(2)}`;
       if (signature === previous && el.style.width) return;
       previous = signature;
@@ -297,6 +318,153 @@ export function createJourneyScreen(ctx) {
     pin(el, () => stage.mouth(), 320, 300);
     return el;
   }
+  function petTarget() {
+    let distance = 0,
+      previous = null;
+    const rub = () => {
+      if (feedback.busy || !game.careRemaining("pet")) return;
+      petCount++;
+      actor?.set({ joy: 0.6 });
+      if (petCount >= 3) {
+        petCount = 0;
+        care();
+      } else
+        root
+          .querySelectorAll(".d3-hearts span")
+          .forEach((el, i) => el.classList.toggle("lit", i < petCount));
+    };
+    const el = animalButton(rub);
+    el.setAttribute("aria-label", `Rub ${game.selected().name} to pet`);
+    el.onpointerdown = (e) => {
+      if (!feedback.busy) {
+        previous = { x: e.clientX, y: e.clientY };
+        distance = 0;
+        el.setPointerCapture(e.pointerId);
+      }
+    };
+    el.onpointermove = (e) => {
+      if (!previous) return;
+      distance += Math.hypot(e.clientX - previous.x, e.clientY - previous.y);
+      previous = { x: e.clientX, y: e.clientY };
+      if (distance >= 40) {
+        distance = 0;
+        rub();
+      }
+    };
+    el.onpointerup = el.onpointercancel = () => {
+      previous = null;
+      distance = 0;
+    };
+    return el;
+  }
+  function worldActions() {
+    if (panelOpen) return;
+    const places = {
+      "quick-care": () => {
+        const p = actor.root.position;
+        return [p.x, 0, p.z, 1.2, 1.2, 2];
+      },
+      "quick-feed": () => [-0.44, 0, 1.93, 1.9, 0.8, 0.6],
+      "nav-farm": () => [3.64, 0, -1.21, 3.6, 3.2, 0.5],
+      "train-menu": () => [7.34, 0, -5.85, 6, 6, 0.4],
+      "quick-shear": () => [-6.04, 0, -1.43, 2.7, 2.4, 2.4],
+    };
+    const worldAction = (id, icon, label, point, open, offset = 0) => {
+      const el = button(id, icon, label, open, {
+        className: "d3-world-marker",
+      });
+      root.append(el);
+      const place = button(`${id}-place`, icon, label, open, {
+        className: "d3-place-target",
+        silent: true,
+      });
+      place.replaceChildren();
+      place.tabIndex = -1;
+      root.append(place);
+      let lastPlace = "";
+      anchors.push(() => {
+        const [x, y, z, w, depth, height] = places[id](),
+          points = [];
+        for (const dx of [-w / 2, w / 2])
+          for (const dz of [-depth / 2, depth / 2])
+            for (const dy of [0, height])
+              points.push(stage.project(x + dx, y + dy, z + dz));
+        place.hidden = points.every((p) => p.z > 1 || p.z < -1);
+        const left = Math.min(...points.map((p) => p.x)),
+          right = Math.max(...points.map((p) => p.x)),
+          top = Math.min(...points.map((p) => p.y)),
+          bottom = Math.max(...points.map((p) => p.y));
+        const width = Math.max(right - left, 44 / ctx.k),
+          heightPx = Math.max(bottom - top, 44 / ctx.k);
+        const signature = [left, right, top, bottom, width, heightPx]
+          .map((n) => n.toFixed(2))
+          .join(",");
+        if (signature === lastPlace) return;
+        lastPlace = signature;
+        Object.assign(place.style, {
+          left: `${(left + right - width) / 2}px`,
+          top: `${(top + bottom - heightPx) / 2}px`,
+          width: `${width}px`,
+          height: `${heightPx}px`,
+        });
+      });
+      const size = Math.max(106, 44 / ctx.k);
+      pin(
+        el,
+        () => {
+          const p = point();
+          return { ...p, y: p.y + offset };
+        },
+        size,
+        size,
+      );
+    };
+    const focus = view.replace(/-details$/, "");
+    if (!panelOpen || ["feed", "care"].includes(focus)) {
+      if (focus !== "care" || !panelOpen)
+        worldAction(
+          "quick-care",
+          "hand",
+          game.selected().name,
+          () => stage.mouth(),
+          () => goView("care"),
+          -80,
+        );
+      if (focus !== "feed" || !panelOpen)
+        worldAction(
+          "quick-feed",
+          "carrot-1",
+          "Feed",
+          () => stage.project(-0.44, 0.3, 1.93),
+          () => goView("feed"),
+          70,
+        );
+    }
+    if (!panelOpen) {
+      worldAction(
+        "nav-farm",
+        "item-seeds",
+        "Plant",
+        () => stage.project(3.64, 0.4, -1.21),
+        () => goView("farm"),
+      );
+      worldAction(
+        "train-menu",
+        "train-speed",
+        "Train",
+        () => stage.project(7.34, 0.4, -5.85),
+        () => goView("train"),
+      );
+      if (game.progression().wool)
+        worldAction(
+          "quick-shear",
+          "scissors-open",
+          "Shear",
+          () => stage.project(-6.04, 1, -1.43),
+          () => ctx.go("shear", { id: game.selected().id }),
+        );
+    }
+  }
   function startRace() {
     if (xs()) return;
     const profile = jp(game.selected()),
@@ -354,6 +522,7 @@ export function createJourneyScreen(ctx) {
       bindFeedingGesture(el, {
         root,
         target,
+        allowVertical: game.ftue || !!el.closest(".d3-tool-tray"),
         busy: () => feedback.busy,
         feed: () => feed(index),
         onDrag: () => guide.clear(),
@@ -383,6 +552,30 @@ export function createJourneyScreen(ctx) {
       );
   }
   function renderFtue() {
+    if (d.ftue === "meet") {
+      const skip = button("skip-arrival", "arrow", "Skip intro", () =>
+        stage.skipArrival(),
+      );
+      skip.classList.add("d3-skip-arrival");
+      root.append(skip, closeButton(closePanel, "d3-close-intro"));
+      if (ctx.tutorial)
+        root.append(
+          button("return-ranch", "arrow", "Back to my ranch", returnToRanch, {
+            className: "d3-preview-back",
+          }),
+        );
+      stage.startArrival({
+        elapsed: d.arrivalElapsed || 0,
+        checkpoint: (elapsed) => game.arrivalCheckpoint(elapsed),
+        phase: (phase) => {
+          root.dataset.arrival = phase;
+        },
+        done: () => {
+          if (active && game.ftue && d.ftue === "meet") game.meet();
+        },
+      });
+      return;
+    }
     root.append(dots(), meters());
     root.append(closeButton(closePanel, "d3-close-intro"));
     if (ctx.tutorial) {
@@ -415,7 +608,7 @@ export function createJourneyScreen(ctx) {
       root.append(el);
       pin(el, () => stage.project(0.2, 0.45, 2.1), 130, 150);
       addDragFeed(el, 0, target);
-      hint(el, "Tap to feed Clover. You can also drag the carrot to Clover.");
+      hint(el, "Feed Clover.", { to: target, gesture: "drag" });
     } else if (step === "pet") {
       panel.append(
         area(
@@ -428,37 +621,10 @@ export function createJourneyScreen(ctx) {
             .join(""),
         ),
       );
-      const rub = () => {
-        if (feedback.busy) return;
-        petCount++;
-        actor?.set({ joy: 0.6 });
-        if (petCount >= 3) {
-          petCount = 0;
-          care();
-        } else
-          root
-            .querySelectorAll(".d3-hearts span")
-            .forEach((el, i) => el.classList.toggle("lit", i < petCount));
-      };
-      const el = animalButton(rub);
-      let held = false,
-        last = 0;
-      el.onpointerdown = (e) => {
-        held = true;
-        el.setPointerCapture(e.pointerId);
-      };
-      el.onpointermove = (e) => {
-        if (held && e.timeStamp - last > 250) {
-          last = e.timeStamp;
-          rub();
-        }
-      };
-      el.onpointerup = el.onpointercancel = () => {
-        held = false;
-      };
+      const el = petTarget();
       const pet = button("care-pet", "hand", "Pet · +1 Bond", () => care());
       panel.append(pet);
-      hint(pet, "Tap Pet to make Clover happy.");
+      hint(el, "Give Clover a gentle rub.", { gesture: "rub" });
     } else if (step === "train") {
       if (st.training) {
         trainingProgress(true);
@@ -873,26 +1039,7 @@ export function createJourneyScreen(ctx) {
     panel.append(
       area("d3-copy", `${plantInstruction()} Tap grown carrots to harvest.`),
     );
-    ctx.fields.F.field1
-      .slice(0, game.progression().beds)
-      .forEach((plot, index) => {
-        const el = worldPlot(index, () =>
-          run(() => (plot.level < 0 ? game.plant(index) : game.harvest(index))),
-        );
-        if (index === 0 && !st.missions.harvest) {
-          const ripe = ctx.fields.stageOf(plot) === 2;
-          guidedRipe = ripe;
-          hint(
-            el,
-            plot.level < 0
-              ? plantInstruction()
-              : ripe
-                ? "Tap the carrots to harvest."
-                : "Carrots are growing. You can explore while they grow.",
-            { gesture: plot.level >= 0 && !ripe ? "wait" : "tap" },
-          );
-        }
-      });
+    farmPlots();
     panel.append(
       button("use-food", "carrot-1", "Feed or sell food", () => goView("feed")),
     );
@@ -942,6 +1089,28 @@ export function createJourneyScreen(ctx) {
         el.append(area("d3-small", item.detail));
         panel.append(el);
       }
+  }
+  function farmPlots() {
+    ctx.fields.F.field1
+      .slice(0, game.progression().beds)
+      .forEach((plot, index) => {
+        const el = worldPlot(index, () =>
+          run(() => (plot.level < 0 ? game.plant(index) : game.harvest(index))),
+        );
+        if (index === 0 && !st.missions.harvest) {
+          const ripe = ctx.fields.stageOf(plot) === 2;
+          guidedRipe = ripe;
+          hint(
+            el,
+            plot.level < 0
+              ? plantInstruction()
+              : ripe
+                ? "Tap the carrots to harvest."
+                : "Carrots are growing. You can explore while they grow.",
+            { gesture: plot.level >= 0 && !ripe ? "wait" : "tap" },
+          );
+        }
+      });
   }
   function renderCareer() {
     const a = game.selected(),
@@ -1321,9 +1490,19 @@ export function createJourneyScreen(ctx) {
     const scroll = renderedView === view ? panel?.scrollTop || 0 : 0;
     renderedView = view;
     foodBindings.splice(0).forEach((dispose) => dispose());
+    cameraDispose?.();
+    cameraDispose = null;
     guide.clear();
     anchors = [];
     root.replaceChildren();
+    root.dataset.mode = game.ftue
+      ? "intro"
+      : !panelOpen
+        ? "world"
+        : TOOL_VIEWS.includes(view)
+          ? "tools"
+          : "details";
+    if (!game.ftue || d.ftue !== "meet") delete root.dataset.arrival;
     root.style.setProperty("--d3-tap", `${Math.max(96, 44 / ctx.k)}px`);
     if (view === "feed" && !st.carrots[feedPick]) {
       const available = st.carrots.findIndex((n) => n > 0);
@@ -1331,7 +1510,7 @@ export function createJourneyScreen(ctx) {
     }
     showActor();
     feedback.configure(
-      game.ftue ? d.ftue === "feed" : view === "feed",
+      game.ftue ? d.ftue === "feed" : view.startsWith("feed"),
       game.ftue ? 0 : feedPick,
     );
     document.body.classList.toggle("d3-ftue", game.ftue);
@@ -1352,6 +1531,19 @@ export function createJourneyScreen(ctx) {
     }
     if (game.ftue) renderFtue();
     else {
+      const surface = area("d3-camera-input");
+      surface.tabIndex = 0;
+      surface.setAttribute("role", "region");
+      surface.setAttribute(
+        "aria-label",
+        "Farm camera. Drag to rotate. Pinch to zoom. Arrow keys rotate; plus and minus zoom.",
+      );
+      root.append(surface);
+      cameraDispose = bindRanchCamera(
+        surface,
+        S,
+        () => !panelOpen && !feedback.busy,
+      );
       root.append(meters());
       const header = area(
         "d3-header",
@@ -1361,7 +1553,6 @@ export function createJourneyScreen(ctx) {
       const nav = area("d3-nav");
       for (const [id, icon, label, open] of [
         ["home", "ui:nav-home", "Ranch", true],
-        ["farm", "item-seeds", "Farm", game.progression().farm],
         ["career", "flag", "Career", true],
         ["trials", "club-cup", "Trials", game.progression().trials],
         ["lineage", "breed-heart", "Family", true],
@@ -1375,44 +1566,50 @@ export function createJourneyScreen(ctx) {
           );
       }
       root.append(nav);
-      const quick = area("d3-quick d3-row");
-      quick.append(
-        button("quick-feed", "carrot-1", "Feed", () => goView("feed"), {
-          className: "d3-navigation",
-        }),
-        button("quick-care", "hand", "Care", () => goView("care"), {
-          className: "d3-navigation",
-        }),
-      );
-      if (game.progression().wool)
-        quick.append(
-          button("quick-shear", "scissors-open", "Shear wool", () =>
-            ctx.go("shear", { id: game.selected().id }),
-          ),
-        );
-      root.append(quick);
+      worldActions();
       if (panelOpen) {
-        ({ content: panel, footer: panelFooter } = createJourneyPanel(
-          root,
-          closePanel,
-          view,
-        ));
-        if (!renderContentPanel(view, contentUI()))
-          (
-            ({
-              home: renderHome,
-              train: renderTrain,
-              feed: renderFeed,
-              "sell-food": renderSellFood,
-              care: renderCare,
-              farm: renderFarm,
-              career: renderCareer,
-              trials: renderTrials,
-              lineage: renderLineage,
-              settings: renderSettings,
-            })[view] || renderHome
-          )();
-        panel.scrollTop = scroll;
+        if (TOOL_VIEWS.includes(view)) {
+          ({ content: panel, footer: panelFooter } = createToolTray(
+            root,
+            view,
+            closePanel,
+          ));
+          renderRanchTools(view, {
+            ...contentUI(),
+            feed,
+            care,
+            feedTarget,
+            addDragFeed,
+            farmPlots,
+            petTarget,
+            time,
+            render,
+            trainingProgress: () => trainingProgress(true),
+          });
+        } else {
+          ({ content: panel, footer: panelFooter } = createJourneyPanel(
+            root,
+            closePanel,
+            view,
+          ));
+          if (!renderContentPanel(view, contentUI()))
+            (
+              ({
+                home: renderHome,
+                plan: renderHome,
+                train: renderTrain,
+                feed: renderFeed,
+                "sell-food": renderSellFood,
+                care: renderCare,
+                farm: renderFarm,
+                career: renderCareer,
+                trials: renderTrials,
+                lineage: renderLineage,
+                settings: renderSettings,
+              })[view.replace(/-details$/, "")] || renderHome
+            )();
+          panel.scrollTop = scroll;
+        }
       } else {
         panel = panelFooter = null;
         const goal = nextLearningGoal(
@@ -1425,12 +1622,45 @@ export function createJourneyScreen(ctx) {
           "flag",
           d.introPaused && d.ftue !== "done"
             ? "Continue introduction"
-            : "Your next plan",
+            : "Ranch details",
           () =>
-            d.introPaused && d.ftue !== "done" ? followGoal() : goView("home"),
+            d.introPaused && d.ftue !== "done" ? followGoal() : goView("plan"),
         );
         reopen.classList.add("d3-open-plan");
-        root.append(reopen, area("d3-ranch-goal", escape(goal.title)));
+        const returned = d.content.returned && !d.content.returned.seen;
+        const goalButton = button(
+          "next-goal",
+          "flag",
+          returned ? "Welcome back · see your ranch" : goal.title,
+          returned ? () => goView("plan") : followGoal,
+          {
+            className: "d3-world-goal",
+          },
+        );
+        const reset = button(
+          "reset-camera",
+          "ui:nav-home",
+          "Farm view",
+          () => stage.resetCamera(),
+          { className: "d3-reset-camera" },
+        );
+        root.append(reopen, goalButton, reset);
+        if (!d.cameraHintSeen) {
+          const tip = area(
+            "d3-camera-tip",
+            "Drag to look around · pinch to zoom",
+          );
+          root.append(tip);
+          surface.addEventListener(
+            "pointerdown",
+            () => {
+              tip.remove();
+              d.cameraHintSeen = true;
+              game.save();
+            },
+            { once: true },
+          );
+        }
       }
     }
     if (game.error) root.append(area("d3-save-warning", escape(game.error)));
@@ -1443,7 +1673,8 @@ export function createJourneyScreen(ctx) {
       tab: null,
       keepW: 4,
       enter(options = {}) {
-        if (options.view) view = options.view;
+        view = options.view || "home";
+        panelOpen = view !== "home";
         if (options.closed != null) panelOpen = !options.closed;
         active = true;
         ctx.post.flash.a = 0;
@@ -1468,6 +1699,8 @@ export function createJourneyScreen(ctx) {
         clearInterval(timer);
         clearTimeout(presentationTimer);
         foodBindings.splice(0).forEach((dispose) => dispose());
+        cameraDispose?.();
+        cameraDispose = null;
         guide.clear();
         feedback.dispose();
         stage.leave();

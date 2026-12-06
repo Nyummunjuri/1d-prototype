@@ -339,6 +339,11 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         reconcileIntro();
       });
     },
+    arrivalCheckpoint(elapsed) {
+      if (d.ftue !== "meet" || !Number.isFinite(elapsed)) return;
+      d.arrivalElapsed = Math.max(0, Math.min(9.2, elapsed));
+      save();
+    },
     feed(index = 0) {
       return commit(
         "fed",

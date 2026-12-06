@@ -1,6 +1,8 @@
 import { P } from "../vendor/three-runtime.js";
 import { h0, Uu, kB, zM, MR, wR } from "../ui/screens/training.js";
 import { dt } from "../audio/engine.js";
+import { RANCH_VIEW, FEED_VIEW } from "./ranch-camera.js";
+import { createRanchArrival } from "./ranch-arrival.js";
 
 // Uses the original ranch, ring path and crops. No separate tutorial world.
 export function createJourneyStage(ctx) {
@@ -13,6 +15,8 @@ export function createJourneyStage(ctx) {
     frame = () => {};
   const point = new P();
   let trainingEffects;
+  let arrival;
+  let previousDrift;
   const clearTraining = () => {
     if (!trainingEffects) return;
     trainingEffects.dust.drop();
@@ -22,7 +26,7 @@ export function createJourneyStage(ctx) {
   };
   const project = (x, y, z) => {
     const p = S.screen(point.set(x, y, z));
-    return { x: p.x / ctx.k, y: p.y / ctx.k };
+    return { x: p.x / ctx.k, y: p.y / ctx.k, z: p.z };
   };
   const resetActor = () => {
     if (!actor) return;
@@ -36,28 +40,62 @@ export function createJourneyStage(ctx) {
     get zone() {
       return zone?.split(":")[0];
     },
+    get arriving() {
+      return !!arrival;
+    },
+    startArrival(options) {
+      if (arrival) return;
+      arrival = createRanchArrival({
+        stage: S,
+        actor,
+        ...options,
+        done: () => {
+          arrival = null;
+          options.done();
+        },
+      });
+    },
+    skipArrival() {
+      arrival?.skip();
+    },
+    cancelArrival() {
+      arrival?.dispose();
+      arrival = null;
+    },
+    resetCamera() {
+      S.to(
+        {
+          ...RANCH_VIEW,
+          yaw: S.cam.yaw + (((RANCH_VIEW.yaw - S.cam.yaw + 540) % 360) - 180),
+        },
+        650,
+      );
+    },
     project,
     mouth() {
       const p = actor.root.position;
       return project(p.x, p.y + (game.selected().foal ? 0.65 : 0.9), p.z);
     },
-    set(next, sidePanel = false) {
+    set(next, sidePanel = false, tools = false) {
       const a = game.selected();
       S.ownedCoats = new Set(st.herd.map((member) => member.coat));
-      const key = `${next}:${sidePanel}`;
+      const key = `${next}:${sidePanel}:${tools}`;
       if (key !== zone) {
+        arrival?.dispose();
+        arrival = null;
         clearTraining();
         restoreRing?.();
         restoreRing = null;
         if (next === "ring") restoreRing = kB(S.scene, S.R.world);
-        const cam =
-          next === "ring"
+        const cam = ["ranch", "arrival"].includes(next)
+          ? RANCH_VIEW
+          : next === "ring"
             ? {
                 x: 6.45 + (sidePanel ? 2.1 : 0),
-                y: 0.2,
-                z: -5.35,
-                d: 8.4,
-                pitch: 30,
+                y: tools ? -0.3 : 0.2,
+                z: tools ? -4.1 : -5.35,
+                d: tools ? 10 : 8.4,
+                pitch: tools ? 35 : 30,
                 yaw: 0,
                 fov: 32,
                 near: 0.3,
@@ -66,24 +104,32 @@ export function createJourneyStage(ctx) {
               ? {
                   x: 4.0 + (sidePanel ? 1.8 : 0),
                   y: 0.02,
-                  z: -0.96,
-                  d: 7.8,
+                  z: tools ? 0.6 : -0.96,
+                  d: tools ? 11 : 7.8,
                   pitch: 38,
                   yaw: 28,
                   fov: 32,
                   near: 0.3,
                 }
-              : {
-                  x: 0.25,
-                  y: 0.58,
-                  z: 1.45,
-                  d: 5.1,
-                  pitch: 12,
-                  yaw: 28,
-                  fov: 27,
-                  near: 0.3,
-                };
-        zone ? S.to(cam, 850) : S.settle(cam, 1.04, 600);
+              : sidePanel
+                ? {
+                    x: 0.25,
+                    y: 0.58,
+                    z: 1.45,
+                    d: 5.1,
+                    pitch: 12,
+                    yaw: 28,
+                    fov: 27,
+                    near: 0.3,
+                  }
+                : tools
+                  ? { ...FEED_VIEW, y: -0.15, z: 2.35, d: 7.5, pitch: 20 }
+                  : FEED_VIEW;
+        const destination = {
+          ...cam,
+          yaw: S.cam.yaw + (((cam.yaw - S.cam.yaw + 540) % 360) - 180),
+        };
+        zone ? S.to(destination, 850) : S.settle(cam, 1.04, 600);
         zone = key;
         selectedId = null;
       }
@@ -108,9 +154,12 @@ export function createJourneyStage(ctx) {
       }
     },
     enter(callback) {
+      previousDrift = S.drift;
+      S.drift = 0;
       zone = selectedId = null;
       frame = callback;
       frameOff = S.onFrame((delta) => {
+        arrival?.update(delta);
         const training = st.training;
         if (zone?.startsWith("ring:") && training && actor) {
           const drill = Uu(training.item),
@@ -170,6 +219,9 @@ export function createJourneyStage(ctx) {
       });
     },
     leave() {
+      S.drift = previousDrift ?? 1;
+      arrival?.dispose();
+      arrival = null;
       clearTraining();
       frameOff?.();
       frameOff = null;

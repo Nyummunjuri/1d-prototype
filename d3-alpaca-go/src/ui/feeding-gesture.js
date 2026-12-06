@@ -2,7 +2,7 @@
 // the pantry scrollable; a horizontal drag uses a viewport-sized image ghost.
 export function bindFeedingGesture(
   el,
-  { root, target, busy, feed, onDrag, onCancel },
+  { root, target, busy, feed, onDrag, onCancel, allowVertical = false },
 ) {
   let pointer = null,
     ghost = null,
@@ -28,7 +28,11 @@ export function bindFeedingGesture(
     if (!pointer.dragging) {
       if (Math.hypot(dx, dy) < 10) return;
       suppressClick = true;
-      if (e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) {
+      if (
+        !allowVertical &&
+        e.pointerType === "touch" &&
+        Math.abs(dy) > Math.abs(dx)
+      ) {
         reset();
         return;
       }
