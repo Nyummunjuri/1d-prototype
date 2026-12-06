@@ -38,11 +38,13 @@ export async function welcome(sound, testMode, {hasSave=false,onNewGame=()=>{}}=
   button.disabled = false;
   button.textContent = hasSave ? "Continue" : "New Game";
   newGame.hidden = !hasSave;
+  let unlocking = null;
   if (!testMode) {
     const choice = await new Promise(resolve => {
       const listeners = new AbortController();
       const listen = (target,type,fn) => target.addEventListener(type,fn,{signal:listeners.signal});
-      const choose = action => {listeners.abort();resolve(action);};
+      // Start audio inside the tap itself: iOS only lets an AudioContext start during a user gesture.
+      const choose = action => {listeners.abort();unlocking=sound.unlock();resolve(action);};
       const closeConfirm = () => {
         confirm.hidden=true;actions.hidden=false;newGame.focus();
       };
@@ -63,8 +65,10 @@ export async function welcome(sound, testMode, {hasSave=false,onNewGame=()=>{}}=
     if(choice==='new')await onNewGame();
   }
   if (!testMode) {
-    await sound.unlock();
-    sound.updateMusic(true);
+    // Never let audio hold the game back (iOS can leave resume() pending): wait briefly, then go.
+    unlocking ??= sound.unlock();
+    await Promise.race([unlocking, new Promise((resolve) => setTimeout(resolve, 1500))]);
+    unlocking.then(() => sound.updateMusic(true));
   }
   el?.classList.add("load-exit");
   await new Promise((resolve) => setTimeout(resolve, testMode ? 0 : 400));
