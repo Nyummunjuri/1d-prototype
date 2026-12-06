@@ -113,7 +113,8 @@ export function mountLoadingScene(root, {actions, fill} = {}) {
   const onMove = e => { if (e.pointerType === 'mouse' || e.buttons) fromPointer(e); };
   const onDown = e => {
     fromPointer(e);
-    if (asked) return; asked = true;
+    // Never ask for motion access from a menu button: the iOS prompt would swallow the button's click.
+    if (asked || e.target.closest('button, .loading-confirm')) return; asked = true;
     const DOE = window.DeviceOrientationEvent;
     if (DOE && typeof DOE.requestPermission === 'function')
       DOE.requestPermission().then(r => { if (r === 'granted') addEventListener('deviceorientation', onOrient); }).catch(() => {});

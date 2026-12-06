@@ -114,7 +114,7 @@
 }
 @keyframes loading-pulse {
   50% {
-    transform: scale(1.05);
+    box-shadow: 0 4px 0 #0d5f86, 0 0 0 6px #ffffff8c;
   }
 }
 @media (prefers-reduced-motion: reduce) {
