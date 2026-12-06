@@ -28,6 +28,7 @@ const LAYERS = [
   {id:'foreground-bush-right', d:D.bush, a:'bush', o:[.55,1]},
 ];
 const HYRAX_TOP = 1388; // canvas y just above the hyrax's head: menu buttons sit above it
+const SKY_BOTTOM = 470; // canvas y where the open sky ends (lion/steak below): the logo must fit above it
 const SKY_TOP = '#58e3fd';
 const DEG = Math.PI / 180;
 
@@ -79,6 +80,7 @@ export function mountLoadingScene(root, {actions, fill, label} = {}) {
     if ((H - 2*MY) * sw >= fh) { s = Math.max(sw, fh / (H - 2*MY)); ox = (fw - W*s) / 2; oy = (fh - H*s) / 2; }
     else { s = sw; ox = (fw - W*s) / 2; oy = fh - (H - MY) * s; }
     if (actions) actions.style.bottom = Math.max(64, fh - (oy + HYRAX_TOP*s)) + 'px';
+    root.style.setProperty('--lp-sky', Math.round(oy + SKY_BOTTOM*s) + 'px');
   }
   const ro = new ResizeObserver(fit); ro.observe(root); fit();
 
