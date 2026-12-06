@@ -1,5 +1,5 @@
 // D3 experiment values, not measured retention or a guarantee of 180 minutes.
-export const D3_BUILD = "d3-journey-10";
+export const D3_BUILD = "d3-journey-11";
 export const FTUE_STEPS = [
   "meet",
   "feed",

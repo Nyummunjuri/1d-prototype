@@ -1,0 +1,58 @@
+.d3-play #feat > .d3-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30px 24px 56px;
+  box-sizing: border-box;
+  background: linear-gradient(#18432020, transparent 50%, #17471755);
+  pointer-events: auto;
+}
+.d3-title-logo {
+  width: 660px;
+  height: 255px;
+  max-width: 60%;
+  object-fit: contain;
+  filter: drop-shadow(0 7px 5px #19361f55);
+}
+.d3-title-choices {
+  width: 580px;
+  max-width: 80%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 32px 28px;
+  box-sizing: border-box;
+  text-align: center;
+  background: var(--c-panel);
+  border: 5px solid white;
+  border-radius: 38px;
+  box-shadow:
+    0 6px 0 #d6cfc1,
+    var(--sh-panel);
+  color: var(--c-ink);
+}
+.d3-title-choices .d3-button {
+  font: 42px/1.1 Lilita;
+  min-height: max(112px, var(--d3-tap));
+  padding: 18px 24px;
+  border-radius: 60px;
+}
+.d3-title-choices h1 {
+  font: 40px/1.1 Lilita;
+  color: var(--c-ink-cool);
+  margin: 0;
+}
+.d3-title-choices p {
+  font: 28px/1.2 Signika;
+  margin: 0;
+}
+.d3-title-choices .d3-title-summary {
+  color: var(--c-ink-cool);
+  font-family: Lilita;
+}
+.d3-title-choices .d3-title-error {
+  color: #a53121;
+}

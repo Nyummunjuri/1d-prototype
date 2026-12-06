@@ -6,11 +6,17 @@ import { navigate, navigateBack, rc, w_, xs, y_ } from "./navigation.js";
 import { M, WT, _v, vn } from "../ui/components.js";
 import { createInitialState } from "../state/initial-state.js";
 import { createNewPlayer } from "../state/new-player.js";
-import { loadSave, restoreCoats, SAVE_KEY } from "../state/persistence.js";
+import {
+  loadSave,
+  restoreCoats,
+  encodeSave,
+  SAVE_KEY,
+} from "../state/persistence.js";
 import { COAT_CATALOG } from "../scenes/alpaca/model.js";
 import { gameDate } from "../platform/clock.js";
 import { createD3Session } from "../systems/d3-session.js";
 import { createJourneyScreen } from "../ui/screens/journey.js";
+import { createTitleScreen } from "../ui/screens/title.js";
 import { closeButton } from "../ui/journey-panel.js";
 import { P_, initCatalog } from "../data/catalog.js";
 import { FeatureStage, Vv } from "../scenes/feature-stage.js";
@@ -52,6 +58,15 @@ var wC, iw, initFeatures;
 async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   const demo = new URLSearchParams(location.search).get("mode") === "demo";
   const tutorial = new URLSearchParams(location.search).has("tutorial");
+  // An explicit New Game/practice/return action may reload the renderer. The
+  // one-use URL flag only continues the current save; it never deletes a save.
+  const autoStart =
+    !demo && new URLSearchParams(location.search).get("start") === "1";
+  if (autoStart) {
+    const clean = new URL(location.href);
+    clean.searchParams.delete("start");
+    history.replaceState(null, "", clean);
+  }
   const saveKey =
     SAVE_KEY +
     (tutorial
@@ -82,6 +97,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     ...(!demo ? [iw("./css/ranch-experience.css?v=d3-journey-8")] : []),
     ...(!demo ? [iw("./css/ranch-learning.css?v=d3-journey-10")] : []),
     ...(!demo ? [iw("./css/journey-art.css?v=d3-journey-10.1")] : []),
+    ...(!demo ? [iw("./css/title.css?v=d3-journey-11")] : []),
     iA(),
   ]);
   let r = M("div");
@@ -98,6 +114,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
       S: o,
       st: a,
       tutorial,
+      autoStart,
       root: r,
       ranch: t,
       race: s,
@@ -173,8 +190,30 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   };
   (Object.assign(d, iC(l)), (l.has = (x) => x in d));
   if (!demo) {
-    l.session = createD3Session(l, storage, saveKey, loaded);
-    Object.assign(d, createJourneyScreen(l));
+    l.hasRanch = () => !!(loaded.state || loaded.raw || l.session);
+    l.saveBlocked = !!loaded.blocked;
+    l.startPlaying = () => {
+      if (l.session) return l.session.resume();
+      l.session = createD3Session(l, storage, saveKey, loaded);
+      Object.assign(d, createJourneyScreen(l));
+    };
+    l.replaceRanch = () => {
+      try {
+        // Replace the main record atomically; never erase it before writing.
+        const fresh = createNewPlayer(gameDate().getTime());
+        storage.setItem(saveKey, encodeSave(fresh, {}, gameDate().getTime()));
+        try {
+          storage.removeItem(`${saveKey}:backup`);
+        } catch {}
+      } catch {
+        return false;
+      }
+      const url = new URL(location.href);
+      url.searchParams.set("start", "1");
+      location.assign(url);
+      return true;
+    };
+    Object.assign(d, createTitleScreen(l));
     document.body.classList.add("d3-play");
   }
   let f = null,

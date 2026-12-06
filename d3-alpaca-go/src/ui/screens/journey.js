@@ -89,7 +89,6 @@ export function createJourneyScreen(ctx) {
   let anchors = [],
     guidedRipe = false;
   let petCount = 0,
-    resetArmed = false,
     lastHintStep = null;
   const button = (id, icon, label, fn, options = {}) => {
     const el = document.createElement("button");
@@ -1463,35 +1462,24 @@ export function createJourneyScreen(ctx) {
           } catch {}
           const url = new URL(location.href);
           url.searchParams.set("tutorial", "1");
+          url.searchParams.set("start", "1");
           location.assign(url);
         },
       ),
     );
     panel.append(
       button(
-        "reset",
-        "padlock",
-        resetArmed ? "Erase this ranch and start again" : "Start a new ranch…",
-        () => {
-          if (resetArmed) game.reset();
-          else {
-            resetArmed = true;
-            render();
-          }
-        },
+        "back-title",
+        "ui:nav-home",
+        "Back to title",
+        () => ctx.go("title"),
       ),
     );
-    if (resetArmed)
-      panel.append(
-        button("cancel-reset", "arrow", "Keep my ranch", () => {
-          resetArmed = false;
-          render();
-        }),
-      );
   }
   function returnToRanch() {
     const url = new URL(location.href);
     url.searchParams.delete("tutorial");
+    url.searchParams.set("start", "1");
     location.assign(url);
   }
   function updateTimers() {

@@ -40,6 +40,7 @@ export function createNewPlayer(now = Date.now()) {
         globalThis.crypto?.randomUUID?.() ||
         `player-${now}-${Math.random().toString(36).slice(2)}`,
       createdAt: now,
+      started: false,
       lastNow: now,
       lastSeen: now,
       ftue: "meet",

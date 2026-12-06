@@ -232,7 +232,12 @@ async function bootGame() {
     setTimeout(
       () => {
         document.getElementById("loading").classList.add("gone");
-        if (Jn.ctx.session) navigate("journey");
+        if (Jn.has("title")) {
+          if (Jn.ctx.autoStart) {
+            Jn.ctx.startPlaying();
+            navigate("journey");
+          } else navigate("title");
+        }
       },
       Math.max(0, Ez - performance.now()),
     ));

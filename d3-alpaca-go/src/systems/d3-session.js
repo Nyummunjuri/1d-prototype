@@ -53,7 +53,11 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
   ).length;
   let error = loadInfo.error || "",
     blocked = !!loadInfo.blocked,
-    onChange = () => {};
+    onChange = () => {},
+    suspended = false;
+  const restoring = !!loadInfo.state && d.started !== false;
+  if (!restoring) d.createdAt = d.lastSeen = gameDate().getTime();
+  d.started = true;
   const now = () =>
     (d.lastNow = Math.max(d.lastNow || 0, gameDate().getTime()));
   const previousVisit = d.lastSeen;
@@ -96,7 +100,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     if (d.events.length > 2500) d.events.splice(0, d.events.length - 2500);
   };
   const save = () => {
-    if (blocked) return false;
+    if (blocked || suspended) return false;
     st.plots = ctx.fields.snapshot();
     d.lastSeen = now();
     try {
@@ -193,10 +197,10 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
   }
   event("session_started", {
     build: D3_BUILD,
-    restored: !!loadInfo.state,
+    restored: restoring,
     cohort: key.includes("test") ? "test" : "playtest",
   });
-  if (!loadInfo.state) {
+  if (!restoring) {
     event("first_play");
     event("ftue_step_started", { step: "meet" });
   }
@@ -214,6 +218,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     const t = performance.now(),
       delta = t - lastTick;
     lastTick = t;
+    if (suspended) return;
     if (!document.hidden && delta < 5000) {
       d.metrics.foregroundMs += delta;
       if (ctx.race.state === "run" || ctx.race.state === "finish")
@@ -249,6 +254,16 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
   window.addEventListener("pagehide", save);
 
   const api = {
+    suspend() {
+      if (suspended) return;
+      save();
+      suspended = true;
+    },
+    resume() {
+      suspended = false;
+      lastTick = lastInput = performance.now();
+      trained();
+    },
     now,
     save,
     selected,

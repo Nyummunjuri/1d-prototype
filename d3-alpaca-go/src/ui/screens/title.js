@@ -1,0 +1,138 @@
+import { RANCH_VIEW } from "../../scenes/ranch-camera.js";
+
+// Entry choices own no game state. Session/save work starts only after a choice.
+export function createTitleScreen(ctx) {
+  const { root, S } = ctx;
+  let confirming = false,
+    busy = false,
+    error = "",
+    previousDrift;
+  const button = (id, label, action, primary = false) => {
+    const el = document.createElement("button");
+    el.id = id;
+    el.className = `d3-button${primary ? " d3-primary" : ""}`;
+    el.textContent = label;
+    el.disabled = busy;
+    el.onclick = action;
+    return el;
+  };
+  const play = () => {
+    if (busy) return;
+    busy = true;
+    ctx.startPlaying();
+    ctx.go("journey");
+  };
+  const replace = () => {
+    if (busy) return;
+    busy = true;
+    render();
+    if (!ctx.replaceRanch()) {
+      busy = false;
+      error =
+        "Could not start a new ranch. Your current ranch is still available.";
+      render();
+    }
+  };
+  const render = () => {
+    root.replaceChildren();
+    root.dataset.mode = "title";
+    const screen = document.createElement("section");
+    screen.className = "d3-title";
+    screen.setAttribute("aria-label", "Alpaca Go main menu");
+    const logo = document.createElement("img");
+    logo.className = "d3-title-logo";
+    logo.src = "./img/banner/alpaca-go.webp";
+    logo.alt = "Alpaca Go!";
+    logo.draggable = false;
+    const choices = document.createElement("div");
+    choices.className = "d3-title-choices";
+    if (confirming) {
+      choices.setAttribute("role", "alertdialog");
+      choices.setAttribute("aria-labelledby", "d3-new-title");
+      const heading = document.createElement("h1");
+      heading.id = "d3-new-title";
+      heading.textContent = "Start a new ranch?";
+      const copy = document.createElement("p");
+      copy.textContent = ctx.tutorial
+        ? "This replaces your practice ranch. Your main ranch stays saved."
+        : "This replaces your saved ranch and its progress.";
+      choices.append(
+        heading,
+        copy,
+        button("d3-confirm-new", "Start New Game", replace, true),
+        button("d3-cancel-new", "Keep My Ranch", () => {
+          confirming = false;
+          error = "";
+          render();
+        }),
+      );
+    } else {
+      if (ctx.hasRanch()) {
+        const summary = document.createElement("p");
+        summary.className = "d3-title-summary";
+        const selected =
+          ctx.session?.selected() ||
+          ctx.st.herd.find((a) => a.id === ctx.st.d3.selected) ||
+          ctx.st.herd[0];
+        summary.textContent = ctx.saveBlocked
+          ? "Your saved ranch needs attention."
+          : `${selected.name} · Generation ${selected.generation || 1}`;
+        choices.append(
+          summary,
+          button("d3-title-continue", "Continue", play, true),
+        );
+      }
+      choices.append(
+        button(
+          "d3-title-new",
+          "New Game",
+          () => {
+            if (busy) return;
+            if (ctx.hasRanch()) {
+              confirming = true;
+              render();
+            } else play();
+          },
+          !ctx.hasRanch(),
+        ),
+      );
+      if (ctx.tutorial) {
+        const label = document.createElement("p");
+        label.textContent = "Practice ranch";
+        choices.append(label);
+      }
+    }
+    if (error) {
+      const message = document.createElement("p");
+      message.className = "d3-title-error";
+      message.setAttribute("role", "alert");
+      message.textContent = error;
+      choices.append(message);
+    }
+    screen.append(logo, choices);
+    root.append(screen);
+    if (confirming)
+      root.querySelector("#d3-cancel-new")?.focus({ preventScroll: true });
+  };
+  return {
+    title: {
+      tab: null,
+      keepW: 4,
+      enter() {
+        ctx.session?.suspend();
+        document.body.classList.remove("d3-ftue");
+        root.classList.remove("d3-alpaca-moving", "d3-caring");
+        delete root.dataset.interaction;
+        confirming = busy = false;
+        error = "";
+        previousDrift = S.drift;
+        S.drift = 0;
+        S.settle(RANCH_VIEW, 1.02, 600);
+        render();
+      },
+      leave() {
+        S.drift = previousDrift ?? 1;
+      },
+    },
+  };
+}
