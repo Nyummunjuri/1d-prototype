@@ -446,14 +446,44 @@ export function createOriginalOnboarding(ctx) {
       else back("Return to the ranch to check your mission rewards.");
     } else clear();
   }
-  document.addEventListener("click", (event) => {
-    if (!running) return;
-    if (event.target.closest("#feat .tg-card")) lessons.foodChosen = true;
-    if (event.target.closest("#race .p-style") && lessons.raceStats) {
-      lessons.raceExplained = true;
-      clear();
-    }
-  });
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!running || document.querySelector("#shield.on")) return;
+      const food = event.target.closest("#feat .tg-card"),
+        style = event.target.closest("#race .p-style");
+      if (!food && !style) return;
+      // Native Qt controls stop click propagation. Observe in capture, then wait
+      // for their own handlers to select the item before advancing the lesson.
+      queueMicrotask(() => {
+        if (!running) return;
+        let changed = false;
+        if (
+          route === "feed" &&
+          food?.isConnected &&
+          food.classList.contains("on") &&
+          !food.classList.contains("none")
+        ) {
+          lessons.foodChosen = true;
+          changed = true;
+        }
+        if (
+          route === "race" &&
+          lessons.raceStats &&
+          style?.isConnected &&
+          style.classList.contains("on")
+        ) {
+          lessons.raceExplained = true;
+          changed = true;
+        }
+        if (changed) {
+          ctx.original?.save(true);
+          render();
+        }
+      });
+    },
+    true,
+  );
   clear();
   return {
     observe,
