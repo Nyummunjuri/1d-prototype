@@ -160,7 +160,7 @@ game.meta = meta;
 rewardReveal = createRewardReveal({root,meta,save,sound});
 if (testMode && !new URLSearchParams(location.search).has("ftue"))
   meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true };
-const ftue = createFtue({ root, game, meta });
+const ftue = createFtue({ root, game, meta, sound });
 // 2.8.20 · Asset Studio packs: read assets/manifest.json once, never block start-up
 loadPackManifest().then(() => {
   watchPacks(root);
@@ -443,6 +443,7 @@ function foodFeedback(result, source) {
   }
   if (result?.ok) {
     if (result.kind === "served") {
+      ftue.onServe(result);
       flyFood(result.food, result.source || source, result.station);
       sound.play("place", 0.25);
       if (result.waterIssue)
@@ -1404,11 +1405,13 @@ try {
   let lastUi = 0,
     lastMeta = 0;
   function frame(now) {
-    const dt = Math.min((now - lastTime) / 1000, 1);
+    const realDt = Math.min((now - lastTime) / 1000, 1);
     lastTime = now;
     if (!document.hidden) {
-      if (game.active) clock += dt;
       ftue.update();
+      // 2.8.23 · the tutorial can slow time for the first-feed hero moment
+      const dt = realDt * ftue.timeScale;
+      if (game.active) clock += dt;
       handleEvents(game.tick(dt));
       flushReactions();
       sound.updateMusic(!game.paused);

@@ -231,6 +231,8 @@ export class ZooGame {
   }
   get concurrency() {
     if (this.prep > 0) return 0;
+    // 2.8.23 · first-day fever: every animal is hungry at once
+    if (this.fever) return this.owned.length;
     return Math.min(
       this.owned.length,
       this.day.concurrency +
@@ -611,7 +613,8 @@ export class ZooGame {
             (mood === "show" ? B.events[this.event]?.show || 1 : 1) *
             (mood === "show" && this.activeBoost === "snack"
               ? B.boostEffects.snack
-              : 1),
+              : 1) *
+            (this.fever ? 2 : 1),
         ),
       );
     this.coins += reward;
@@ -1146,7 +1149,8 @@ export class ZooGame {
           ),
         );
         if (o.active) {
-          o.patience = Math.max(0, o.patience - step);
+          // 2.8.23 · the first day can't be lost: patience stops at "happy"
+          o.patience = Math.max(this.gentle ? o.maxPatience * 0.32 : 0, o.patience - step);
           if (o.patience < 1e-8) {
             o.active = false;
             o.patience = 0;

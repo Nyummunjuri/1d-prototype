@@ -1199,3 +1199,26 @@
 .ui-chest .ui-actions .ui-btn{width:106px;min-width:0}
 .ui-chest .ui-loot{gap:3px;flex-wrap:nowrap}
 .ui-btn.ad .ad-txt b{font-size:15px}
+
+/* 2.8.23 · First-day show: tour letterbox, arrow spotlight, hero punch-in, fever */
+.ftue-blocker{position:absolute;inset:0;z-index:60;pointer-events:auto;background:transparent;cursor:pointer}
+.ftue-blocker[hidden],.ftue-spot[hidden],.ftue-edge[hidden],.ftue-fever-badge[hidden],.ftue-fever-frame[hidden]{display:none}
+.ftue-blocker::before,.ftue-blocker::after{content:"";position:absolute;left:0;right:0;height:8%;background:#0b1d2b;animation:ftue-bar .45s cubic-bezier(.2,.8,.2,1) both}
+.ftue-blocker::before{top:0}.ftue-blocker::after{bottom:0;animation-name:ftue-bar-b}
+@keyframes ftue-bar{from{transform:translateY(-100%)}}
+@keyframes ftue-bar-b{from{transform:translateY(100%)}}
+.ftue-tour .arrow,.ftue-tour #pause,.ftue-tour #sound{opacity:0;transition:opacity .3s}
+.ftue-spot{position:absolute;inset:0;z-index:40;pointer-events:none;background:radial-gradient(circle at var(--sx) var(--sy),transparent 0 46px,#0a2236a8 74px);animation:ftue-fade .35s ease-out both}
+@keyframes ftue-fade{from{opacity:0}}
+.ftue-edge{position:absolute;top:22%;bottom:30%;width:16%;z-index:41;pointer-events:none;animation:ftue-edge 1s ease-in-out infinite alternate}
+.ftue-edge.right{right:0;background:linear-gradient(270deg,#ffd25acc,#ffd25a00);border-radius:60% 0 0 60%/50% 0 0 50%}
+.ftue-edge.left{left:0;background:linear-gradient(90deg,#ffd25acc,#ffd25a00);border-radius:0 60% 60% 0/0 50% 50% 0}
+@keyframes ftue-edge{from{opacity:.35}to{opacity:1}}
+#scene{transition:transform .7s cubic-bezier(.2,.8,.2,1),filter .7s}
+.ftue-hero #scene{transform:scale(1.08);transform-origin:50% 38%;filter:saturate(1.2) brightness(1.05);transition-duration:.4s}
+.ftue-fever-frame{position:absolute;inset:0;z-index:38;pointer-events:none;box-shadow:inset 0 0 0 4px #ffb45c,inset 0 0 38px 10px #ff8a1f88;animation:ftue-fever 0.55s ease-in-out infinite alternate}
+@keyframes ftue-fever{from{opacity:.55}to{opacity:1}}
+.ftue-fever-badge{position:absolute;left:50%;top:7.5%;transform:translateX(-50%);z-index:42;display:flex;align-items:center;gap:4px;padding:4px 12px 4px 6px;border:3px solid #fff;border-radius:99px;background:linear-gradient(#ffb45c,#ff8a1f);color:#4a2400;box-shadow:0 3px 0 #c75a00;pointer-events:none;animation:ftue-badge .55s ease-in-out infinite alternate}
+.ftue-fever-badge svg{width:30px;height:30px}.ftue-fever-badge b{font:900 22px/1 inherit}
+@keyframes ftue-badge{to{transform:translateX(-50%) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.ftue-edge,.ftue-fever-frame,.ftue-fever-badge{animation:none}.ftue-hero #scene{transform:none}}

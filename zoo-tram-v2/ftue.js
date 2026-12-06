@@ -1,31 +1,73 @@
-// 2.8.14 · First-time tutorial. No text: a ghost hand taps the one thing to do
-// next, and the day clock waits while it shows. Only the essentials are taught:
-//   1. tap the raw steak (it goes on the grill)
-//   2. tap the grill when the steak is ready (the lion gets it)
-//   3. tap the arrow when the next hungry animal is in another cage
-//   4. on the first zoo map: tap Start for the next day
-// Everything else (trays, trash, water, poop, blender, chests…) is left to discover.
+// 2.8.23 · First day as a short, text-free show (about a minute):
+//   1. Tour    – the camera rides past every cage, each animal calls out (tap skips)
+//   2. Cook    – a ghost hand taps the raw steak; the clock waits
+//   3. Serve   – tap the grill; the first meal is a slow-motion hero moment
+//   4. Move    – the screen dims around the arrow, that side glows and the next
+//                animal calls from off-screen
+//   5. Free    – the player cooks for the next cages alone; a hand only appears
+//                after a few idle seconds
+//   6. Fever   – the last 15 s: every animal is hungry at once, coins ×2
+// The whole first day can't be lost (patience stops at "happy").
+//   7. Zoo map – tap Start for the next day
+import { icon } from "./icons.js";
+
 const HAND =
   '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 30V12a5 5 0 0 1 10 0v14l2-1a5 5 0 0 1 6 2l1 1a5 5 0 0 1 6 2l1 1a5 5 0 0 1 6 3v13c0 9-7 15-16 15h-4c-6 0-10-3-13-8l-9-15a5 5 0 0 1 8-6z" fill="#fff" stroke="#1f3b52" stroke-width="3" stroke-linejoin="round"/></svg>';
+// species index → its call
+const CALLS = ["roar", "zebra", "giraffe", "capybara", "hyrax", "raccoon"];
+// the button that starts each dish
+const SOURCE = {
+  steak: "raw-steak",
+  chicken: "chicken-source",
+  fish: "fish-source",
+  leaves: "leaves",
+  hay: "hay",
+  smoothie: "fruit-source",
+  vegetables: "vegetables-source",
+  salad: "salad-source",
+};
+const FEVER_SECONDS = 15;
+const IDLE_HINT_MS = 3500;
 
-export function createFtue({ root, game, meta }) {
+export function createFtue({ root, game, meta, sound }) {
   const done = (meta.data.ftue ??= {});
+  const ALL = { tour: true, hero: true, cook: true, serve: true, move: true, fever: true, start: true };
   // players who already got going skip the tutorial
-  if (!done.started && (game.nextDay > 1 || game.round > 1 || game.stars > 0))
-    Object.assign(done, { cook: true, serve: true, move: true, start: true });
+  if (!done.started && (game.nextDay > 1 || game.round > 1 || game.stars > 0)) Object.assign(done, ALL);
+  // saves from before 2.8.23 that finished the old steps skip the new beats too
+  if (done.cook && done.serve && done.move) Object.assign(done, { tour: true, hero: true, fever: true });
   done.started = true;
 
-  const hand = document.createElement("div");
-  hand.className = "ftue-hand";
-  hand.hidden = true;
-  hand.innerHTML = HAND;
-  root.appendChild(hand);
+  const make = (cls, html = "") => {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.hidden = true;
+    el.innerHTML = html;
+    root.appendChild(el);
+    return el;
+  };
+  const hand = make("ftue-hand", HAND),
+    spot = make("ftue-spot"),
+    edge = make("ftue-edge"),
+    blocker = make("ftue-blocker"),
+    badge = make("ftue-fever-badge", `${icon("coin")}<b>×2</b>`),
+    frame = make("ftue-fever-frame");
+
   let lastInput = performance.now(),
     target = null,
     moveSince = 0,
     moveFrom = null,
-    pulsing = null;
+    moveCalled = false,
+    pulsing = null,
+    tour = null,
+    tourWaitFrom = 0,
+    heroAt = 0;
   root.addEventListener("pointerdown", () => (lastInput = performance.now()), true);
+  blocker.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    endTour(true);
+  });
 
   const $ = (id) => document.getElementById(id);
   const visible = (el) => {
@@ -33,17 +75,19 @@ export function createFtue({ root, game, meta }) {
     const r = el.getBoundingClientRect();
     return r.width > 0 && getComputedStyle(el).visibility !== "hidden";
   };
+  const firstDay = () => game.round === 1 && !done.fever;
   function show(el, idleMs = 900) {
     target = el;
     if (!visible(el) || performance.now() - lastInput < idleMs) {
       hand.hidden = true;
-      return;
+      return false;
     }
     const a = root.getBoundingClientRect(),
       r = el.getBoundingClientRect();
     hand.style.left = r.left - a.left + r.width * 0.55 + "px";
     hand.style.top = r.top - a.top + r.height * 0.55 + "px";
     hand.hidden = false;
+    return true;
   }
   function pulse(el) {
     if (pulsing === el) return;
@@ -51,11 +95,88 @@ export function createFtue({ root, game, meta }) {
     pulsing = el;
     el?.classList.add("ftue-pulse");
   }
+  function spotlight(el, side) {
+    if (!el) {
+      spot.hidden = edge.hidden = true;
+      return;
+    }
+    const a = root.getBoundingClientRect(),
+      r = el.getBoundingClientRect();
+    spot.style.setProperty("--sx", r.left - a.left + r.width / 2 + "px");
+    spot.style.setProperty("--sy", r.top - a.top + r.height / 2 + "px");
+    spot.hidden = false;
+    edge.className = "ftue-edge " + side;
+    edge.hidden = false;
+  }
   function clear() {
     hand.hidden = true;
     target = null;
     pulse(null);
+    spotlight(null);
     game.hold = null;
+  }
+
+  // ---- 1. Tour: ride past every cage once -------------------------------
+  function startTour() {
+    const owned = game.owned;
+    if (owned.length < 2) return (done.tour = true);
+    tour = { queue: [...owned.slice(1), owned[0]], last: performance.now() };
+    tourWaitFrom = performance.now() + 250;
+    game.hold = "all";
+    blocker.hidden = false;
+    root.classList.add("ftue-tour");
+    sound.play(CALLS[game.station], 0.35, 0.2);
+  }
+  function stepTour(now) {
+    const dt = Math.min(0.1, (now - tour.last) / 1000);
+    tour.last = now;
+    if (game.travel > 0) {
+      game.travel = Math.max(0, game.travel - dt);
+      if (game.travel === 0) {
+        tourWaitFrom = now;
+        if (tour.queue.length) sound.play(CALLS[game.station] || "tap", 0.4);
+      }
+      return;
+    }
+    if (now - tourWaitFrom < (tour.queue.length ? 950 : 0)) return;
+    const next = tour.queue.shift();
+    if (next === undefined) return endTour(false);
+    game.hold = null;
+    game.moveTo(next);
+    game.hold = "all";
+    game.travelDuration = game.travel = 1.05;
+  }
+  function endTour(skipped) {
+    if (!tour) return;
+    const home = game.owned[0];
+    if (skipped && (game.station !== home || game.travel > 0)) {
+      game.travel = 0;
+      game.fromStation = game.station = home;
+      game.chooseFood(game.orders[home].food);
+    }
+    tour = null;
+    done.tour = true;
+    blocker.hidden = true;
+    root.classList.remove("ftue-tour");
+    game.hold = null;
+    lastInput = 0;
+  }
+
+  // ---- what to tap next for the dish this cage wants --------------------
+  function hintTarget() {
+    const o = game.orders[game.station];
+    if (!o?.active) return null;
+    const food = o.food,
+      tray = game.plates.findIndex((f) => f === food);
+    if (tray >= 0) return $("plate-" + tray);
+    for (const key of ["grill", "binder", "blender"])
+      if (game[key] === "ready" && (game[key + "Food"] === food || (food === "fish" && game[key + "Food"] === "fillet")))
+        return $(key);
+    const busy = ["grill", "binder", "blender"].some(
+      (k) => game[k] === "cooking" && (game[k + "Food"] === food || (food === "fish" && game[k + "Food"] === "fillet")),
+    );
+    if (busy) return null;
+    return $(SOURCE[food]);
   }
 
   function playStep() {
@@ -108,8 +229,9 @@ export function createFtue({ root, game, meta }) {
         if (game.hold) clear();
         return;
       }
+      // let the hero moment finish before the next lesson
       moveSince ||= performance.now();
-      if (performance.now() - moveSince < 2500) return;
+      if (performance.now() - moveSince < 1800) return;
       moveFrom = game.station;
       const owned = game.owned,
         at = owned.indexOf(game.station),
@@ -117,23 +239,71 @@ export function createFtue({ root, game, meta }) {
       const arrow = $(right ? "right" : "left");
       game.hold = "all";
       pulse(arrow);
+      if (!moveCalled) {
+        // the hungry animal calls from off-screen, from that side
+        moveCalled = true;
+        sound.play(CALLS[waiting[0]] || "tap", 0.45);
+      }
+      spotlight(arrow, right ? "right" : "left");
       return show(arrow, 300);
+    }
+    // 5. free play on the first day: a hand only after a few idle seconds
+    if (firstDay()) {
+      const t = hintTarget();
+      if (t && performance.now() - lastInput > IDLE_HINT_MS) {
+        pulse(t);
+        show(t, 0);
+      } else {
+        hand.hidden = true;
+        pulse(null);
+      }
+      // 6. fever: the last seconds of the first day
+      if (!game.fever && game.time <= FEVER_SECONDS && game.started) startFever();
     }
   }
 
+  function startFever() {
+    game.fever = true;
+    game.spawnCountdown = 0;
+    for (const i of game.owned) game.orders[i].cooldown = Math.min(game.orders[i].cooldown, 0.6);
+    game.fillOrders();
+    root.classList.add("ftue-fever");
+    badge.hidden = frame.hidden = false;
+    sound.play("cheer", 0.45);
+    if (sound.musicSource) sound.musicSource.playbackRate.value = 1.15;
+  }
+  function endFever() {
+    game.fever = false;
+    root.classList.remove("ftue-fever");
+    badge.hidden = frame.hidden = true;
+    if (sound.musicSource) sound.musicSource.playbackRate.value = 1;
+  }
+
   function update() {
-    if (done.cook && done.serve && done.move && done.start) {
+    const now = performance.now();
+    // the first day can't be lost
+    game.gentle = firstDay() && game.mode === "playing";
+    if (tour) return stepTour(now);
+    if (game.mode !== "playing" && game.fever) {
+      endFever();
+      if (game.round === 1) done.fever = true;
+    }
+    if (Object.keys(ALL).every((k) => done[k])) {
       if (target || game.hold) clear();
       return;
     }
-    if (game.mode === "playing" && !game.paused && !game.inPrep) return playStep();
+    if (game.mode === "playing" && !game.paused && !game.inPrep) {
+      if (!done.tour && game.round === 1 && !done.cook) {
+        // wait a beat after the welcome screen, then ride past the cages
+        tourWaitFrom ||= now;
+        if (now - tourWaitFrom > 600) startTour();
+        return;
+      }
+      return playStep();
+    }
     if (game.hold) game.hold = null;
-    if (
-      game.mode === "upgrades" &&
-      !done.start &&
-      !game.shopOpen &&
-      !document.querySelector(".reward-backdrop, .chest-fly")
-    ) {
+    spotlight(null);
+    if (game.mode === "upgrades" && !done.start && !game.shopOpen && !document.querySelector(".reward-backdrop, .chest-fly")) {
       const start = $("next-round");
       pulse(start);
       return show(start, 1200);
@@ -141,9 +311,36 @@ export function createFtue({ root, game, meta }) {
     hand.hidden = true;
     pulse(null);
   }
+
+  // ---- 3. first meal: slow motion + camera punch-in ---------------------
+  function onServe(result) {
+    if (done.hero || result?.kind !== "served") return;
+    done.hero = true;
+    heroAt = performance.now();
+    root.classList.add("ftue-hero");
+    setTimeout(() => sound.play("cheer", 0.35), 500);
+    setTimeout(() => root.classList.remove("ftue-hero"), 1900);
+  }
   function nextDay() {
     if (!done.start) done.start = true;
+    // the first day is over, whatever happened in it
+    Object.assign(done, { tour: true, hero: true, fever: true });
     clear();
   }
-  return { update, nextDay, get active() { return !!target && !hand.hidden; } };
+  return {
+    update,
+    nextDay,
+    onServe,
+    get active() {
+      return !!tour || (!!target && !hand.hidden);
+    },
+    // real time → game time. Slow while the first meal flies in and is caught.
+    get timeScale() {
+      if (!heroAt) return 1;
+      const t = performance.now() - heroAt;
+      if (t < 250 || t > 2000) return 1;
+      if (t < 1550) return 0.35;
+      return 0.35 + ((t - 1550) / 450) * 0.65;
+    },
+  };
 }
