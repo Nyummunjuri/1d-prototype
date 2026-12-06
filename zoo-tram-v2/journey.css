@@ -1193,7 +1193,7 @@
 .ftue-blocker::before{top:0}.ftue-blocker::after{bottom:0;animation-name:ftue-bar-b}
 @keyframes ftue-bar{from{transform:translateY(-100%)}}
 @keyframes ftue-bar-b{from{transform:translateY(100%)}}
-.ftue-tour .arrow,.ftue-tour #pause,.ftue-tour #sound{opacity:0;transition:opacity .3s}
+.ftue-tour .arrow,.ftue-tour #pause,.ftue-tour #sound,.ftue-tour .plate-badge,.ftue-tour .world-button,.ftue-tour #prep-banner{opacity:0;transition:opacity .3s}
 .ftue-spot{position:absolute;inset:0;z-index:40;pointer-events:none;background:radial-gradient(circle at var(--sx) var(--sy),transparent 0 46px,#0a2236a8 74px);animation:ftue-fade .35s ease-out both}
 @keyframes ftue-fade{from{opacity:0}}
 .ftue-edge{position:absolute;top:22%;bottom:30%;width:16%;z-index:41;pointer-events:none;animation:ftue-edge 1s ease-in-out infinite alternate}

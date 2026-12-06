@@ -1,5 +1,7 @@
 // 2.8.23 · First day as a short, text-free show (about a minute):
-//   1. Tour    – the camera rides past every cage, each animal calls out (tap skips)
+//   1. Tour    – the camera lifts and the tram glides one loop past every cage,
+//                each animal calls out, then it settles back at the lion (tap speeds it up)
+// 2.9.5 · every later day opens with the same tour, quick (~2–3 s): today's cages at a glance
 //   2. Cook    – a ghost hand taps the raw steak; the clock waits
 //   3. Serve   – tap the grill; the first meal is a slow-motion hero moment
 //   4. Move    – the screen dims around the arrow, that side glows and the next
@@ -11,6 +13,7 @@
 //   7. Zoo map – tap Start for the next day
 import { icon } from "./icons.js";
 import { BALANCE as B } from "./balance.js";
+import { SPECIES } from "./model.js";
 
 const HAND =
   '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 30V12a5 5 0 0 1 10 0v14l2-1a5 5 0 0 1 6 2l1 1a5 5 0 0 1 6 2l1 1a5 5 0 0 1 6 3v13c0 9-7 15-16 15h-4c-6 0-10-3-13-8l-9-15a5 5 0 0 1 8-6z" fill="#fff" stroke="#1f3b52" stroke-width="3" stroke-linejoin="round"/></svg>';
@@ -62,6 +65,8 @@ export function createFtue({ root, game, meta, sound }) {
     pulsing = null,
     tour = null,
     tourWaitFrom = 0,
+    // set when Start is tapped on the zoo map: a quick tour opens every later day
+    quickTourAt = 0,
     heroAt = 0;
   root.addEventListener("pointerdown", () => (lastInput = performance.now()), true);
   blocker.addEventListener("pointerdown", (e) => {
@@ -117,53 +122,76 @@ export function createFtue({ root, game, meta, sound }) {
     game.hold = null;
   }
 
-  // ---- 1. Tour: ride past every cage once -------------------------------
-  function startTour() {
-    const owned = game.owned;
-    if (owned.length < 2) return (done.tour = true);
-    tour = { queue: [...owned.slice(1), owned[0]], last: performance.now() };
-    tourWaitFrom = performance.now() + 250;
+  // ---- 1. Tour: one smooth loop past every cage, camera lifted ------------
+  const smooth = (x) => {
+    const p = Math.max(0, Math.min(1, x));
+    return p * p * (3 - 2 * p);
+  };
+  function startTour(quick) {
+    const owned = game.owned,
+      home = owned.includes(game.station) ? game.station : owned[0];
+    if (owned.length < 2 || done.noTours) {
+      if (!quick) done.tour = true;
+      return;
+    }
+    // where each cage sits along the loop, measured forward from the cage we start at
+    const L = game.trackLength,
+      center = {};
+    let d = 0;
+    owned.forEach((i, j) => {
+      if (j) d += (SPECIES[owned[j - 1]].width + SPECIES[i].width) / 2 + 0.12;
+      center[i] = d;
+    });
+    const calls = owned
+      .filter((i) => i !== home)
+      .map((i) => ({ i, at: ((((center[i] - center[home]) % L) + L) % L) - 0.8 }));
+    calls.push({ i: home, at: L - 0.6, soft: true });
+    const n = owned.length;
+    tour = {
+      quick,
+      t: 0,
+      speed: 1,
+      dur: quick ? Math.min(3.2, 1.3 + n * 0.3) : 2.4 + n * 1.1,
+      L,
+      calls,
+      last: performance.now(),
+    };
     game.hold = "all";
     blocker.hidden = false;
     root.classList.add("ftue-tour");
-    sound.play(CALLS[game.station], 0.35, 0.2);
   }
   function stepTour(now) {
     const dt = Math.min(0.1, (now - tour.last) / 1000);
     tour.last = now;
-    if (game.travel > 0) {
-      game.travel = Math.max(0, game.travel - dt);
-      if (game.travel === 0) {
-        tourWaitFrom = now;
-        if (tour.queue.length) sound.play(CALLS[game.station] || "tap", 0.4);
+    tour.t += dt * tour.speed;
+    const k = Math.min(1, tour.t / tour.dur),
+      // ease in and out, but keep a gentle glide through the middle
+      e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+    game.tourOffset = e * tour.L;
+    game.tourLift = Math.min(smooth(k / 0.16), smooth((1 - k) / 0.24));
+    for (const c of tour.calls)
+      if (!c.done && game.tourOffset >= c.at) {
+        c.done = true;
+        if (tour.speed === 1) sound.play(CALLS[c.i] || "tap", c.soft ? 0.3 : 0.4);
       }
-      return;
-    }
-    if (now - tourWaitFrom < (tour.queue.length ? 950 : 0)) return;
-    const next = tour.queue.shift();
-    if (next === undefined) return endTour(false);
-    game.hold = null;
-    game.moveTo(next);
-    game.hold = "all";
-    game.travelDuration = game.travel = 1.05;
+    if (k >= 1) endTour(false);
   }
   function endTour(skipped) {
     if (!tour) return;
-    const home = game.owned[0];
-    if (skipped && (game.station !== home || game.travel > 0)) {
-      game.travel = 0;
-      game.fromStation = game.station = home;
-      game.chooseFood(game.orders[home].food);
+    // a tap only speeds the ride up, so the camera never jumps
+    if (skipped) {
+      tour.speed = 4;
+      return;
     }
+    if (!tour.quick) done.tour = true;
     tour = null;
-    done.tour = true;
+    game.tourOffset = game.tourLift = 0;
     blocker.hidden = true;
     root.classList.remove("ftue-tour");
     game.hold = null;
     lastInput = 0;
   }
 
-  // ---- what to tap next for the dish this cage wants --------------------
   function hintTarget() {
     const o = game.orders[game.station];
     if (!o?.active) return null;
@@ -287,6 +315,14 @@ export function createFtue({ root, game, meta, sound }) {
     // the first day can't be lost
     game.gentle = firstDay() && game.mode === "playing";
     if (tour) return stepTour(now);
+    if (quickTourAt) {
+      // wait for the zoo map to fly away; a player who already started skips it
+      if (game.mode !== "playing" || game.started || game.round === 1) quickTourAt = 0;
+      else if (!game.paused && now >= quickTourAt) {
+        quickTourAt = 0;
+        return startTour(true);
+      } else return;
+    }
     if (game.mode !== "playing" && game.fever) {
       endFever();
       if (game.round === 1) done.fever = true;
@@ -301,7 +337,7 @@ export function createFtue({ root, game, meta, sound }) {
       if (!done.tour && game.round === 1 && !done.cook) {
         // wait a beat after the welcome screen, then ride past the cages
         tourWaitFrom ||= now;
-        if (now - tourWaitFrom > 600) startTour();
+        if (now - tourWaitFrom > 600) startTour(false);
         return;
       }
       return playStep();
@@ -356,6 +392,7 @@ export function createFtue({ root, game, meta, sound }) {
     // the first day is over, whatever happened in it
     Object.assign(done, { tour: true, hero: true, fever: true });
     clear();
+    quickTourAt = performance.now() + 1000;
   }
   return {
     update,

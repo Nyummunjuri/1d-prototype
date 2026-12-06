@@ -159,7 +159,7 @@ meta = new ZooMeta(game, savedMeta);
 game.meta = meta;
 rewardReveal = createRewardReveal({root,meta,save,sound});
 if (testMode && !new URLSearchParams(location.search).has("ftue"))
-  meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true, flip: true, chop: true, cookie: true };
+  meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true, flip: true, chop: true, cookie: true, noTours: true };
 const ftue = createFtue({ root, game, meta, sound });
 // 2.8.20 · Asset Studio packs: read assets/manifest.json once, never block start-up
 loadPackManifest().then(() => {

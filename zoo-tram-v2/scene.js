@@ -33,6 +33,8 @@ import {
   createFoodSlot,
 } from "./render-utils.js";
 
+// Camera offset at the top of the day-start tour (added to the play camera).
+const TOUR_CAM = { y: 1.0, z: -4.0, lookY: 0.4, lookZ: -4.0 };
 const palette = {
   cream: 0xffedcc,
   wood: 0xc39159,
@@ -2767,12 +2769,16 @@ export async function createScene(canvas) {
       currentOffset =
         tripStart + (targetOffset - tripStart) * p * p * (3 - 2 * p);
     } else currentOffset = targetOffset;
+    // 2.9.5 · day-start tour: the tram glides one loop past every cage, camera lifted
+    const tourLift = state.tourLift || 0;
+    currentOffset += state.tourOffset || 0;
+    kitchen.position.y = -tourLift * 3.2;
     sleepers.rotation.y =
       (((currentOffset % 0.55) + 0.55) % 0.55) / ROUTE_RADIUS;
     backdrop.position.x =
       -Math.sin((currentOffset / trackLength) * Math.PI * 2) * 1.3;
     updateChefRat(time, state);
-    const hereStation = state.travel > 0 ? -1 : state.station;
+    const hereStation = state.travel > 0 || tourLift > 0 ? -1 : state.station;
     for (let i = 0; i < stations.length; i++) {
       const g = stations[i],
         order = state.orders[i],
@@ -2797,7 +2803,7 @@ export async function createScene(canvas) {
         for (const animal of g.userData.animals)
           animalInstances[i].register(animal);
       const rel = wrapTrack(centers[i] - currentOffset);
-      g.visible = isOwned && Math.abs(rel) - g.userData.width / 2 < 8;
+      g.visible = isOwned && Math.abs(rel) - g.userData.width / 2 < 8 + tourLift * 5;
       if (g.visible && !g.parent) gameplay.add(g);
       else if (!g.visible && g.parent) g.removeFromParent();
       const pose = routePose(rel);
@@ -3545,7 +3551,11 @@ export async function createScene(canvas) {
       THREE.MathUtils.lerp(7, distanceToPlanet * 0.996, mapBlend),
       THREE.MathUtils.lerp(13.6, distanceToPlanet * 0.087, mapBlend),
     );
-    camera.lookAt(0, 1.15 * (1 - mapBlend), 0.25 * mapBlend);
+    const lift = (state.tourLift || 0) * (1 - mapBlend),
+      rise = lift * lift * (3 - 2 * lift);
+    camera.position.y += rise * TOUR_CAM.y;
+    camera.position.z += rise * TOUR_CAM.z;
+    camera.lookAt(0, 1.15 * (1 - mapBlend) + rise * TOUR_CAM.lookY, 0.25 * mapBlend + rise * TOUR_CAM.lookZ);
     if (overview.visible) park.faceHeads(camera);
     scene.updateMatrixWorld();
     if (gameplay.visible) {
