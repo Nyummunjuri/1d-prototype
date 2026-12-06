@@ -34,15 +34,21 @@ Piece:
   "depth":0.09, "depthAuto":true,  // 0 = nearest, 1 = farthest
   "parallax":0.91,                 // 1 - depth: multiply your parallax offset by this
   "bbox":[x0,y0,x1,y1], "foot":[x,y],   // axis-aligned box after transform; foot = bottom-centre (ground contact)
-  "haze":true, "blur":true,        // false = this layer is kept out of the haze / depth blur
+  "adjust": { "opacity":1, "light":-0.4, "saturation":-0.5, "tint":0.5, "tintColor":"#ff9a5c",
+              "haze":0.22, "blur":0.1, "blurPx":3, "shadow":0.8 },   // the person's per-layer look, see below
   "castShadow":true, "contactShadow":true, "rimLight":true, "reflection":false,
   "original":{ "x":385.5, "y":980.5, "scale":1, "rotation":0 } }
 ```
 Draw a piece: `translate(x, y) · rotate(rotation) · scale(scale·(flipX?-1:1), scale·(flipY?-1:1)) · drawImage(img, -w/2, -h/2)`.
 For a game sprite with a different anchor, convert from the centre using `w`, `h`, `scale`, `rotation`.
 
-Effect (`kind: "effect"`) — `appliesTo` is `"below"` (everything below it in `items`) or a list of piece names
-(drawn only on those pieces, right after each one, wherever they are in the list):
+Per-layer look (`adjust`, set with sliders in ADJUST / DEPTH): applied to the piece's own pixels, in this order —
+saturation (−1 grey … +1 double), light (−1 black … +1 white), tint (mix toward `tintColor`), haze (mix toward
+`global.haze.color` after desaturating by `global.haze.desat`), blur (`blurPx` canvas px). `shadow` scales the cast
+shadow (0 = none). These are art direction for the AI painter / the game, not data to copy blindly.
+
+Effect (`kind: "effect"`) — `appliesTo` is `"below"` (everything below it in `items`) or an object
+`{ "piece name": amount 0–1 }` (drawn on each listed piece right after it, at that strength):
 | type | fields |
 |---|---|
 | `shade` | `color`, `op` (0–1), `blend` (`multiply` / `color-burn` / `source-over` / `overlay`) — full-canvas fill |

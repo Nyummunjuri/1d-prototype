@@ -114,6 +114,17 @@ dialog::backdrop{background:rgba(5,3,10,.55)}
 #busy{position:fixed;inset:0;background:rgba(5,3,10,.55);display:none;place-items:center;z-index:60;color:#fff;font-weight:600}
 @media (min-width:900px){#dock{left:auto;right:12px;top:calc(66px + var(--safe-t));bottom:12px;transform:none;width:392px;border-radius:22px;border:1px solid var(--gline);padding:8px 0 10px}
   #dock #panel{max-height:none!important;flex:1 1 auto;overflow-y:auto;min-height:0}#grab{display:none}#modes{order:-1;margin:0 0 8px}#bLayers{display:none!important}#pinSheet{left:auto;right:12px;transform:none;width:392px;bottom:12px;border-radius:22px}}
+.strip{display:flex;gap:8px;overflow-x:auto;width:100%;padding:2px 0 4px;scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
+.sp{flex:0 0 auto;border:0;background:none;color:#fff;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;width:56px;padding:0}
+.sp span{width:46px;height:46px;border-radius:12px;background:#0f0d16 center/contain no-repeat;border:1px solid rgba(255,255,255,.2)}
+.sp.on{font-weight:700;color:var(--acc)}.sp.on span{box-shadow:0 0 0 3px var(--acc);border-color:transparent}
+.sp b{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:inherit}
+#tools.stack{flex-direction:column;gap:0;overflow-x:hidden;overflow-y:auto;max-height:min(30dvh,232px);padding:0 16px 4px;scroll-snap-type:none}
+.ar{display:grid;grid-template-columns:84px 1fr 56px;gap:8px;align-items:center;min-height:40px}
+.ar>span{font-size:12px;color:rgba(255,255,255,.88);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.ar i{font-style:normal;font-size:10px;color:var(--mute);border:1px solid rgba(255,255,255,.22);border-radius:6px;padding:0 4px}
+.ar input[type=range]{width:100%;accent-color:var(--acc);height:30px}.ar .num{width:56px}
+.ar .sw{width:18px;height:18px;border-radius:50%;border:2px solid #fff;padding:0;flex:0 0 auto}
 .code{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#0f0d16;border-radius:8px;padding:8px;word-break:break-all;user-select:all}
 </style>
 </head>
@@ -239,14 +250,21 @@ function clearCache(){CACHE.clear();CPX=0}
 function cget(k,make){let v=CACHE.get(k);if(v){CACHE.delete(k);CACHE.set(k,v);return v}v=make();CACHE.set(k,v);CPX+=pxOf(v);while(CPX>24e6&&CACHE.size>1){const f=CACHE.keys().next().value;CPX-=pxOf(CACHE.get(f));CACHE.delete(f)}return v}
 function tinted(img,color){return cget(`sil|${img}|${color}`,()=>{const im=IMG.get(img),c=mk(im.w,im.h),x=ctx2(c);x.drawImage(im.c,0,0);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,c.width,c.height);return c})}
 function shadowCv(img,color,blur){return cget(`sh|${img}|${color}|${blur}`,()=>{const im=IMG.get(img),pad=Math.ceil(blur*2.5)+2,c=mk(im.w+pad*2,im.h+pad*2);ctx2(c).drawImage(tinted(img,color),pad,pad);return{c:blur>0?blurCanvas(c,blur):c,pad}})}
-function variant(img,dh,d,G){
-  const h=G.haze,t=h.on?clamp(h.density*Math.pow(dh,1.15),0,1):0,dq=Math.round(d*50)/50;
-  let br=0;if(G.dof.on){const off=Math.max(0,Math.abs(dq-G.dof.focus)-G.dof.range);br=G.dof.strength*off/Math.max(.05,1-G.dof.range)}
-  br=Math.round(br*2)/2;const tq=Math.round(t*50)/50;
-  if(tq<.02&&br<.5)return null;
-  return cget(`v|${img}|${tq}|${h.color}|${h.desat}|${br}`,()=>{const im=IMG.get(img),c=mk(im.w,im.h),x=ctx2(c,1);x.drawImage(im.c,0,0);
-    if(tq>=.02){const id=x.getImageData(0,0,c.width,c.height),p=id.data,[hr,hg,hb]=hex2rgb(h.color),ds=h.desat*tq;
-      for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const l=.299*p[i]+.587*p[i+1]+.114*p[i+2];let r=p[i]+(l-p[i])*ds,g=p[i+1]+(l-p[i+1])*ds,b=p[i+2]+(l-p[i+2])*ds;p[i]=r+(hr-r)*tq;p[i+1]=g+(hg-g)*tq;p[i+2]=b+(hb-b)*tq}x.putImageData(id,0,0)}
+const BLURMAX=30;
+function autoHaze(it,st,d){const G=st.G;if(!G.haze.on||(it.bg&&!G.haze.bg)||it.noHaze)return 0;return clamp(G.haze.density*Math.pow(d,1.15),0,1)}
+function autoBlur(it,st,d){const G=st.G;if(!G.dof.on||it.noBlur)return 0;const off=Math.max(0,Math.abs(d-G.dof.focus)-G.dof.range);return clamp(G.dof.strength*off/Math.max(.05,1-G.dof.range)/BLURMAX,0,1)}
+function adjOf(it,st=D){const A=it.adj||{},d=depthOf(it,st);return{haze:A.haze!=null?A.haze:autoHaze(it,st,d),hazeAuto:A.haze==null,blur:A.blur!=null?A.blur:autoBlur(it,st,d),blurAuto:A.blur==null,
+  light:A.light||0,sat:A.sat||0,tint:A.tint||0,tintColor:A.tintColor||'#ff9a5c',shadow:A.shadow!=null?A.shadow:(it.shadow?1:0)}}
+function variant(img,a,G){const q=v=>Math.round(v*50)/50,t=q(a.haze),ti=q(a.tint),li=q(a.light),sa=q(a.sat),br=Math.round(a.blur*BLURMAX*2)/2;
+  const px=t>=.02||ti>=.02||Math.abs(li)>=.02||Math.abs(sa)>=.02;if(!px&&br<.5)return null;
+  return cget(`v|${img}|${t}|${G.haze.color}|${G.haze.desat}|${ti}|${a.tintColor}|${li}|${sa}|${br}`,()=>{const im=IMG.get(img),c=mk(im.w,im.h),x=ctx2(c,1);x.drawImage(im.c,0,0);
+    if(px){const id=x.getImageData(0,0,c.width,c.height),p=id.data,[hr,hg,hb]=hex2rgb(G.haze.color),[tr,tg,tb]=hex2rgb(a.tintColor),ds=G.haze.desat*t;
+      for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;let r=p[i],g=p[i+1],b=p[i+2];
+        if(sa){const l=.299*r+.587*g+.114*b,k=1+sa;r=l+(r-l)*k;g=l+(g-l)*k;b=l+(b-l)*k}
+        if(li>0){r+=(255-r)*li;g+=(255-g)*li;b+=(255-b)*li}else if(li<0){r*=1+li;g*=1+li;b*=1+li}
+        if(ti){r+=(tr-r)*ti;g+=(tg-g)*ti;b+=(tb-b)*ti}
+        if(t){const l=.299*r+.587*g+.114*b;r+=(l-r)*ds;g+=(l-g)*ds;b+=(l-b)*ds;r+=(hr-r)*t;g+=(hg-g)*t;b+=(hb-b)*t}
+        p[i]=r;p[i+1]=g;p[i+2]=b}x.putImageData(id,0,0)}
     if(br>=.5){const pad=Math.ceil(br*2.5)+2,o=mk(im.w+pad*2,im.h+pad*2);ctx2(o).drawImage(c,pad,pad);return{c:blurCanvas(o,br),pad}}
     return{c,pad:0}})}
 function rimCv(img,ang,width,color){const aq=Math.round(ang/(Math.PI/18))*(Math.PI/18);return cget(`rim|${img}|${aq.toFixed(3)}|${width}|${color}`,()=>{const im=IMG.get(img),c=mk(im.w,im.h),x=ctx2(c);
@@ -261,35 +279,36 @@ function render(c,k,opt={}){
   const st=opt.state||D,W=st.W,H=st.H,x=ctx2(c,1),fxOn=opt.fx!==false&&!opt.sil;
   x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,c.width,c.height);
   if(opt.sil){x.fillStyle='#e9e6ee';x.fillRect(0,0,c.width,c.height)}
-  const ks=fxOn?keySun(st):null,sun=ks?{x:ks.x*W,y:ks.y*H,color:ks.color}:null,only=st.items.filter(i=>i.kind==='fx'&&i.vis&&i.apply==='only'&&i.only&&i.only.length);
+  const ks=fxOn?keySun(st):null,sun=ks?{x:ks.x*W,y:ks.y*H,color:ks.color}:null,only=st.items.filter(i=>i.kind==='fx'&&i.vis&&(i.apply==='only'||i.apply==='layers'));
   for(const it of st.items){if(!it.vis)continue;
-    if(it.kind==='piece'){drawPiece(x,k,it,st,{sun,fxOn,sil:opt.sil,par:opt.par||0,thumb:opt.thumb});if(fxOn)for(const f of only)if(f.only.includes(it.uid))fxMasked(x,k,f,st,c,it,opt.par||0)}
-    else if(fxOn&&it.apply!=='only')drawFx(x,k,it,st,c)}
+    if(it.kind==='piece'){drawPiece(x,k,it,st,{sun,fxOn,sil:opt.sil,par:opt.par||0,thumb:opt.thumb});if(fxOn)for(const f of only){const a=fxAmt(f,it.uid);if(a>0)fxMasked(x,k,f,st,c,it,opt.par||0,a)}}
+    else if(fxOn&&it.apply!=='only'&&it.apply!=='layers')drawFx(x,k,it,st,c)}
   x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over'}
 let SCR=null;
-function fxMasked(x,k,f,st,c,it,par){const im=IMG.get(it.img);if(!im||!it.vis)return;if(!SCR||SCR.width!==c.width||SCR.height!==c.height)SCR=mk(c.width,c.height);const s=ctx2(SCR,1);
+const fxAmt=(f,u)=>f.per&&f.per[u]!=null?f.per[u]:(f.only&&f.only.includes(u)?1:0);
+function fxMasked(x,k,f,st,c,it,par,amt=1){const im=IMG.get(it.img);if(!im||!it.vis)return;if(!SCR||SCR.width!==c.width||SCR.height!==c.height)SCR=mk(c.width,c.height);const s=ctx2(SCR,1);
   s.setTransform(1,0,0,1,0,0);s.globalAlpha=1;s.globalCompositeOperation='source-over';s.clearRect(0,0,SCR.width,SCR.height);
   if(f.type==='grade'&&f.mode==='map')s.drawImage(c,0,0);drawFx(s,k,f,st,SCR);
   const off=par?par*(1-depthOf(it,st)):0;s.setTransform(k,0,0,k,off*k,0);s.transform(...mat(it));s.globalAlpha=1;s.globalCompositeOperation='destination-in';s.drawImage(im.c,-im.w/2,-im.h/2);
   s.setTransform(1,0,0,1,0,0);s.globalCompositeOperation='source-over';
-  x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation=f.type==='shade'?(f.blend||'multiply'):(f.type==='sun'||f.type==='light')?'screen':(f.type==='grade'&&f.mode==='tint')?'soft-light':'source-over';x.drawImage(SCR,0,0);x.globalCompositeOperation='source-over'}
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=amt;x.globalCompositeOperation=f.type==='shade'?(f.blend||'multiply'):(f.type==='sun'||f.type==='light')?'screen':(f.type==='grade'&&f.mode==='tint')?'soft-light':'source-over';x.drawImage(SCR,0,0);x.globalCompositeOperation='source-over';x.globalAlpha=1}
 function drawPiece(x,k,it,st,o){
-  const im=IMG.get(it.img);if(!im)return;const G=st.G,d=depthOf(it,st),off=o.par?o.par*(1-d):0;
+  const im=IMG.get(it.img);if(!im)return;const G=st.G,d=depthOf(it,st),off=o.par?o.par*(1-d):0,A=adjOf(it,st);
   const base=pre=>{x.setTransform(k,0,0,k,off*k,0);if(pre)x.transform(...pre);x.transform(...mat(it))};
   x.globalCompositeOperation='source-over';
   if(o.sil){if(it.bg)return;base();x.globalAlpha=1;x.drawImage(tinted(it.img,'#16131f'),-im.w/2,-im.h/2);return}
   if(o.fxOn&&!it.bg&&!o.thumb){
     const f=foot(it);
     if(it.reflect&&G.reflect.op>0){const r=reflCv(it.img,G.reflect.fade,Math.round(G.reflect.ripple),!!it.fy);base([1,0,0,-1,0,2*f.y]);x.globalAlpha=it.op*G.reflect.op;x.drawImage(r.c,-im.w/2-r.pad,-im.h/2)}
-    if(it.shadow&&G.shadow.op>0){const S=G.shadow,sh=shadowCv(it.img,S.color,Math.round(S.blur));let pre;
+    if(A.shadow>0&&G.shadow.op>0){const S=G.shadow,sh=shadowCv(it.img,S.color,Math.round(S.blur));let pre;
       const sun=o.sun;if(S.mode==='drop'){const sx=sun?sun.x:st.W*.2,sy=sun?sun.y:-st.H,dx=it.x-sx,dy=it.y-sy,l=Math.hypot(dx,dy)||1,L=S.len*.12*Math.max(st.W,st.H);pre=[1,0,0,1,dx/l*L,dy/l*L]}
       else{const sx=sun?sun.x:f.x-st.W*.3,sy=sun?sun.y:0,sk=clamp((f.x-sx)/(Math.abs(f.y-sy)+1),-2.5,2.5)*Math.max(.2,S.len)*1.4,dd=S.fall==='back'?Math.max(.08,S.len*.6):-Math.max(.08,S.len*.6);
         pre=[1,0,-sk,dd,sk*f.y,f.y*(1-dd)]}
-      base(pre);x.globalAlpha=it.op*S.op;x.drawImage(sh.c,-im.w/2-sh.pad,-im.h/2-sh.pad)}
+      base(pre);x.globalAlpha=it.op*S.op*A.shadow;x.drawImage(sh.c,-im.w/2-sh.pad,-im.h/2-sh.pad)}
     if(it.contact&&G.contact.op>0){const b=aabb(it),rx=(b.x1-b.x0)*.46*G.contact.size,ry=Math.max(3,rx*.16);x.setTransform(k,0,0,k,off*k,0);x.globalAlpha=it.op;
       const g=x.createRadialGradient(f.x,f.y,0,f.x,f.y,rx);g.addColorStop(0,rgba(G.shadow.color,G.contact.op));g.addColorStop(.55,rgba(G.shadow.color,G.contact.op*.45));g.addColorStop(1,rgba(G.shadow.color,0));
       x.save();x.translate(f.x,f.y);x.scale(1,ry/rx);x.translate(-f.x,-f.y);x.fillStyle=g;x.beginPath();x.arc(f.x,f.y,rx,0,Math.PI*2);x.fill();x.restore()}}
-  base();x.globalAlpha=it.op;const v=o.fxOn&&!o.thumb?variant(it.img,(it.bg&&!G.haze.bg)||it.noHaze?0:d,it.noBlur?G.dof.focus:d,G):null;
+  base();x.globalAlpha=it.op;const v=o.fxOn&&!o.thumb?variant(it.img,A,G):null;
   if(v)x.drawImage(v.c,-im.w/2-v.pad,-im.h/2-v.pad);else x.drawImage(im.c,-im.w/2,-im.h/2);
   if(o.fxOn&&!o.thumb&&it.rim&&o.sun&&!it.bg&&G.rim.op>0){const[lx,ly]=toLocal(it,o.sun.x,o.sun.y),ang=Math.atan2(ly-im.h/2,lx-im.w/2);
     base();x.globalCompositeOperation='lighter';x.globalAlpha=it.op*G.rim.op;x.drawImage(rimCv(it.img,ang,Math.max(1,Math.round(G.rim.width/Math.max(.2,it.s))),G.rim.useSun?o.sun.color:(G.rim.color||'#fff3c4')),-im.w/2,-im.h/2);x.globalCompositeOperation='source-over'}}
@@ -483,9 +502,9 @@ async function exportFiles(opt={}){
   files.push({path:'layout.json',blob:new Blob([JSON.stringify(layoutJson(images),null,1)],{type:'application/json'})});return files}
 function layoutJson(images){const W=D.W,H=D.H,r=n=>Math.round(n*100)/100;
   const items=D.items.map((it,z)=>{if(it.kind==='piece'){const b=aabb(it),d=depthOf(it),f=foot(it);return{uid:it.uid,kind:'piece',name:it.name,img:it.img,z,x:r(it.x),y:r(it.y),scale:r(it.s*1000)/1000,rotation:r(deg(it.rot)),flipX:it.fx,flipY:it.fy,opacity:it.op,visible:it.vis,locked:it.lock,background:it.bg,
-      depth:r(d*1000)/1000,depthAuto:it.depth==null,haze:!it.noHaze,blur:!it.noBlur,...(it.sketch?{sketch:true,what:it.what||''}:{}),parallax:r((1-d)*1000)/1000,bbox:[r(b.x0),r(b.y0),r(b.x1),r(b.y1)],foot:[r(f.x),r(f.y)],castShadow:it.shadow,contactShadow:it.contact,rimLight:it.rim,reflection:it.reflect,
+      depth:r(d*1000)/1000,depthAuto:it.depth==null,adjust:(a=>({opacity:it.op,light:r(a.light*100)/100,saturation:r(a.sat*100)/100,tint:r(a.tint*100)/100,tintColor:a.tintColor,haze:r(a.haze*100)/100,blur:r(a.blur*100)/100,blurPx:r(a.blur*BLURMAX),shadow:r(a.shadow*100)/100}))(adjOf(it)),...(it.sketch?{sketch:true,what:it.what||''}:{}),parallax:r((1-d)*1000)/1000,bbox:[r(b.x0),r(b.y0),r(b.x1),r(b.y1)],foot:[r(f.x),r(f.y)],castShadow:it.shadow,contactShadow:it.contact,rimLight:it.rim,reflection:it.reflect,
       original:{x:r(it.orig.x),y:r(it.orig.y),scale:it.orig.s,rotation:r(deg(it.orig.rot))}}}
-    const o={uid:it.uid,kind:'effect',type:it.type,name:it.name,z,visible:it.vis,appliesTo:it.apply==='only'?(it.only||[]).map(u=>byUid(u)&&byUid(u).name).filter(Boolean):'below'};for(const k of Object.keys(FX_DEF[it.type]))o[k]=it[k];if('x' in o){o.px=[r(it.x*W),r(it.y*H)]}return o});
+    const o={uid:it.uid,kind:'effect',type:it.type,name:it.name,z,visible:it.vis,appliesTo:it.apply==='only'||it.apply==='layers'?Object.fromEntries(pieces().map(p=>[p.name,r(fxAmt(it,p.uid)*100)/100]).filter(e=>e[1]>0)):'below'};for(const k of Object.keys(FX_DEF[it.type]))o[k]=it[k];if('x' in o){o.px=[r(it.x*W),r(it.y*H)]}return o});
   return{schema:'layout/1',name:D.name,editVersion:(D.saveN||0)+1,size:[W,H],source:D.source,exportedAt:new Date().toISOString(),images,ghost:D.ghost?'ghost.png':null,
     files:{picture:'layout.png',flat:'layout-flat.png',labels:'layout-labels.png',notes:'layout-notes.png'},items,global:D.G,palette:D.palette,
     notes:notesJson(r),
@@ -547,7 +566,7 @@ function splitIslands(it){const im=IMG.get(it.img),W=im.w,H=im.h,a=alphaOf(im),l
 function scatter(it,o){const out=[];for(let i=0;i<o.count;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*o.spread,c=JSON.parse(JSON.stringify(it));
     Object.assign(c,{uid:uid(),name:`${it.name} ${i+2}`,lock:false,x:it.x+Math.cos(a)*r,y:it.y+Math.sin(a)*r*.5,s:it.s*(1+(Math.random()*2-1)*o.sv/100),rot:it.rot+rad((Math.random()*2-1)*o.rv),fx:o.flip?Math.random()<.5:it.fx});c.orig={x:c.x,y:c.y,s:c.s,rot:c.rot};out.push(c)}
   const all=[it,...out].sort((p,q)=>foot(p).y-foot(q).y),i=D.items.indexOf(it);D.items.splice(i,1,...all);U.sel=out.map(p=>p.uid);commit();ui();req();toast(`Added ${out.length} copies`)}
-function setAll(prop,val){for(const p of pieces())if(!p.bg)p[prop]=val;commit();ui();req()}
+function setAll(prop,val){for(const p of pieces())if(!p.bg){p[prop]=val;if(prop==='shadow'){p.adj=p.adj||{};p.adj.shadow=val?1:0}}commit();ui();req()}
 const PRESETS={
   morning:{sun:{x:.14,y:.2,color:'#ffd6a0',r:.62,op:.45,rays:true,rayOp:.16},shade:{color:'#3a4a7a',op:.1},fog:{color:'#f4e7dc',op:.5,y0:.47,y1:.3},vignette:{color:'#1a1530',op:.18},grade:{mode:'tint',color:'#ffc89a',amount:.1},haze:{color:'#d8e4f2',density:.35},shadow:{color:'#2a3150',op:.35,len:.75}},
   noon:{sun:{x:.5,y:.04,color:'#fff6d8',r:.5,op:.3,rays:false},shade:{color:'#2b2150',op:0},fog:{color:'#e6f0fa',op:.2,y0:.47,y1:.36},vignette:{color:'#120c22',op:.1},grade:{mode:'tint',color:'#ffffff',amount:0},haze:{color:'#cfe3f7',density:.3},shadow:{color:'#1b1430',op:.5,len:.25}},
@@ -582,6 +601,7 @@ function handleAt(dx,dy){const R=24*V.dpr/V.s;
 function handleSel(){if(U.mode!=='arrange'||U.sel.length!==1)return null;const it=byUid(U.sel[0]);if(!it||it.kind!=='piece'||it.lock||!it.vis)return null;const cs=corners(it),cx=it.x,cy=it.y,u=V.dpr/V.s;
   const tm=[(cs[0][0]+cs[1][0])/2,(cs[0][1]+cs[1][1])/2],vx=tm[0]-cx,vy=tm[1]-cy,l=Math.hypot(vx,vy)||1,rh=[tm[0]+vx/l*38*u,tm[1]+vy/l*38*u];return{it,cs,tm,rh,u}}
 function selHandleAt(dx,dy){const h=handleSel();if(!h)return null;const R=22*h.u;if(Math.hypot(dx-h.rh[0],dy-h.rh[1])<R)return{kind:'rot',it:h.it};for(const c of h.cs)if(Math.hypot(dx-c[0],dy-c[1])<R)return{kind:'scale',it:h.it};return null}
+function pieceAtAny(dx,dy){for(let i=D.items.length-1;i>=0;i--){const it=D.items[i];if(it.kind!=='piece'||!it.vis)continue;if(hitPiece(it,dx,dy))return it}return null}
 function pieceAt(dx,dy){for(let i=D.items.length-1;i>=0;i--){const it=D.items[i];if(it.kind!=='piece'||!it.vis||it.lock)continue;if(hitPiece(it,dx,dy))return it}return null}
 function startGesture(e){const pts=[...PT.values()];U.snapLines=[];
   if(U.compare)return;
@@ -591,6 +611,7 @@ function startGesture(e){const pts=[...PT.values()];U.snapLines=[];
     const ph=e?pinAt(dx,dy):null;if(ph){GS={type:'pin',pin:ph,start:[dx,dy]};return}
     if(U.mode==='draw'){if(e&&!(U.pencilOnly&&p.pt!=='pen')){const g=drawStart(dx,dy);if(g){GS=g;return}}GS={type:'pan',x0:p.x,y0:p.y,px:U.panX,py:U.panY,empty:false};return}
     const h=e?handleAt(dx,dy):null;if(h){GS={type:'handle',h,start:[dx,dy]};if(h.kind==='fx'&&!U.sel.includes(h.it.uid)){U.sel=[h.it.uid];ui()}return}
+    if(U.mode!=='arrange'){const it=e?pieceAtAny(dx,dy):null;GS={type:'pan',x0:p.x,y0:p.y,px:U.panX,py:U.panY,empty:!it,pick:it};return}
     const sh=e?selHandleAt(dx,dy):null;if(sh){const it=sh.it;GS={type:sh.kind==='rot'?'hrot':'hscale',it,s0:it.s,r0:it.rot,d0:Math.hypot(dx-it.x,dy-it.y)||1,a0:Math.atan2(dy-it.y,dx-it.x)};return}
     let it=e?pieceAt(dx,dy):null;const wasSel=!!it&&U.sel.includes(it.uid);
     if(!e){const mv=selPieces().filter(q=>!q.lock);if(mv.length){GS={type:'move',start:[dx,dy],items:mv.map(q=>({it:q,x:q.x,y:q.y,s:q.s,f:foot(q)})),moved:true};return}}
@@ -598,7 +619,7 @@ function startGesture(e){const pts=[...PT.values()];U.snapLines=[];
     else if(!it&&U.sel.length&&e){const s=selPieces().find(q=>!q.lock&&hitPiece(q,dx,dy));if(s)it=s}
     const movers=it?selPieces().filter(q=>!q.lock):[];
     GS=movers.length?{type:'move',start:[dx,dy],items:movers.map(q=>({it:q,x:q.x,y:q.y,s:q.s,f:foot(q)})),tapOn:it,wasSel}:{type:'pan',x0:p.x,y0:p.y,px:U.panX,py:U.panY,empty:true}}
-  else if(pts.length>=2){const[a,b]=pts,movers=U.mode==='draw'?(U.draw.layer==='sketch'&&U.draw.skTool==='move'&&activeSketch()?[activeSketch()]:[]):selPieces().filter(q=>!q.lock);
+  else if(pts.length>=2){const[a,b]=pts,movers=U.mode==='draw'?(U.draw.layer==='sketch'&&U.draw.skTool==='move'&&activeSketch()?[activeSketch()]:[]):U.mode==='arrange'?selPieces().filter(q=>!q.lock):[];
     const base={d0:Math.hypot(b.x-a.x,b.y-a.y)||1,a0:Math.atan2(b.y-a.y,b.x-a.x),m0:[(a.x+b.x)/2,(a.y+b.y)/2]};
     if(movers.length&&!U.parallax&&!U.eyedrop)GS={type:'pinch',...base,md:toDoc(...base.m0),items:movers.map(q=>({it:q,x:q.x,y:q.y,s:q.s,rot:q.rot}))};
     else GS={type:'view',...base,z0:U.zoom,px:U.panX,py:U.panY}}}
@@ -631,7 +652,8 @@ function endGesture(p){if(!GS)return;const g=GS;
   if(g.type==='pin'&&PT.size===0){GS=null;if(g.moved){const it=attachAt(g.pin.x,g.pin.y);if(it){g.pin.att=it.uid;[g.pin.x,g.pin.y]=toLocal(it,g.pin.x,g.pin.y)}commit()}else openPin(g.pin.id);req();return}
   if(PT.size===0){GS=null;U.snapLines=[];
     const tap=Date.now()-p.t<350&&Math.hypot(p.x-p.x0,p.y-p.y0)<8;
-    if(g.type==='pan'&&g.empty&&tap&&!U.multi){if(U.sel.length){U.sel=[];ui()}}
+    if(g.type==='pan'&&g.pick&&tap){U.sel=[g.pick.uid];ui()}
+    if(g.type==='pan'&&g.empty&&tap&&!U.multi&&U.mode==='arrange'){if(U.sel.length){U.sel=[];ui()}}
     if(g.type==='move'&&tap&&U.multi&&g.tapOn&&g.wasSel){U.sel=U.sel.filter(u=>u!==g.tapOn.uid);ui()}
     if((g.type==='move'||g.type==='pinch'||g.type==='handle'||g.type==='hscale'||g.type==='hrot')&&g.moved){commit();ui()}
     req()}}
@@ -651,8 +673,8 @@ async function startGyro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&D
   window.addEventListener('deviceorientation',onTilt);U.gyro=true;U.parallax=true;ui();req()}catch(e){toast('Tilt is not available here — drag instead')}}
 
 /* =========================================================== field binding */
-function getPath(p){if(p[0]==='@'){const it=sel()[0];if(!it)return undefined;if(p==='@rotDeg')return Math.round(deg(it.rot)*10)/10;if(p==='@depthAuto')return it.depth==null;if(p==='@depth')return depthOf(it);if(p==='@hazeOn')return !it.noHaze;if(p==='@blurOn')return !it.noBlur;return it[p.slice(1)]}if(p.startsWith('U.'))return p.slice(2).split('.').reduce((o,k)=>o&&o[k],U);return p.split('.').reduce((o,k)=>o&&o[k],D)}
-function setPath(p,v){if(p[0]==='@'){for(const it of sel()){if(p==='@rotDeg')it.rot=rad(v);else if(p==='@depthAuto')it.depth=v?null:depthOf(it);else if(p==='@depth')it.depth=clamp(v,0,1);else if(p==='@hazeOn')it.noHaze=!v;else if(p==='@blurOn')it.noBlur=!v;else it[p.slice(1)]=v}return}
+function getPath(p){if(p[0]==='@'){const it=sel()[0];if(!it)return undefined;if(p.startsWith('@adj.'))return adjOf(it)[p.slice(5)];if(p==='@rotDeg')return Math.round(deg(it.rot)*10)/10;if(p==='@depthAuto')return it.depth==null;if(p==='@depth')return depthOf(it);if(p==='@hazeOn')return !it.noHaze;if(p==='@blurOn')return !it.noBlur;return it[p.slice(1)]}if(p.startsWith('U.'))return p.slice(2).split('.').reduce((o,k)=>o&&o[k],U);return p.split('.').reduce((o,k)=>o&&o[k],D)}
+function setPath(p,v){if(p[0]==='@'){for(const it of sel()){if(p.startsWith('@adj.')){it.adj=it.adj||{};it.adj[p.slice(5)]=v}else if(p==='@rotDeg')it.rot=rad(v);else if(p==='@depthAuto')it.depth=v?null:depthOf(it);else if(p==='@depth')it.depth=clamp(v,0,1);else if(p==='@hazeOn')it.noHaze=!v;else if(p==='@blurOn')it.noBlur=!v;else it[p.slice(1)]=v}return}
   const root=p.startsWith('U.')?U:D,ks=(p.startsWith('U.')?p.slice(2):p).split('.'),last=ks.pop(),o=ks.reduce((o,k)=>o[k],root);o[last]=v}
 const fmt=(v,m=1,u='')=>`${Math.round(v*m*10)/10}${u}`;
 function rng(label,path,min,max,step,mul=1,unit=''){const v=getPath(path)??0,n=Math.round(v*mul*1000)/1000;return `<div class="f"><span>${label}</span><input type="range" min="${+(min*mul).toFixed(4)}" max="${+(max*mul).toFixed(4)}" step="${+(step*mul).toFixed(4)}" value="${n}" data-path="${path}" data-mul="${mul}" aria-label="${esc(label)}"><label class="numw"><input type="number" class="num" step="${+(step*mul).toFixed(4)}" value="${n}" data-path="${path}" data-mul="${mul}" inputmode="decimal" aria-label="${esc(label)} value"><i>${unit}</i></label></div>`}
@@ -675,7 +697,7 @@ function inspPiece(it){return `<div class="sec"><h3>Piece</h3>
   ${chk('Background (no shadow, farthest)','@bg')}
   ${chk('Depth: auto','@depthAuto')}
   ${it.depth!=null?rng('Depth','@depth',0,1,.01,100,''):`<span class="small mute">Auto depth now ${Math.round(depthOf(it)*100)} (${D.G.autoDepth==='height'?'from height on screen':'from layer order'})</span>`}
-  </div><div class="sec"><h3>Light on this piece</h3><div class="row">${chk('Cast shadow','@shadow')}${chk('Contact shadow','@contact')}${chk('Rim light','@rim')}${chk('Reflection','@reflect')}</div>
+  </div><div class="sec"><h3>Light on this piece</h3>${rng('Cast shadow','@adj.shadow',0,1,.01,100,'%')}<div class="row">${chk('Contact shadow','@contact')}${chk('Rim light','@rim')}${chk('Reflection','@reflect')}</div>
   ${keySun()?'':'<span class="small mute">Shadow direction and rim light follow the Sun — add one in Light.</span>'}</div>
   <div class="sec" id="scatterBox" style="display:${U.scatterOpen?'flex':'none'}"><h3>Scatter copies</h3>${rng('Copies','U.sc.count',1,30,1)}${rng('Spread','U.sc.spread',10,Math.round(Math.max(D.W,D.H)*.6),1,1,'px')}${rng('Size vary','U.sc.sv',0,60,1,1,'%')}${rng('Turn vary','U.sc.rv',0,180,1,1,'°')}${chk('Random flip','U.sc.flip')}<button class="btn pri" data-act="scatter">Scatter</button></div>`}
 U.sc={count:6,spread:160,sv:20,rv:12,flip:true};
@@ -686,10 +708,10 @@ function inspFx(f){let h=`<div class="sec"><h3>${FX_ICON[f.type]} ${esc(FX_NAME[
   if(f.type==='fog')h+=col('Colour','@color')+rng('Density','@op',0,1,.01,100,'%')+rng('Band centre','@y0',0,1,.01,100,'%')+rng('Band edge','@y1',0,1,.01,100,'%');
   if(f.type==='vignette')h+=col('Colour','@color')+rng('Strength','@op',0,1,.01,100,'%')+rng('Clear centre','@size',0,1,.01,100,'%');
   if(f.type==='grade')h+=`<div class="row">${seg('@mode',[['tint','Tint'],['map','Gradient map']])}</div>`+(f.mode==='tint'?col('Tint','@color'):col('Shadows','@dark')+col('Highlights','@light'))+rng('Amount','@amount',0,1,.01,100,'%');
-  const only=f.apply==='only';
-  return h+`</div><div class="sec"><h3>Applies to</h3><div class="seg"><button data-act="fxapply" data-v="below" aria-pressed="${!only}">Everything below it</button><button data-act="fxapply" data-v="only" aria-pressed="${only}">Only chosen layers</button></div>
-   ${only?`<div class="lylist">${pieces().slice().reverse().map(p=>`<label class="ly"><span class="th" style="background-image:url(${thumbOf(p.img)})"></span><span class="n">${esc(p.name)}</span><input type="checkbox" data-fxonly="${p.uid}" ${(f.only||[]).includes(p.uid)?'checked':''} style="width:24px;height:24px;accent-color:#ffb547;margin:0 6px"></label>`).join('')}</div>`:''}
-   <span class="small mute">${only?'Drawn only on the ticked layers, wherever they are in the list.':'Covers every layer below it in the list. Move it up or down to choose, or pick layers.'}</span></div>`}
+  const per=f.apply==='only'||f.apply==='layers';
+  return h+`</div><div class="sec"><h3>Applies to</h3><div class="seg"><button data-act="fxmode" data-uid="${f.uid}" data-v="below" aria-pressed="${!per}">Everything below it</button><button data-act="fxmode" data-uid="${f.uid}" data-v="layers" aria-pressed="${per}">Per layer</button></div>
+   ${per?pieces().slice().reverse().map(p=>`<div class="ar"><span>${esc(shortName(p.name))}</span><input type="range" min="0" max="100" step="1" value="${Math.round(fxAmt(f,p.uid)*100)}" data-fxper="${p.uid}"><input type="number" class="num" min="0" max="100" value="${Math.round(fxAmt(f,p.uid)*100)}" data-fxper="${p.uid}" inputmode="numeric"></div>`).join(''):''}
+   <span class="small mute">${per?'How much of this effect shows on each layer. Also in ADJUST: pick a layer, slide.':'Covers every layer below it in the list. Choose “Per layer” to set it layer by layer.'}</span></div>`}
 function pLight(){const k=keySun(),G=D.G;return `<div class="sec"><h3>Time of day</h3><div class="row">${[['morning','🌅 Morning'],['noon','🌞 Noon'],['sunset','🌇 Sunset'],['night','🌙 Night'],['clear','✕ Clear']].map(([v,l])=>`<button class="btn sm" data-act="preset" data-v="${v}">${l}</button>`).join('')}</div><span class="small mute">Sets sun, shade, fog, haze, grade and vignette together. Tweak them after.</span></div>
   <div class="sec"><h3>Lights</h3><div class="row">${k?`<button class="btn sm" data-act="selu" data-uid="${k.uid}">Edit sun</button>`:`<button class="btn sm pri" data-act="add" data-v="sun">+ Sun</button>`}<button class="btn sm" data-act="add" data-v="light">+ Point light</button><button class="btn sm" data-act="add" data-v="shade">+ Shade</button><button class="btn sm" data-act="add" data-v="vignette">+ Vignette</button></div>
   ${D.items.filter(i=>i.kind==='fx').length?`<div class="lylist">${D.items.filter(i=>i.kind==='fx').reverse().map(f=>`<div class="ly ${U.sel.includes(f.uid)?'on':''}" data-uid="${f.uid}"><span class="th">${FX_ICON[f.type]}</span><span class="n">${esc(f.name)}</span><button class="ib" data-act="vis" data-uid="${f.uid}">${f.vis?'👁':'–'}</button></div>`).join('')}</div>`:''}
@@ -700,12 +722,11 @@ function pLight(){const k=keySun(),G=D.G;return `<div class="sec"><h3>Time of da
   <div class="sec"><h3>Contact shadow <button class="btn sm" data-act="all" data-k="contact" data-v="1">All on</button><button class="btn sm" data-act="all" data-k="contact" data-v="0">All off</button></h3>${rng('Strength','G.contact.op',0,1,.01,100,'%')}${rng('Size','G.contact.size',.3,2,.01,100,'%')}</div>
   <div class="sec"><h3>Rim light <button class="btn sm" data-act="all" data-k="rim" data-v="1">All on</button><button class="btn sm" data-act="all" data-k="rim" data-v="0">All off</button></h3>${rng('Width','G.rim.width',1,20,1,1,'px')}${rng('Strength','G.rim.op',0,1,.01,100,'%')}${chk('Use sun colour','G.rim.useSun')}${G.rim.useSun?'':col('Colour','G.rim.color')}</div>
   <div class="sec"><h3>Water reflection</h3><span class="small mute">Turn on “Reflection” per piece (Layers). It mirrors at the piece's bottom edge.</span>${rng('Strength','G.reflect.op',0,1,.01,100,'%')}${rng('Fade','G.reflect.fade',.05,1,.01,100,'%')}${rng('Ripple','G.reflect.ripple',0,8,1,1,'px')}</div>`}
-function pDepth(){const G=D.G;return `<div class="sec"><h3>Atmospheric perspective ${chk('','G.haze.on')}</h3>${col('Air colour','G.haze.color')}${rng('Density','G.haze.density',0,1,.01,100,'%')}${rng('Fade colour','G.haze.desat',0,1,.01,100,'%')}
+function pDepth(){const G=D.G;return `<div class="sec"><h3>Auto haze ${chk('','G.haze.on')}</h3>${col('Air colour','G.haze.color')}${rng('Density','G.haze.density',0,1,.01,100,'%')}${rng('Fade colour','G.haze.desat',0,1,.01,100,'%')}
    ${chk('Haze the background too','G.haze.bg')}<span class="small mute">Far pieces blend into the air colour and lose saturation.</span></div>
   <div class="sec"><h3>Depth from</h3>${seg('G.autoDepth',[['stack','Layer order'],['height','Height on screen']])}<span class="small mute">Applies to pieces with “Depth: auto”. Set one piece by hand in Layers.</span>
-   <span class="small mute">Tap a layer to set its depth, or type 0 (near) – 100 (far). Turn haze or blur off per layer.</span>
-   <div class="lylist">${pieces().slice().reverse().map(p=>{const on=U.sel.length===1&&U.sel[0]===p.uid;return `<div class="ly ${on?'on':''}" data-uid="${p.uid}"><span class="th" style="background-image:url(${thumbOf(p.img)})"></span><span class="n">${esc(p.name)}<small>${p.depth==null?'auto':'set by hand'}${p.noHaze?' · no haze':''}${p.noBlur?' · no blur':''}${p.bg?' · background':''}</small></span><input type="number" class="num" min="0" max="100" step="1" inputmode="numeric" value="${Math.round(depthOf(p)*100)}" data-dp="${p.uid}" aria-label="Depth of ${esc(p.name)}"></div>${on?`<div style="padding:4px 6px 10px 12px;border-left:2px solid var(--acc);margin-left:6px;display:flex;flex-direction:column;gap:4px">${rng('Depth','@depth',0,1,.01,100,'')}<div class="row">${chk('Auto','@depthAuto')}${chk('Haze','@hazeOn')}${chk('Blur','@blurOn')}</div></div>`:''}`}).join('')}</div></div>
-  <div class="sec"><h3>Depth of field ${chk('','G.dof.on')}</h3>${rng('Focus at','G.dof.focus',0,1,.01,100,'')}${rng('Sharp range','G.dof.range',0,.8,.01,100,'')}${rng('Blur','G.dof.strength',0,24,.5,1,'px')}</div>
+   <span class="small mute">Order of depth also drives parallax. Set haze and blur per layer with the sliders above.</span></div></div>
+  <div class="sec"><h3>Auto blur (depth of field) ${chk('','G.dof.on')}</h3>${rng('Focus at','G.dof.focus',0,1,.01,100,'')}${rng('Sharp range','G.dof.range',0,.8,.01,100,'')}${rng('Blur','G.dof.strength',0,24,.5,1,'px')}</div>
   <div class="sec"><h3>Perspective ${chk('','G.persp.on')}</h3>${rng('Horizon','G.persp.horizon',0,1,.005,100,'%')}${rng('Vanishing X','G.persp.vpx',0,1,.005,100,'%')}${chk('Pieces shrink toward the horizon when dragged','G.persp.autoscale')}<span class="small mute">Drag the VP handle or the horizon line on the picture.</span></div>
   <div class="sec"><h3>Parallax preview</h3><div class="row"><button class="btn ${U.parallax&&!U.gyro?'on':''}" data-act="parallax">${U.parallax&&!U.gyro?'■ Stop':'▶ Drag to preview'}</button><button class="btn ${U.gyro?'on':''}" data-act="gyro">${U.gyro?'■ Stop tilt':'📱 Tilt phone'}</button></div>${rng('Amount','G.parallax.amount',0,120,1,1,'px')}<span class="small mute">Near pieces move more. Saved per piece as “parallax” in layout.json.</span></div>`}
 function pGuides(){return `<div class="sec"><h3>Composition guides</h3><div class="row">${chk('Thirds','U.guides.thirds')}${chk('Golden ratio','U.guides.golden')}${chk('Golden spiral','U.guides.spiral')}${U.guides.spiral?seg('U.guides.spiralO',[[0,'↘'],[1,'↙'],[2,'↗'],[3,'↖']]):''}${chk('Diagonals','U.guides.diag')}${chk('Centre','U.guides.center')}</div></div>
@@ -854,14 +875,14 @@ function lookThumbs(){const k=HIST.i+'|'+HIST.st.length;if(k===thumbKey)return;t
   if(U.mode==='light'&&!U.open)$('#tools').innerHTML=toolsHtml();else if(U.mode==='light')$('#tools').innerHTML=toolsHtml()},60)}
 
 /* =========================================================== dock */
-const MODES=[['arrange','ARRANGE'],['draw','DRAW'],['light','LIGHT'],['depth','DEPTH'],['check','CHECK']];
-const GRAB={arrange:'Swipe up for size, depth & layers',draw:'Swipe up for colours, notes & sketches',light:'Swipe up for shadows, rim light, fog & colour',depth:'Swipe up for haze, focus & perspective',check:'Swipe up for guides & checks'};
-function setMode(m){if(m===U.mode)return;if(U.mode==='draw'){cleanSketches();commit()}U.mode=m;U.eyedrop=false;if(m!=='depth'&&U.parallax&&!U.gyro){U.parallax=false;U.parV=0}if(m==='draw'&&U.draw.layer==='sketch'&&!activeSketch()){const s=sketches().pop();U.skUid=s?s.uid:null}saveUI();ui();req()}
+const MODES=[['arrange','ARRANGE'],['adjust','ADJUST'],['draw','DRAW'],['light','LIGHT'],['depth','DEPTH'],['check','CHECK']];
+const GRAB={adjust:'Pick a layer, slide · swipe up for more',arrange:'Swipe up for size, depth & layers',draw:'Swipe up for colours, notes & sketches',light:'Swipe up for shadows, rim light, fog & colour',depth:'Pick a layer, slide · swipe up for auto haze & perspective',check:'Swipe up for guides & checks'};
+function setMode(m){if(m===U.mode)return;if((m==='adjust'||m==='depth')&&!curPiece()&&D){const ps=pieces().filter(p=>!p.bg&&p.vis);if(ps.length)U.sel=[ps[ps.length-1].uid]}if(U.mode==='draw'){cleanSketches();commit()}U.mode=m;U.eyedrop=false;if(m!=='depth'&&U.parallax&&!U.gyro){U.parallax=false;U.parV=0}if(m==='draw'&&U.draw.layer==='sketch'&&!activeSketch()){const s=sketches().pop();U.skUid=s?s.uid:null}saveUI();ui();req()}
 function ui(){if(!D)return;const m=U.mode,draw=m==='draw';if(innerWidth>=900)U.open=true;
   const pill=$('#docPill');pill.className='gpill gl'+(draw?(U.draw.layer==='notes'?' note':' sk'):'');
   $('#docName').textContent=draw?(U.draw.layer==='notes'?'● Notes layer':`● Sketch: ${(activeSketch()&&(activeSketch().what||activeSketch().name))||'new'}`):D.name;
   $('#dock').classList.toggle('open',U.open);$('#grabTx').textContent=U.open?'Swipe down to hide':GRAB[m];
-  $('#head').innerHTML=headHtml();$('#tools').innerHTML=toolsHtml();
+  $('#tools').classList.toggle('stack',m==='adjust'||m==='depth');$('#head').innerHTML=headHtml();$('#tools').innerHTML=toolsHtml();{const st=$('#head .strip'),on=st&&st.querySelector('.sp.on');if(on)st.scrollLeft=on.offsetLeft-st.clientWidth/2+on.offsetWidth/2}
   if(U.open){const sc=$('#panel').scrollTop;$('#panelIn').innerHTML=panelHtml();$('#panel').scrollTop=sc}else $('#panelIn').innerHTML='';
   const tr=$('#modeTrack'),i=MODES.findIndex(x=>x[0]===m);tr.innerHTML=MODES.map(([k,l])=>`<button data-act="mode" data-v="${k}" class="${k===m?'on':''}" aria-pressed="${k===m}">${l}</button>`).join('');
   tr.style.transform=`translateX(${$('#modes').clientWidth/2-(i*92+46)}px)`;
@@ -871,7 +892,16 @@ function ui(){if(!D)return;const m=U.mode,draw=m==='draw';if(innerWidth>=900)U.o
   if(m==='light')lookThumbs();
   if(!U.open)requestAnimationFrame(()=>{const h=$('#dock').offsetHeight;if(Math.abs(h-(U.dockH||0))>2){U.dockH=h;req()}});
   req()}
+const shortName=n=>String(n).replace(/^sketch: /,'').slice(0,12);
+function stripHtml(){const cur=U.sel.length===1?U.sel[0]:null;return `<div class="strip">${pieces().slice().reverse().map(p=>`<button class="sp ${p.uid===cur?'on':''}" data-act="pick" data-v="${p.uid}"><span style="background-image:url(${thumbOf(p.img)})"></span><b>${esc(shortName(p.name))}</b></button>`).join('')}</div>`}
+function curPiece(){const it=U.sel.length===1?byUid(U.sel[0]):null;return it&&it.kind==='piece'?it:null}
+function aRow(label,key,val,min,max,o={}){return `<div class="ar"><span>${label}${o.auto?'<i>auto</i>':''}${o.sw||''}</span><input type="range" min="${min}" max="${max}" step="1" value="${Math.round(val)}" data-adj="${key}" aria-label="${esc(label)}"><input type="number" class="num" min="${min}" max="${max}" value="${Math.round(val)}" data-adj="${key}" inputmode="numeric" aria-label="${esc(label)} value"></div>`}
+function adjRows(it,keys){const a=adjOf(it),R={op:()=>aRow('Opacity','op',it.op*100,0,100),light:()=>aRow('Light / Dark','light',a.light*100,-100,100),sat:()=>aRow('Colour','sat',a.sat*100,-100,100),
+  tint:()=>aRow('Tint','tint',a.tint*100,0,100,{sw:`<button class="sw" data-act="palpick" data-path="@adj.tintColor" style="background:${a.tintColor}" aria-label="Tint colour"></button>`}),
+  haze:()=>aRow('Haze','haze',a.haze*100,0,100,{auto:a.hazeAuto}),blur:()=>aRow('Blur','blur',a.blur*100,0,100,{auto:a.blurAuto}),shadow:()=>aRow('Shadow','shadow',a.shadow*100,0,100)};
+  let h=keys.filter(k=>R[k]).map(k=>R[k]()).join('');if(keys.includes('fx'))h+=D.items.filter(f=>f.kind==='fx'&&(f.apply==='layers'||f.apply==='only')).map(f=>aRow(`${FX_ICON[f.type]} ${esc(f.name)}`,'fx:'+f.uid,fxAmt(f,it.uid)*100,0,100)).join('');return h}
 function headHtml(){const m=U.mode,s=sel(),one=s.length===1?s[0]:null;
+  if(m==='adjust'||m==='depth')return stripHtml();
   if(m==='arrange'){if(one&&one.kind==='piece')return `<span style="width:24px;height:24px;border-radius:6px;background:#0f0d16 center/contain no-repeat url(${thumbOf(one.img)})"></span><b>${esc(one.name)}</b><span class="small" style="color:rgba(255,255,255,.65)">· depth ${Math.round(depthOf(one)*100)} · ${Math.round(one.s*100)}%</span>`;
     if(one)return `<b>${esc(one.name)}</b><span class="small mute">effect</span><span style="flex:1"></span><button class="btn sm" data-act="openpanel">Edit</button>`;
     if(s.length>1)return `<b>${s.length} selected</b><span class="small mute">drag to move together</span>`;
@@ -880,6 +910,8 @@ function headHtml(){const m=U.mode,s=sel(),one=s.length===1?s[0]:null;
   if(m==='light'){const L=D.G.look;return L?`<b style="width:62px">${esc((LOOKS.find(x=>x[0]===L.n)||[])[1]||'')}</b><input type="range" id="lookS" min="0" max="1" step=".01" value="${L.s}" aria-label="Strength" style="flex:1;accent-color:#ffb547"><span class="small" id="lookV" style="width:36px;text-align:right">${Math.round(L.s*100)}%</span>`:`<span class="small" style="color:rgba(255,255,255,.75)">Pick a look like a filter · drag the ☀ on the picture</span>`}
   return ''}
 function toolsHtml(){const m=U.mode,s=sel(),ps=s.filter(i=>i.kind==='piece'),one=s.length===1?s[0]:null,G=D.G;
+  if(m==='adjust'||m==='depth'){const it=curPiece();if(!it)return `<span class="small" style="color:rgba(255,255,255,.75);padding:8px 0">Tap a layer above, or tap it on the picture.</span>`;
+    return m==='adjust'?adjRows(it,['op','light','sat','tint','haze','blur','shadow','fx']):adjRows(it,['haze','blur'])+`<div class="row" style="padding:4px 0"><button class="btn sm" data-act="autodist">Auto from distance (all layers)</button><button class="btn sm" data-act="adjauto">This layer: auto</button></div>`}
   if(m==='arrange'){let h=tl('multi','multi','Select many',{on:U.multi});
     if(!s.length)return h+tl('addimg','img','Add image')+tl('layersopen','layers','Layers')+tl('fit','fit','Fit view')+tl('resetall','reset','Reset all');
     if(ps.length)h+=tl('flipx','flip','Flip')+tl('flipy','flipv','Flip ↕');
@@ -897,7 +929,12 @@ function toolsHtml(){const m=U.mode,s=sel(),ps=s.filter(i=>i.kind==='piece'),one
     tl('squint','squint','Squint',{on:U.squint>0})+tl('tog','mirror','Flip view',{path:'U.flip',on:U.flip})+tl('tog','mini','Mini view',{path:'U.pip',on:U.pip})+tl('tog','orig','Original',{path:'U.ghost',on:U.ghost})+
     tl('tog','thirds','Thirds',{path:'U.guides.thirds',on:U.guides.thirds})+tl('tog','golden','Golden',{path:'U.guides.golden',on:U.guides.golden})+tl('tog','golden','Spiral',{path:'U.guides.spiral',on:U.guides.spiral})+tl('tog','safe','Safe area',{path:'U.guides.safe',on:U.guides.safe})+tl('tog','pin','Notes',{path:'U.showNotes',on:!U.notesHidden})}
   return ''}
-function panelHtml(){const m=U.mode;if(m==='arrange')return pLayers();if(m==='draw')return pDraw();if(m==='light')return pLight()+pColor();if(m==='depth')return pDepth();return pCheck()+pGuides()}
+function panelHtml(){const m=U.mode;if(m==='arrange')return pLayers();if(m==='adjust')return pAdjust();if(m==='draw')return pDraw();if(m==='light')return pLight()+pColor();if(m==='depth')return `<div class="sec"><div class="row" style="gap:12px">${[tl('tog','haze','Auto haze',{path:'G.haze.on',on:D.G.haze.on}),tl('tog','blur','Auto blur',{path:'G.dof.on',on:D.G.dof.on}),tl('tog','persp','Perspective',{path:'G.persp.on',on:D.G.persp.on}),tl('parallax','parallax','Parallax',{on:U.parallax&&!U.gyro}),tl('gyro','tilt','Tilt phone',{on:U.gyro})].join('')}</div></div>`+pDepth();return pCheck()+pGuides()}
+function pAdjust(){const it=curPiece(),fx=D.items.filter(f=>f.kind==='fx');
+  return `${it?`<div class="sec"><h3>${esc(it.name)}</h3><div class="row"><button class="btn sm" data-act="adjreset">Reset this layer</button><button class="btn sm" data-act="adjauto">Haze &amp; blur: auto</button><button class="btn sm" data-act="adjcopy">Copy to all layers</button></div></div>`:''}
+   <div class="sec"><h3>Effects on each layer</h3>${fx.length?fx.map(f=>{const per=f.apply==='layers'||f.apply==='only';return `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;min-width:0">${FX_ICON[f.type]} ${esc(f.name)}</span><div class="seg"><button data-act="fxmode" data-uid="${f.uid}" data-v="below" aria-pressed="${!per}">All below</button><button data-act="fxmode" data-uid="${f.uid}" data-v="layers" aria-pressed="${per}">Per layer</button></div></div>`}).join('')+'<span class="small mute">“Per layer” adds a slider for that effect above, so you set how much it shows on each layer.</span>':'<span class="small mute">No effects yet — pick a look in LIGHT or add Shade / Fog / Light.</span>'}</div>
+   <div class="sec"><h3>Colours</h3>${col('Haze (air)','G.haze.color')}${col('Shadow','G.shadow.color')}${rng('Haze fades colour','G.haze.desat',0,1,.01,100,'%')}</div>
+   <div class="sec"><button class="btn" data-act="autodist">Auto from distance (all layers)</button><span class="small mute">Fills Haze and Blur for every layer from how far back it sits (uses the Depth settings). Then fine-tune one by one.</span></div>`}
 function pDraw(){const N=notes();
   if(U.draw.layer==='notes')return `<div class="sec"><h3>Colour</h3><div class="row">${NOTE_COLS.map(c=>`<button aria-label="${c}" data-act="ncol" data-v="${c}" style="width:${U.draw.color===c?34:28}px;height:${U.draw.color===c?34:28}px;border-radius:50%;border:${U.draw.color===c?'3px solid #fff':'1px solid rgba(255,255,255,.3)'};background:${c}"></button>`).join('')}<span style="flex:1"></span>${col('Other','U.draw.color').replace('<div class="f"><span>Other</span>','<div class="cf">').replace('<span></span></div>','</div>')}</div>
     ${rng('Size','U.draw.size',1,40,1,1,'')}</div>
@@ -953,7 +990,13 @@ document.addEventListener('click',async e=>{if(swallowClick){swallowClick=false;
   const s=sel(),one=s.length===1?s[0]:null;
   switch(a){
     case 'mode':setMode(t.dataset.v);break;
-    case 'fxapply':if(one&&one.kind==='fx'){one.apply=t.dataset.v;if(one.apply==='only'&&!one.only)one.only=[];commit();ui();req()}break;
+    case 'fxapply':case 'fxmode':{const f=t.dataset.uid?byUid(t.dataset.uid):one;if(f&&f.kind==='fx'){const v=t.dataset.v==='only'?'layers':t.dataset.v;if(v==='layers'&&!f.per){f.per={};for(const p of pieces())f.per[p.uid]=f.only?(f.only.includes(p.uid)?1:0):1}f.apply=v;commit();ui();req()}break}
+    case 'pick':U.sel=[t.dataset.v];ui();req();break;
+    case 'adjreset':{const it=curPiece();if(it){it.adj={};it.op=1;it.shadow=false;commit();ui();req()}break}
+    case 'adjauto':{const it=curPiece();if(it&&it.adj){delete it.adj.haze;delete it.adj.blur;commit();ui();req()}break}
+    case 'adjcopy':{const it=curPiece();if(it){for(const p of pieces())if(p!==it&&!p.bg){p.adj={...(it.adj||{})};p.op=it.op}commit();ui();req();toast('Copied to all layers')}break}
+    case 'autodist':{const G=D.G;for(const p of pieces()){const d=depthOf(p);p.adj=p.adj||{};p.adj.haze=(p.bg&&!G.haze.bg)?0:Math.round(clamp(G.haze.density*Math.pow(d,1.15),0,1)*100)/100;
+      const off=Math.max(0,Math.abs(d-G.dof.focus)-G.dof.range);p.adj.blur=G.dof.on?Math.round(clamp(G.dof.strength*off/Math.max(.05,1-G.dof.range)/BLURMAX,0,1)*100)/100:0}commit();ui();req();toast('Haze and blur set from distance');break}
     case 'openpanel':U.open=true;ui();break;
     case 'layersopen':U.open=true;ui();break;
     case 'fit':U.zoom=1;U.panX=U.panY=0;req();break;
@@ -1025,7 +1068,16 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.ver){const 
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='lookS'&&D.G.look){applyLook(D.G.look.n,+t.value);$('#lookV').textContent=Math.round(t.value*100)+'%';req()}
   if(t.id==='skWhat'){const it=activeSketch();if(it){it.what=t.value;it.name='sketch: '+(t.value||'untitled');$('#docName').textContent='● Sketch: '+(t.value||'new');autosave()}}});
+function adjInput(t,final){const v=+t.value;if(t.value===''||isNaN(v))return;const box=t.closest('.ar');if(box)box.querySelectorAll('input').forEach(o=>{if(o!==t)o.value=v});
+  if(t.dataset.fxper){const f=sel()[0];if(f&&f.kind==='fx'){f.per=f.per||{};f.per[t.dataset.fxper]=clamp(v/100,0,1)}}
+  else{const it=curPiece();if(!it)return;const k=t.dataset.adj;it.adj=it.adj||{};
+    if(k==='op')it.op=clamp(v/100,0,1);else if(k.startsWith('fx:')){const f=byUid(k.slice(3));if(f){f.per=f.per||{};f.per[it.uid]=clamp(v/100,0,1)}}
+    else if(k==='light'||k==='sat')it.adj[k]=clamp(v/100,-1,1);else it.adj[k]=clamp(v/100,0,1);
+    if(final&&(k==='haze'||k==='blur')){const i=box&&box.querySelector('i');if(i)i.remove()}}
+  if(final)commit();req()}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.adj||t.dataset.fxper)adjInput(t,false)});
 document.addEventListener('change',e=>{if(e.target.id==='lookS'||e.target.id==='skWhat'){commit();thumbKey='';ui()}
+  if(e.target.dataset.adj||e.target.dataset.fxper)adjInput(e.target,true);
   const t=e.target;if(t.dataset.fxonly){const f=sel()[0];if(f&&f.kind==='fx'){const u=t.dataset.fxonly,l=new Set(f.only||[]);t.checked?l.add(u):l.delete(u);f.only=[...l];commit();req()}}
   if(t.dataset.dp){const it=byUid(t.dataset.dp);if(it&&t.value!==''){it.depth=clamp(+t.value/100,0,1);commit();ui();req()}}});
 document.addEventListener('click',e=>{if(e.target.matches('input[data-dp]'))e.stopPropagation()},true);
