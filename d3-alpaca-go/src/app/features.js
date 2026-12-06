@@ -116,7 +116,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     ...(journey ? [iw("./css/ranch-tools.css?v=d3-journey-13")] : []),
     ...(!demo ? [iw("./css/title.css?v=d3-journey-11")] : []),
     ...(journey ? [iw("./css/ui-language.css?v=d3-journey-12")] : []),
-    ...(original ? [iw("./css/original-onboarding.css?v=original-1")] : []),
+    ...(original ? [iw("./css/original-onboarding.css?v=original-4")] : []),
     iA(),
   ]);
   let r = M("div");

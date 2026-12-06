@@ -193,9 +193,19 @@ export function initialize() {
                       M(
                         "div",
                         "cp-time",
-                        `${vA}${tt.grow}s${Ja[gt] ? `<span>${xA}${pe(Ja[gt])}</span>` : ""}`,
+                        `${vA}${tt.grow}s${!i.original && Ja[gt] ? `<span>${xA}${pe(Ja[gt])}</span>` : ""}`,
                       ),
                     ),
+                    i.original &&
+                      D.append(
+                        M(
+                          "div",
+                          "cp-cost",
+                          Ja[gt]
+                            ? `${xA}${pe(Ja[gt])} / plot`
+                            : "Free to plant",
+                        ),
+                      ),
                     ot)
                   )
                     (D.append(
@@ -217,9 +227,19 @@ export function initialize() {
                   else {
                     let Nt = M("div", "cp-gives");
                     (uO(tt).forEach((Et) => Nt.append(M("div", "", Et))),
-                      (D.count = M("b", "cp-n")),
+                      (D.count = M(
+                        "b",
+                        i.original ? "cp-owned-value" : "cp-n",
+                      )),
                       fn(D.count, e.carrots[gt]),
-                      D.append(Nt, D.count),
+                      D.append(Nt),
+                      i.original
+                        ? (() => {
+                            const owned = M("div", "cp-n cp-owned");
+                            owned.append(M("span", "", "Owned: "), D.count);
+                            D.append(owned);
+                          })()
+                        : D.append(D.count),
                       D.classList.add("tap"),
                       D.addEventListener("pointerdown", (Et) => St(Et, D, gt)),
                       D.addEventListener("pointermove", (Et) => Ct(Et)),

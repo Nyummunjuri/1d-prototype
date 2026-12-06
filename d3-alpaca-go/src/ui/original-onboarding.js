@@ -1,5 +1,8 @@
 import { WHITE_GLOVE } from "./tutorial-guide.js";
 import { P } from "../vendor/three-runtime.js";
+import { careerStatus } from "../systems/career.js";
+import { TRAINING_DRILLS } from "../data/training.js";
+import { STAT_NAMES } from "../data/catalog.js";
 
 // A removable teaching layer over native controls. No alternate activity UI.
 export function createOriginalOnboarding(ctx) {
@@ -30,7 +33,8 @@ export function createOriginalOnboarding(ctx) {
     target = null,
     worldId = null,
     timer = 0,
-    guidedPlace = null;
+    guidedPlace = null,
+    trainingChoice = null;
   let nextAction = null;
   next.onclick = () => {
     nextAction?.();
@@ -256,6 +260,42 @@ export function createOriginalOnboarding(ctx) {
   };
   const back = (message) =>
     point(on("#feat .fx-back") || on('#bar [data-to="home"]'), message);
+  function teachTraining(first) {
+    const feed = on("#feat .tr-tired .fx-mini", "FEED");
+    if (feed) {
+      point(feed, "Training needs 20 Energy. Feed a carrot first.");
+      return;
+    }
+    const selected = on("#feat .tr-card.on");
+    if (first) {
+      if (!lessons.speedChosen || selected?.dataset.d !== "speed")
+        point(
+          on('#feat .tr-card[data-d="speed"]'),
+          "Start with Speed for the Debut. Tap Speed.",
+        );
+      else point(on("#feat .fx-dock"), "Speed is selected. Press TRAIN.");
+      return;
+    }
+    if (trainingChoice && selected?.dataset.d === trainingChoice) {
+      const drill = TRAINING_DRILLS.find((d) => d.id === trainingChoice);
+      point(
+        on("#feat .fx-dock"),
+        `${STAT_NAMES[drill.main]} selected. Press TRAIN when ready.`,
+      );
+      return;
+    }
+    const alpaca = st.herd.find((a) => a.id === st.career.who);
+    const status = careerStatus(alpaca);
+    const need = status.worst;
+    const drill =
+      need?.gap > 0 && TRAINING_DRILLS.find((d) => d.main === need.s);
+    if (drill)
+      point(
+        on(`#feat .tr-card[data-d="${drill.id}"]`),
+        `${status.cup.name}: raise ${need.name} to ${need.want}. Tap ${need.name}.`,
+      );
+    else clear();
+  }
   function render() {
     observe();
     markGates();
@@ -291,6 +331,10 @@ export function createOriginalOnboarding(ctx) {
           on("#race .p-style"),
           "Choose a running style, then press START.",
         );
+      return;
+    }
+    if (route === "train" && lessons.trainingStarted && on("#feat .tr-cards")) {
+      teachTraining(false);
       return;
     }
     let step = !lessons.fed
@@ -344,8 +388,7 @@ export function createOriginalOnboarding(ctx) {
       else if (route === "home") place("ring", "Tap the Training Ring.");
       else if (route === "herd")
         point(on("#feat .ah-act", "TRAIN"), "Open training for Clover.");
-      else if (route === "train")
-        point(on("#feat .fx-dock"), "Speed helps the Debut. Press TRAIN.");
+      else if (route === "train") teachTraining(true);
       else back("Clover is ready to train. Go back.");
     } else if (step === "plant" || step === "harvest") {
       if (route === "home")
@@ -359,18 +402,18 @@ export function createOriginalOnboarding(ctx) {
         if (step === "plant")
           point(
             on("#feat .fx-dock"),
-            "Drag Carrot to soil, or press PLANT. Basic seeds are free.",
+            "Carrot planting is free. Owned is your food stock.",
             { read: true },
           );
         else if (on("#feat .cp-w.ripe"))
           point(
             on("#feat .cp-w.ripe"),
-            "Pull the ripe carrots to collect them.",
+            "Pull ripe carrots to add them to Owned.",
           );
         else
           point(
             on("#feat .cp-w.grow"),
-            "Carrots are growing. Training continues too.",
+            "Harvest to increase Owned. Training continues too.",
             { read: true },
           );
       } else back("Go back to the ranch. The Carrot Patch is now ready.");
@@ -451,8 +494,9 @@ export function createOriginalOnboarding(ctx) {
     (event) => {
       if (!running || document.querySelector("#shield.on")) return;
       const food = event.target.closest("#feat .tg-card"),
-        style = event.target.closest("#race .p-style");
-      if (!food && !style) return;
+        style = event.target.closest("#race .p-style"),
+        training = event.target.closest("#feat .tr-card");
+      if (!food && !style && !training) return;
       // Qt stops bubbling. Capture the choice, then let the complete native
       // click dispatch finish; microtasks can run before the target handler.
       setTimeout(() => {
@@ -465,6 +509,15 @@ export function createOriginalOnboarding(ctx) {
           !food.classList.contains("none")
         ) {
           lessons.foodChosen = true;
+          changed = true;
+        }
+        if (
+          route === "train" &&
+          training?.isConnected &&
+          training.classList.contains("on")
+        ) {
+          trainingChoice = training.dataset.d;
+          if (trainingChoice === "speed") lessons.speedChosen = true;
           changed = true;
         }
         if (
@@ -501,6 +554,7 @@ export function createOriginalOnboarding(ctx) {
     routeChanged(nextRoute) {
       route = nextRoute;
       guidedPlace = null;
+      trainingChoice = null;
       clear();
       if (running) render();
     },

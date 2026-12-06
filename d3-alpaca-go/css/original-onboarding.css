@@ -1,4 +1,58 @@
-/* All additions are scoped to the tutorial. Native panels/buttons keep their CSS. */
+/* Original-mode teaching and labels; native panel art and controls are retained. */
+.original-play .cp-rail {
+  height: 228px;
+}
+.original-play .cp-owned {
+  top: 76px;
+  left: 12px;
+  padding: 0 8px;
+  font: 400 24px/28px Lilita;
+  white-space: nowrap;
+}
+.original-play .cp-owned-value {
+  font-weight: inherit;
+}
+.original-play .cp-owned-value.up {
+  color: #2b9a23;
+}
+.original-play .cp-time {
+  top: 76px;
+  left: auto;
+  right: 12px;
+  gap: 4px;
+  font-size: 24px;
+  line-height: 28px;
+}
+.original-play .cp-time svg {
+  width: 22px;
+  height: 26px;
+}
+.original-play .cp-cost {
+  position: absolute;
+  left: 12px;
+  right: 8px;
+  top: 106px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #a0660a;
+  font: 600 24px/28px Signika;
+  white-space: nowrap;
+}
+.original-play .cp-cost img {
+  width: 24px;
+  height: 24px;
+}
+.original-play .cp-gives {
+  top: 136px;
+  line-height: 28px;
+}
+.original-play .cp-card.lock .cp-cost {
+  color: #8d8984;
+}
+.original-play .cp-card.lock .cp-cost img {
+  filter: grayscale(1);
+}
 .original-play [data-og-locked] {
   opacity: 0.35;
   filter: grayscale(0.8);
