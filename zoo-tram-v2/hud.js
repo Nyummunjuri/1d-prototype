@@ -183,19 +183,32 @@ export function createHud({
       toggle(
         meter,
         "burn-warning",
-        id === "grill" && ["ready", "burnt"].includes(status),
+        id === "grill" && ["ready", "burnt", "flip"].includes(status),
       );
       fillScale(
         fill,
-        id === "grill" && status === "ready"
+        status === "flip"
+          ? 1 - game.burn / B.flipSeconds
+          : id === "grill" && status === "ready"
           ? 1 - game.burn / game.burnSeconds(game.grillFood)
           : status === "burnt"
             ? 1
             : progress / total,
       );
       prop(badge, "hidden", status === "empty");
+      // 2.9 · flip the corn / tap fast to chop
       const symbol =
-        status === "burnt" ? "trash" : status === "ready" ? "check" : "clock";
+        status === "burnt"
+          ? "trash"
+          : status === "ready"
+            ? "check"
+            : status === "flip"
+              ? "replay"
+              : status === "chop"
+                ? "bolt"
+                : "clock";
+      toggle(el, "needs-flip", status === "flip");
+      toggle(el, "needs-chop", status === "chop");
       html(badge, icon(symbol));
       attr(badge, "data-icon", symbol);
       // the cooking clock sweeps a coloured ring as the food cooks
@@ -320,8 +333,11 @@ export function createHud({
             : o.active
               ? o.food
               : "clock";
-      html(bubble, icon(symbol));
+      // 2.9 · a two-dish order shows the second dish as a small side bubble
+      const combo = o.active && o.reactionLeft <= 0 && o.extra;
+      html(bubble, icon(symbol) + (combo ? `<span class="combo-extra">${icon(o.extra)}</span>` : ""));
       attr(bubble, "data-food", symbol);
+      toggle(el, "combo", !!combo);
       prop(
         el,
         "hidden",
@@ -418,6 +434,11 @@ export function createHud({
       playing = game.mode === "playing";
     if (!live) return;
     prop($("extend-time"), "hidden", !game.canExtend);
+    // 2.9 · cookie jar (from day 7): glows when the animal here is free for a treat
+    prop($("cookie-jar"), "hidden", !game.cookiesUnlocked || game.mode !== "playing" || game.inPrep);
+    text($("cookie-left"), game.cookiesLeft);
+    toggle($("cookie-jar"), "can-treat", game.canTreat());
+    toggle($("cookie-jar"), "empty", !game.cookiesLeft);
     text($("extend-left"), live.adsLeft + " left today");
     // Food boxes ride as cars behind a tiny tram on the day track.
     const n = live.boxCount;

@@ -159,7 +159,7 @@ meta = new ZooMeta(game, savedMeta);
 game.meta = meta;
 rewardReveal = createRewardReveal({root,meta,save,sound});
 if (testMode && !new URLSearchParams(location.search).has("ftue"))
-  meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true };
+  meta.data.ftue = { started: true, cook: true, serve: true, move: true, start: true, flip: true, chop: true, cookie: true };
 const ftue = createFtue({ root, game, meta, sound });
 // 2.8.20 · Asset Studio packs: read assets/manifest.json once, never block start-up
 loadPackManifest().then(() => {
@@ -281,8 +281,8 @@ function notice(text) {
   clearTimeout(noticeTimeout);
   noticeTimeout = setTimeout(() => ($("notice").hidden = true), 2300);
 }
-function flyFood(food, source, station, slot) {
-  const from = view.project(
+function flyFood(food, source, station, slot, fromPoint) {
+  const from = fromPoint || view.project(
       view.anchors[source] || view.machineAnchors[source],
     ),
     to =
@@ -539,7 +539,40 @@ function select(food) {
   foodFeedback(game.selectIngredient(food), "hay");
 }
 function station(source) {
-  foodFeedback(game.useStation(source), source);
+  const result = game.useStation(source);
+  // 2.9 · flip the corn, tap-tap-tap to chop carrots
+  if (result === "flipped") {
+    sound.play("place", 0.3, 0, 1.4);
+    const p = view.project(view.anchors.grill);
+    floatEffect("replay", p.x, p.y - 0.04).classList.add("flip-pop");
+  }
+  if (result === "chop" || result === "chopped") {
+    sound.play("tap", 0.35, 0, 0.9 + game.chops * 0.08);
+    const el = $("binder");
+    el.classList.remove("chop-hit");
+    void el.offsetWidth;
+    el.classList.add("chop-hit");
+    if (result === "chopped") sound.play("place", 0.3, 0.05, 1.2);
+  }
+  foodFeedback(result, source);
+}
+function giveCookie() {
+  const r = game.treat();
+  if (!r.ok) {
+    shake($("cookie-jar"));
+    sound.play("busy", 0.3);
+    sync();
+    return;
+  }
+  sound.play("place", 0.3, 0, 1.3);
+  const a = root.getBoundingClientRect(),
+    b = $("cookie-jar").getBoundingClientRect();
+  flyFood("cookie", null, r.station, undefined, {
+    x: (b.left + b.width / 2 - a.left) / a.width,
+    y: (b.top + b.height / 2 - a.top) / a.height,
+  });
+  save();
+  sync();
 }
 function serve(slot) {
   foodFeedback(
@@ -704,6 +737,11 @@ function handleEvents(events) {
       const p = view.project(view.anchors[event.source]);
       floatEffect("check", p.x, p.y - 0.04);
     }
+    if (event.type === "flip") {
+      // the corn is half done: it hops and asks to be turned over
+      sound.play("tap", 0.4, 0, 1.6);
+      shake($("grill"));
+    }
     if (event.type === "burnt")
       notice("Food burnt! Tap it to clear the grill.");
     if (event.type === "prepEnd") notice("Prep over · the tram is leaving!");
@@ -719,6 +757,7 @@ function handleEvents(events) {
 for (const item of INGREDIENTS)
   $(item.id).addEventListener("click", () => tapIngredient(item));
 $("grill").addEventListener("click", () => station("grill"));
+$("cookie-jar").addEventListener("click", giveCookie);
 $("binder").addEventListener("click", () => station("binder"));
 $("blender").addEventListener("click", () => station("blender"));
 for (let i = 0; i < B.trays; i++)
@@ -1471,6 +1510,11 @@ try {
           drag: dragController.snapshot(),
           grill: game.grill,
           binder: game.binder,
+          flipped: game.flipped,
+          chops: game.chops,
+          cookiesLeft: game.cookiesLeft,
+          fever: !!game.fever,
+          gentle: !!game.gentle,
           grillFood: game.grillFood,
           binderFood: game.binderFood,
           pantry: game.pantry,
@@ -1578,6 +1622,21 @@ try {
         o.reactionLeft = 0;
         o.reaction = null;
         o.cooldown = 0;
+        sync();
+      },
+      idle(i, seconds = 30) {
+        const o = game.orders[i];
+        o.active = false;
+        o.feed = null;
+        o.reactionLeft = 0;
+        o.cooldown = seconds;
+        sync();
+      },
+      order(i, food, extra = null) {
+        const o = game.orders[i];
+        o.food = food;
+        o.extra = extra;
+        o.combo = !!extra;
         sync();
       },
       round(n) {

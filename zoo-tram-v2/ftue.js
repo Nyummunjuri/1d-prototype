@@ -10,6 +10,7 @@
 // The whole first day can't be lost (patience stops at "happy").
 //   7. Zoo map – tap Start for the next day
 import { icon } from "./icons.js";
+import { BALANCE as B } from "./balance.js";
 
 const HAND =
   '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 30V12a5 5 0 0 1 10 0v14l2-1a5 5 0 0 1 6 2l1 1a5 5 0 0 1 6 2l1 1a5 5 0 0 1 6 3v13c0 9-7 15-16 15h-4c-6 0-10-3-13-8l-9-15a5 5 0 0 1 8-6z" fill="#fff" stroke="#1f3b52" stroke-width="3" stroke-linejoin="round"/></svg>';
@@ -168,6 +169,8 @@ export function createFtue({ root, game, meta, sound }) {
     if (!o?.active) return null;
     const food = o.food,
       tray = game.plates.findIndex((f) => f === food);
+    if (game.grill === "flip" && game.grillFood === food) return $("grill");
+    if (game.binder === "chop" && game.binderFood === food) return $("binder");
     if (tray >= 0) return $("plate-" + tray);
     for (const key of ["grill", "binder", "blender"])
       if (game[key] === "ready" && (game[key + "Food"] === food || (food === "fish" && game[key + "Food"] === "fillet")))
@@ -289,6 +292,8 @@ export function createFtue({ root, game, meta, sound }) {
       if (game.round === 1) done.fever = true;
     }
     if (Object.keys(ALL).every((k) => done[k])) {
+      // 2.9 · new verbs later in the week get one ghost hand at the moment of need
+      if (game.mode === "playing" && !game.paused && teachLater(now)) return;
       if (target || game.hold) clear();
       return;
     }
@@ -312,6 +317,31 @@ export function createFtue({ root, game, meta, sound }) {
     pulse(null);
   }
 
+  // ---- 2.9 · first flip, first chop, first cookie ----------------------
+  let needSince = {};
+  function teachLater(now) {
+    const lessons = [
+      ["flip", game.grill === "flip", "grill", 1200],
+      ["chop", game.binder === "chop", "binder", 900],
+      ["cookie", game.canTreat?.(), "cookie-jar", 1500],
+    ];
+    for (const [key, need, id, wait] of lessons) {
+      if (done[key]) continue;
+      if (!need) {
+        // the player did it: the grill flipped, the board finished, a cookie went out
+        const used = game.cookiesUnlocked && game.cookiesLeft < B.cookies.perDay;
+        if (key === "cookie" ? used : needSince[key]) done[key] = true;
+        needSince[key] = 0;
+        continue;
+      }
+      needSince[key] ||= now;
+      if (now - needSince[key] < wait) continue;
+      pulse($(id));
+      show($(id), 0);
+      return true;
+    }
+    return false;
+  }
   // ---- 3. first meal: slow motion + camera punch-in ---------------------
   function onServe(result) {
     if (done.hero || result?.kind !== "served") return;

@@ -1222,3 +1222,24 @@
 .ftue-fever-badge svg{width:30px;height:30px}.ftue-fever-badge b{font:900 22px/1 inherit}
 @keyframes ftue-badge{to{transform:translateX(-50%) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.ftue-edge,.ftue-fever-frame,.ftue-fever-badge{animation:none}.ftue-hero #scene{transform:none}}
+
+/* 2.9 · week-one verbs: flip the corn, chop carrots, two-dish orders, cookie jar */
+#grill.needs-flip .action-badge{animation:flip-badge .5s ease-in-out infinite alternate;background:#fff3c4;box-shadow:0 0 0 3px #ffb45c,0 0 14px #ff8a1f}
+@keyframes flip-badge{to{transform:translateY(-6px) rotate(180deg) scale(1.15)}}
+#binder.needs-chop .action-badge{animation:chop-badge .35s ease-in-out infinite alternate;background:#fff3c4;box-shadow:0 0 0 3px #ffb45c}
+@keyframes chop-badge{to{transform:scale(1.2)}}
+#binder.chop-hit{animation:chop-hit .14s ease-out}
+@keyframes chop-hit{50%{transform:translate(-50%,-50%) scale(.94)}}
+.float-effect.flip-pop svg{animation:flip-spin .5s ease-out}
+@keyframes flip-spin{from{transform:rotate(-180deg) scale(.6)}}
+.order.combo .bubble{overflow:visible}
+.order .combo-extra{position:absolute;right:-28%;top:-22%;width:52%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:2px solid #fff8e7;background:linear-gradient(155deg,#fffef4,#ffebc6);box-shadow:0 2px 0 #ead1a4,0 0 0 2px #ffb45c}
+.order .combo-extra svg{width:78%!important;height:78%!important}
+.order.combo .bubble::before{content:"+";position:absolute;right:-6%;top:6%;font:900 4cqw/1 inherit;color:#c75a00;text-shadow:0 1px #fff}
+#cookie-jar{position:absolute;right:4%;bottom:12%;z-index:6;width:13cqw;height:13cqw;min-width:46px;min-height:46px;padding:0;border:3px solid #fff;border-radius:50%;background:linear-gradient(#ffe7c2,#f5c58a);box-shadow:0 3px 0 #c98a4a;display:grid;place-items:center}
+#cookie-jar[hidden]{display:none}
+#cookie-jar>span svg{width:9cqw;height:9cqw;min-width:32px;min-height:32px}
+#cookie-jar b{position:absolute;right:-6px;top:-6px;min-width:20px;padding:0 5px;border-radius:99px;background:#1f4b68;color:#fff;font:900 12px/20px inherit}
+#cookie-jar.can-treat{animation:jar-glow .9s ease-in-out infinite alternate}
+@keyframes jar-glow{to{box-shadow:0 3px 0 #c98a4a,0 0 0 5px #ffd25a88,0 0 18px #ffb45c}}
+#cookie-jar.empty{filter:grayscale(1);opacity:.6}

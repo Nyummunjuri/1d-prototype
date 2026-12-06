@@ -126,6 +126,13 @@ Object.assign(shapes, {
   race:
     '<path d="M14 6v54" stroke="#6d4f36" stroke-width="5" stroke-linecap="round"/><path d="M16 8h38v26H16Z" fill="#fff"/><path d="M16 8h9.5v6.5H16Zm19 0h9.5v6.5H35Zm-9.5 6.5H35V21h-9.5Zm19 0H54V21h-9.5ZM16 21h9.5v6.5H16Zm19 0h9.5v6.5H35Zm-9.5 6.5H35V34h-9.5Zm19 0H54V34h-9.5Z" fill="#2e3d4a"/>',
 });
+// 2.9 · week-one dishes (clay webp art; these vectors are the fallback)
+Object.assign(shapes, {
+  "raw-corn": '<ellipse cx="34" cy="32" rx="22" ry="11" transform="rotate(-25 34 32)" fill="#ffd23f"/><path d="M10 44q2-14 14-12-6 8-14 12Z" fill="#7cc95b"/>',
+  corn: '<ellipse cx="34" cy="32" rx="22" ry="11" transform="rotate(-25 34 32)" fill="#f2a93a"/><circle cx="30" cy="34" r="3" fill="#8a4a1f"/><circle cx="40" cy="28" r="3" fill="#8a4a1f"/><path d="M10 44q2-14 14-12-6 8-14 12Z" fill="#7cc95b"/>',
+  "raw-carrot": '<path d="M20 14 46 52 28 20Z" fill="#ff8a2a"/><path d="M20 14l-4-10m4 10 6-9m-6 9-9-3" stroke="#5fbf45" stroke-width="4" stroke-linecap="round"/>',
+  carrot: '<path d="M18 36h28l-4 20H22Z" fill="#7fc8f8"/><path d="M24 36V12m8 24V8m8 28V12" stroke="#ff8a2a" stroke-width="6" stroke-linecap="round"/>',
+});
 export const ICON_NAMES = Object.keys(shapes);
 export const EVENT_ART = {festival:'party',family:'heart',rush:'bolt',night:'star'};
 export const BOOST_ART = {snack:'cookie',broom:'broom',bell:'bell',turbo:'fire'};

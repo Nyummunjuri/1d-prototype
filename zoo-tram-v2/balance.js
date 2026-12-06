@@ -23,16 +23,21 @@ export const BALANCE = Object.freeze({
     night: { name: "Night zoo", symbol: "🏮", detail: "Lantern night · shows pay ×2 · giant chest", show: 2 },
   },
   // New dishes arrive one per day in the first week.
-  menuDay: { chicken: 2, smoothie: 3 },
+  menuDay: { chicken: 2, smoothie: 3, corn: 4, carrot: 5 },
   diets: [
     ["steak", "chicken"],
     ["hay"],
-    ["leaves", "smoothie"],
+    ["leaves", "smoothie", "carrot"],
     ["vegetables", "smoothie"],
     ["salad"],
-    ["fish", "chicken", "smoothie"],
+    ["fish", "chicken", "smoothie", "corn"],
   ],
-  burn: { default: 7, chicken: 4.5 },
+  burn: { default: 7, chicken: 4.5, corn: 5 },
+  // 2.9 · week-one verbs
+  flipSeconds: 4.5, // corn waits this long for a flip before it burns
+  chopTaps: 5, // taps on the board to chop carrots
+  combo: { day: 6, chance: 0.45, patience: 1.6 }, // Saturday: two dishes in one order
+  cookies: { day: 7, perDay: 3, coins: 10 }, // Sunday: a treat makes an idle animal show off
   travelSeconds: 0.6,
   burnSeconds: 7,
   spawnDelay: 0.22,
@@ -46,6 +51,8 @@ export const BALANCE = Object.freeze({
     vegetables: 1.55,
     salad: 1.8,
     hay: 0,
+    corn: 2.6,
+    carrot: 1,
   },
   foodPrices: {
     steak: 12,
@@ -57,6 +64,8 @@ export const BALANCE = Object.freeze({
     vegetables: 10,
     salad: 11,
     hay: 6,
+    corn: 14,
+    carrot: 12,
   },
   patience: [24, 21, 18, 20],
   concurrency: [1, 2, 3, 2],

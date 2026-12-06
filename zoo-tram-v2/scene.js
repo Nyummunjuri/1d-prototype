@@ -1589,6 +1589,52 @@ export function foodModel(type, raw = false) {
     g.userData.meatParts = parts;
     return g;
   }
+  // 2.9 · corn: one cob, kernels darken on the grill; flips over halfway
+  if (type === "corn" || type === "raw-corn") {
+    const cob = new THREE.Group();
+    g.add(cob);
+    const isRaw = type === "raw-corn" || raw;
+    const body = ball(cob, isRaw ? 0xffd23f : 0xf2a93a, 0, 0.16, 0, 0.42, 0.14, 0.14);
+    const rows = [];
+    for (let k = -3; k <= 3; k++)
+      rows.push(ball(cob, isRaw ? 0xffe066 : 0xffbf4a, k * 0.1, 0.27, 0, 0.05, 0.03, 0.1));
+    for (const [z, r] of [[0.1, 0.5], [-0.1, -0.5]]) {
+      const husk = ball(cob, 0x7cc95b, -0.42, 0.16, z, 0.2, 0.05, 0.08);
+      husk.rotation.y = r;
+    }
+    g.userData.palette = { raw: 0xffd23f, ready: 0xf2a93a, burnt: 0x3a2f26 };
+    g.userData.meatParts = [body];
+    g.userData.cob = cob;
+    return g;
+  }
+  // 2.9 · carrots: two whole carrots on the board turn into sticks as you chop
+  if (type === "carrot" || type === "raw-carrot") {
+    const whole = new THREE.Group(),
+      sticks = new THREE.Group();
+    g.add(whole, sticks);
+    for (const [x, z, r] of [[-0.06, -0.09, 0.2], [0.05, 0.1, -0.15]]) {
+      const c = mesh(whole, new THREE.ConeGeometry(0.085, 0.62, 12), mat(0xff8a2a), x, 0.1, z);
+      c.rotation.z = Math.PI / 2;
+      c.rotation.y = r;
+      ball(whole, 0x5fbf45, x - 0.33, 0.12, z + r * 0.15, 0.09, 0.04, 0.06);
+    }
+    for (let k = 0; k < 6; k++) {
+      const st = box(sticks, k % 2 ? 0xef6b16 : 0xff8a2a, ((k % 3) - 1) * 0.12, 0.08 + Math.floor(k / 3) * 0.06, (Math.floor(k / 3) - 0.5) * 0.14, 0.06, 0.06, 0.28, 0.02);
+      st.rotation.y = 0.3 + k * 0.25;
+    }
+    const chopped = type === "carrot" && !raw;
+    whole.visible = !chopped;
+    sticks.visible = chopped;
+    g.userData.carrot = { whole, sticks };
+    return g;
+  }
+  if (type === "cookie") {
+    const c = cylinder(g, 0xd99a55, 0, 0.1, 0, 0.2, 0.2, 0.07, 20);
+    c.rotation.x = 0.25;
+    for (const [x, z] of [[-0.08, 0.04], [0.07, -0.05], [0.02, 0.09], [-0.03, -0.1]])
+      ball(g, 0x5a3420, x, 0.15, z, 0.03, 0.015, 0.03);
+    return g;
+  }
   if (type === "fruit") {
     // Smoothie ingredients: an apple, a banana and berries in a little pile.
     ball(g, 0xf0524f, -0.13, 0.14, 0.02, 0.15, 0.14, 0.15);
@@ -2480,6 +2526,8 @@ export async function createScene(canvas) {
     "fruit-source": new THREE.Vector3(),
     hay: new THREE.Vector3(1.1, 1.75, 5.3),
     "fish-source": new THREE.Vector3(),
+    "corn-source": new THREE.Vector3(),
+    "carrot-source": new THREE.Vector3(),
     "vegetables-source": new THREE.Vector3(),
     "salad-source": new THREE.Vector3(),
     "plate-0": plateAnchors[0],
@@ -2520,7 +2568,9 @@ export async function createScene(canvas) {
     grillKey = "steak",
     binderKey = "leaves",
     rawKey = "steak",
-    produceKey = "leaves";
+    produceKey = "leaves",
+    lastChops = -1,
+    chopAt = -9;
   let trackLength = 19.36,
     centers = Array(6).fill(0);
   const wrapTrack = (v) =>
@@ -3342,6 +3392,14 @@ export async function createScene(canvas) {
     if (steak.userData.marks)
       steak.userData.marks.visible =
         state.grill === "ready" || state.grill === "burnt";
+    if (steak.userData.cob) {
+      // waiting for a flip: the cob hops; once flipped it lies the other way up
+      const cob = steak.userData.cob,
+        want = state.flipped || state.grill === "ready" || state.grill === "burnt" ? Math.PI : 0;
+      cob.rotation.x += (want - cob.rotation.x) * (1 - Math.exp(-dt * 14));
+      cob.position.y = state.grill === "flip" ? Math.abs(Math.sin(time * 9)) * 0.08 : 0;
+      cob.position.y += Math.abs(Math.sin(cob.rotation.x)) * 0.25;
+    }
     if (gf === "fish" && steak.userData.fishVariants) {
       const parts = steak.userData.fishVariants;
       parts.raw.visible = state.grill !== "ready" && state.grill !== "burnt";
@@ -3360,9 +3418,27 @@ export async function createScene(canvas) {
       state.binder === "cooking" ? Math.sin(time * 8) * 0.1 : 0;
     if (bundle.userData.tie)
       bundle.userData.tie.visible = state.binder === "ready";
+    if (bundle.userData.carrot) {
+      const c = bundle.userData.carrot,
+        done = state.binder === "ready";
+      c.whole.visible = !done;
+      c.sticks.visible = done || (state.chops || 0) > 0;
+      c.whole.scale.x = 1 - Math.min(0.7, (state.chops || 0) * 0.14);
+      c.sticks.children.forEach((st, k) => (st.visible = done || k < (state.chops || 0)));
+    }
+    if (state.binder === "chop") {
+      // each tap drops the knife once
+      if (state.chops !== lastChops) chopAt = time;
+      lastChops = state.chops;
+    } else lastChops = -1;
+    const chopAge = time - chopAt;
     knife.visible =
-      state.binder === "cooking" && ["vegetables", "fillet"].includes(bf);
-    knife.position.y = Math.abs(Math.sin(time * 10)) * 0.12;
+      (state.binder === "cooking" && ["vegetables", "fillet"].includes(bf)) ||
+      state.binder === "chop";
+    knife.position.y =
+      state.binder === "chop"
+        ? 0.14 - Math.max(0, 1 - chopAge * 7) * 0.14
+        : Math.abs(Math.sin(time * 10)) * 0.12;
     spoon.visible = state.binder === "cooking" && bf === "salad";
     // Blender: jug fills while blending, a finished cup waits beside it.
     const blending = state.blender === "cooking";

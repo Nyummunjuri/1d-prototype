@@ -152,6 +152,22 @@ export const FOODS = {
     price: 0,
     method: "Prep → grill",
   },
+  corn: {
+    name: "Grilled corn",
+    raw: "raw-corn",
+    station: "grill",
+    seconds: 2.6,
+    price: 14,
+    method: "Grill · flip halfway",
+  },
+  carrot: {
+    name: "Carrot sticks",
+    raw: "raw-carrot",
+    station: "binder",
+    seconds: 1,
+    price: 12,
+    method: "Chop · tap fast",
+  },
   fish: {
     name: "Grilled fish skewer",
     raw: "fish",
@@ -389,12 +405,20 @@ export class ZooGame {
       waterDuration: 0,
       stats: freshStats(),
       tried: [],
+      extra: null,
+      bank: 0,
+      combo: false,
     }));
     // 2.7 LiveOps: Chef Rat, school trip, ad extension.
     this.extended = false;
     this.overtime = false;
     this.rat = null;
     this.schoolTrip = false;
+    // 2.9 · week-one verbs
+    this.cookiesLeft = round >= B.cookies.day ? B.cookies.perDay : 0;
+    this.flipped = false;
+    this.chops = 0;
+    this.comboShown = false;
     this.meta?.live?.onRoundStart(this);
     this.fillOrders();
   }
@@ -423,6 +447,21 @@ export class ZooGame {
       o.animalIndex = (o.animalIndex + 1) % o.animalCount;
       o.food = this.chooseOrderFood(index);
       if (!o.tried.includes(o.food)) o.tried.push(o.food);
+      // 2.9 · from Saturday, some animals order two dishes at once
+      o.extra = null;
+      o.bank = 0;
+      o.combo = false;
+      const sides = this.dietFor(index).filter((f) => f !== o.food && f !== "hay");
+      if (
+        this.round >= B.combo.day &&
+        sides.length &&
+        !this.fever &&
+        this.random() < (this.round === B.combo.day && !this.comboShown ? 1 : B.combo.chance)
+      ) {
+        o.extra = sides[Math.floor(this.random() * sides.length)];
+        o.combo = true;
+        this.comboShown = true;
+      }
       o.serial = (o.serial || 0) + 1;
       o.active = true;
       o.patience = o.maxPatience;
@@ -486,16 +525,37 @@ export class ZooGame {
       this.discard(key);
       return { ok: true, kind: "discarded", source: key };
     }
+    // 2.9 · corn waits on the grill for a flip; carrots need quick taps
+    if (this[key] === "flip") {
+      this[key] = "cooking";
+      this.flipped = true;
+      this.burn = 0;
+      return "flipped";
+    }
+    if (this[key] === "chop") {
+      this.chops++;
+      this.bind = (this.chops / B.chopTaps) * this.foodSeconds("carrot");
+      if (this.chops >= B.chopTaps) {
+        this.binder = "ready";
+        this.meta?.record("cooked");
+        return "chopped";
+      }
+      return "chop";
+    }
     if (this[key] === "cooking") return "waiting";
     if (!this.held || ingredientTarget(this.held) !== key) return "ingredient";
     if (this.held === "fish") this.held = "fillet";
     const food = this.held;
     this.start();
     this.held = null;
-    this[key] = "cooking";
+    this[key] = food === "carrot" ? "chop" : "cooking";
     this[key + "Food"] = food;
     this[STATIONS[key]] = 0;
-    if (key === "grill") this.burn = 0;
+    if (key === "grill") this.burn = 0, this.flipped = false;
+    if (food === "carrot") {
+      this.chops = 0;
+      return "chop";
+    }
     return "cooking";
   }
   dropIngredient(food, target) {
@@ -591,8 +651,15 @@ export class ZooGame {
     if ((!o.active || food !== o.food) && this.ratWants(food))
       return this.feedRat(food);
     if (!o.active) return { ok: false, reason: "waiting" };
-    if (food !== o.food) return { ok: false, reason: "wrong" };
+    if (food !== o.food && food !== o.extra) return { ok: false, reason: "wrong" };
     this.start();
+    if (o.extra) {
+      // first half of a two-dish order: bank its price, keep waiting for the other
+      if (food === o.food) o.food = o.extra;
+      o.extra = null;
+      o.bank = FOODS[food].price;
+      return { ok: true, kind: "served", partial: true, food, station: this.station, reward: 0, mood: null };
+    }
     let mood = moodFor(o.patience / o.maxPatience);
     const waterIssue = hasPond(this.station)
       ? o.waterClean < B.care.pondMoodThreshold
@@ -606,7 +673,7 @@ export class ZooGame {
       reward = Math.max(
         1,
         Math.round(
-          (FOODS[food].price * multiplier + tip) *
+          ((FOODS[food].price + (o.bank || 0)) * multiplier + tip) *
             attendance *
             population *
             (B.events[this.event]?.coins || 1) *
@@ -632,6 +699,8 @@ export class ZooGame {
     live?.addPaws(paws);
     const candy = this.schoolTrip ? live?.dropCandy(this.station) || 0 : 0;
     o.active = false;
+    o.bank = 0;
+    o.combo = false;
     this.react(o, mood, this.station);
     o.cooldown = Math.max(
       o.reactionDuration + 0.12,
@@ -775,6 +844,40 @@ export class ZooGame {
     const slot = this.plate(food);
     this.start();
     return { ok: true, kind: "stored", source: "food-box", slot, food, box: kind };
+  }
+  // ---- 2.9 · cookie treats: an idle animal shows off (3 a day from day 7) ----
+  get cookiesUnlocked() {
+    return this.round >= B.cookies.day;
+  }
+  canTreat(station = this.station) {
+    const o = this.orders[station];
+    return (
+      this.cookiesUnlocked &&
+      this.active &&
+      !this.inPrep &&
+      this.travel === 0 &&
+      this.cookiesLeft > 0 &&
+      !!o?.animalCount &&
+      !o.active &&
+      !o.feed &&
+      !(o.reactionLeft > 0)
+    );
+  }
+  treat() {
+    if (!this.canTreat()) return { ok: false, reason: this.cookiesLeft > 0 ? "busy" : "empty" };
+    const o = this.orders[this.station];
+    this.start();
+    this.cookiesLeft--;
+    const reward = Math.round(B.cookies.coins * (B.events[this.event]?.show || 1));
+    this.coins += reward;
+    this.earned += reward;
+    this.totalEarned += reward;
+    this.meta?.record("coins", reward);
+    this.meta?.record("shows");
+    this.react(o, "show", this.station);
+    o.cooldown = Math.max(o.cooldown, o.reactionDuration + 0.12);
+    o.feed = { food: "cookie", reward, multiplier: 3, tip: 0, mood: "show", station: this.station, celebrated: false, bites: 0, treat: true };
+    return { ok: true, kind: "treat", reward, station: this.station };
   }
   // ---- school trip lollipops stay until you tap them ----
   collectCandy(station = this.station) {
@@ -980,6 +1083,27 @@ export class ZooGame {
   }
   stationStep(step, events) {
     for (const [station, timer] of Object.entries(STATIONS)) {
+      if (
+        station === "grill" &&
+        this.grill === "cooking" &&
+        this.grillFood === "corn" &&
+        !this.flipped &&
+        this.cook + step >= this.foodSeconds("corn") / 2
+      ) {
+        this.grill = "flip";
+        this.cook = this.foodSeconds("corn") / 2;
+        this.burn = 0;
+        events.push({ type: "flip", source: "grill" });
+        continue;
+      }
+      if (station === "grill" && this.grill === "flip") {
+        this.burn += step;
+        if (this.burn >= B.flipSeconds) {
+          this.grill = "burnt";
+          events.push({ type: "burnt", source: "grill" });
+        }
+        continue;
+      }
       if (this[station] === "cooking") {
         this[timer] += step;
         if (this[timer] + 1e-8 >= this.foodSeconds(this[station + "Food"])) {
@@ -1150,9 +1274,15 @@ export class ZooGame {
         );
         if (o.active) {
           // 2.8.23 · the first day can't be lost: patience stops at "happy"
-          o.patience = Math.max(this.gentle ? o.maxPatience * 0.32 : 0, o.patience - step);
+          o.patience = Math.max(
+            this.gentle ? o.maxPatience * 0.32 : 0,
+            o.patience - step / (o.combo ? B.combo.patience : 1),
+          );
           if (o.patience < 1e-8) {
             o.active = false;
+            o.extra = null;
+            o.bank = 0;
+            o.combo = false;
             o.patience = 0;
             o.cooldown = 2;
             o.stats.missed++;
