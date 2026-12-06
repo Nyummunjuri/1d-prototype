@@ -548,9 +548,29 @@ export function createFtue({ root, game, meta, sound }) {
     clear();
     quickTourAt = performance.now() + 1000;
   }
+  // 2.9.7 · New Game: a fresh zoo replays the whole first day, tour included
+  function restart() {
+    for (const k of Object.keys(done)) delete done[k];
+    done.started = true;
+    clear();
+    endFever();
+    tour = null;
+    tourWaitFrom = 0;
+    quickTourAt = 0;
+    fishAt = null;
+    moveSince = 0;
+    moveFrom = null;
+    moveCalled = false;
+    heroAt = 0;
+    mapSince = 0;
+    game.tourOffset = game.tourLift = 0;
+    blocker.hidden = true;
+    root.classList.remove("ftue-tour", "ftue-hero");
+  }
   return {
     update,
     nextDay,
+    restart,
     onServe,
     get active() {
       return !!tour || (!!target && !hand.hidden);

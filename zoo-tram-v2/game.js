@@ -684,12 +684,13 @@ function reset() {
   metaModal = null;
   game.meta = null;
   game.reset();
-  // 2.9.6 · keep the tutorial progress object: the tutorial holds on to it,
-  // and now it is saved with the new zoo instead of being dropped
+  // 2.9.7 · the tutorial holds on to its progress object: carry it into the new zoo
+  // (so it is saved) and start it over, so New Game replays the tour and lessons
   const ftueDone = meta?.data.ftue;
   meta = new ZooMeta(game);
   if (ftueDone) meta.data.ftue = ftueDone;
   game.meta = meta;
+  if (!testMode || new URLSearchParams(location.search).has("ftue")) ftue.restart();
   rewardReveal = createRewardReveal({root,meta,save,sound});
   game.dayStart.daily = structuredClone(meta.data.daily);
   shopOpen = false;
