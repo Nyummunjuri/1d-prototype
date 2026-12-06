@@ -5,7 +5,7 @@ import { RANCH_VIEW, FEED_VIEW } from "./ranch-camera.js";
 import { createRanchArrival } from "./ranch-arrival.js";
 
 // Uses the original ranch, ring path and crops. No separate tutorial world.
-export function createJourneyStage(ctx) {
+export function createJourneyStage(ctx, onArrived = () => {}) {
   const { S, st, session: game } = ctx;
   let zone = null,
     selectedId = null,
@@ -16,6 +16,7 @@ export function createJourneyStage(ctx) {
   const point = new P();
   let trainingEffects;
   let arrival;
+  let handoff;
   let previousDrift;
   const clearTraining = () => {
     if (!trainingEffects) return;
@@ -42,6 +43,9 @@ export function createJourneyStage(ctx) {
     },
     get arriving() {
       return !!arrival;
+    },
+    get moving() {
+      return !!handoff;
     },
     startArrival(options) {
       if (arrival) return;
@@ -78,9 +82,11 @@ export function createJourneyStage(ctx) {
     },
     set(next, sidePanel = false, tools = false) {
       const a = game.selected();
+      const priorId = selectedId;
       S.ownedCoats = new Set(st.herd.map((member) => member.coat));
       const key = `${next}:${sidePanel}:${tools}`;
       if (key !== zone) {
+        handoff = null;
         arrival?.dispose();
         arrival = null;
         clearTraining();
@@ -135,16 +141,27 @@ export function createJourneyStage(ctx) {
       }
       if (selectedId !== a.id) {
         clearTraining();
-        S.clearCast();
         const position =
           next === "ring"
             ? [6.45, -5.35]
             : next === "farm"
               ? [1.6, 0.6]
               : [-1.14, 1.66];
-        actor = S.put(a.coat, ...position, 0.55, {
-          scale: a.foal ? 0.82 : 1.14,
-        });
+        if (priorId && priorId !== a.id && actor && next !== "arrival") {
+          handoff = {
+            t: 0,
+            old: actor,
+            from: actor.root.position.clone(),
+            member: a,
+            position,
+            entered: false,
+          };
+        } else {
+          S.clearCast();
+          actor = S.put(a.coat, ...position, 0.55, {
+            scale: a.foal ? 0.82 : 1.14,
+          });
+        }
         selectedId = a.id;
         resetActor();
       }
@@ -160,8 +177,42 @@ export function createJourneyStage(ctx) {
       frame = callback;
       frameOff = S.onFrame((delta) => {
         arrival?.update(delta);
+        if (handoff) {
+          const h = handoff;
+          h.t += delta;
+          if (h.t < 0.8) {
+            h.old.root.position.x = h.from.x - (h.t / 0.8) * 3;
+            h.old.root.rotation.y = -Math.PI / 2;
+            h.old.set({ speed: 1, walk: 0 });
+          } else {
+            if (!h.entered) {
+              S.clearCast();
+              actor = S.put(
+                h.member.coat,
+                h.position[0] - 4,
+                h.position[1],
+                Math.PI / 2,
+                { scale: h.member.foal ? 0.82 : 1.14 },
+              );
+              h.entered = true;
+            }
+            const p = Math.min(1, (h.t - 0.8) / 1.2);
+            actor.root.position.x = h.position[0] - 4 * (1 - p);
+            actor.set({ speed: p < 1 ? 1 : 0, walk: 0 });
+            if (p === 1) {
+              actor.root.rotation.y = 0.55;
+              handoff = null;
+              onArrived();
+            }
+          }
+        }
         const training = st.training;
-        if (zone?.startsWith("ring:") && training && actor) {
+        if (
+          !handoff &&
+          zone?.startsWith("ring:") &&
+          training?.who === game.selected().id &&
+          actor
+        ) {
           const drill = Uu(training.item),
             time = Math.max(0, (game.now() - training.start) / 1000);
           if (trainingEffects?.item !== training.item) {
@@ -219,6 +270,7 @@ export function createJourneyStage(ctx) {
       });
     },
     leave() {
+      handoff = null;
       S.drift = previousDrift ?? 1;
       arrival?.dispose();
       arrival = null;

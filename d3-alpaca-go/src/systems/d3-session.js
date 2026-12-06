@@ -40,6 +40,7 @@ import {
 import { Gi } from "../race/simulation.js";
 import { encodeSave, writeSave } from "../state/persistence.js";
 import { GA as CARE_ACTIONS, HA, wM } from "../ui/screens/care.js";
+import { ensureLearning, recordLearning } from "./ranch-learning.js";
 
 export function createD3Session(ctx, storage, key, loadInfo = {}) {
   const st = ctx.st,
@@ -56,6 +57,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
   const now = () =>
     (d.lastNow = Math.max(d.lastNow || 0, gameDate().getTime()));
   const previousVisit = d.lastSeen;
+  ensureLearning(st);
   ensureContent(st, now());
   if (loadInfo.state && now() - previousVisit >= 4 * 3600000)
     d.content.returned = {
@@ -112,6 +114,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     const value = change();
     if (value === false) return false;
     event(name, data);
+    recordLearning(st, name, data);
     save();
     notify();
     return value ?? true;

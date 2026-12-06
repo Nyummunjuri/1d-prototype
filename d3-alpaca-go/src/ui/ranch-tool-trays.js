@@ -28,6 +28,8 @@ export function renderRanchTools(view, ui) {
     run,
     feed,
     care,
+    chooseCare,
+    careTool,
     feedTarget,
     addDragFeed,
     farmPlots,
@@ -71,18 +73,22 @@ export function renderRanchTools(view, ui) {
       ),
     );
   } else if (view === "care") {
-    title.textContent = `Care for ${a.name} · rub to pet`;
+    title.textContent = `${a.name} · ${careTool === "brush" ? "stroke the coat with your brush" : "rub to pet"}`;
     petTarget();
     for (const option of CARE_ACTIONS) {
       const left = game.careRemaining(option.id);
-      item(
+      const tool = item(
         `care-${option.id}`,
         option.icon,
         option.id === "treat" ? "Give juice" : option.name,
         `+${option.hearts} Bond · ${left} left${option.carrot != null ? " · 1 carrot" : ""}`,
-        () => care(option.id),
+        () => chooseCare(option.id),
         !left || (option.carrot != null && !st.carrots[option.carrot]),
       );
+      if (option.id !== "treat") {
+        tool.setAttribute("aria-pressed", String(careTool === option.id));
+        tool.classList.toggle("selected", careTool === option.id);
+      }
     }
   } else if (view === "farm") {
     const index = st.d3.crop,
@@ -126,7 +132,10 @@ export function renderRanchTools(view, ui) {
     } else
       for (const drill of game.drills()) {
         const plan = game.trainingInfo(drill.id);
-        item(
+        const need = game
+          .preparation()
+          ?.needs.find((n) => n.stat === drill.main && n.have < n.want);
+        const action = item(
           `train-${drill.id}`,
           `train-${drill.id}`,
           `Train ${STAT_NAMES[drill.main]}`,
@@ -134,6 +143,14 @@ export function renderRanchTools(view, ui) {
           () => run(() => game.train(drill.id)),
           a.retired || a.energy < 0.2,
         );
+        if (need) {
+          action.classList.add("d3-recommended-drill");
+          action
+            .querySelector("span")
+            .prepend(
+              area("d3-drill-target", `Next cup · ${need.have} / ${need.want}`),
+            );
+        }
       }
     if (a.energy < 0.2)
       footer.append(
@@ -141,8 +158,6 @@ export function renderRanchTools(view, ui) {
       );
   }
   footer.append(
-    button("tool-details", "ui:nav-home", "Details", () =>
-      goView(`${view}-details`),
-    ),
+    button("tool-details", "info", "Details", () => goView(`${view}-details`)),
   );
 }

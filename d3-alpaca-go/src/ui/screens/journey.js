@@ -17,6 +17,14 @@ import { SAVE_KEY } from "../../state/persistence.js";
 import { createCompanionFeedback } from "../companion-feedback.js";
 import { bindFeedingGesture } from "../feeding-gesture.js";
 import { bindRanchCamera } from "../../scenes/ranch-camera.js";
+import { bindCareGesture } from "../care-gesture.js";
+import { createRaceLesson } from "../race-onboarding.js";
+import {
+  renderObjective,
+  renderHerdSwitcher,
+  teachRanchContext,
+  RANCH_SYMBOLS,
+} from "../ranch-guidance.js";
 import {
   TOOL_VIEWS,
   createToolTray,
@@ -71,12 +79,13 @@ export function createJourneyScreen(ctx) {
   let panelOpen = false,
     panelFooter,
     renderedView;
-  const stage = createJourneyStage(ctx),
+  const stage = createJourneyStage(ctx, () => render()),
     guide = createTutorialGuide(root),
     feedback = createCompanionFeedback(ctx, stage, () => render());
   let feedPick = 0;
   let foodBindings = [];
   let cameraDispose;
+  let careTool = "pet";
   let anchors = [],
     guidedRipe = false;
   let petCount = 0,
@@ -89,7 +98,13 @@ export function createJourneyScreen(ctx) {
     el.setAttribute("aria-label", label);
     el.disabled = !!options.disabled;
     el.innerHTML =
-      icon === "flag" ? flag : icon === "arrow" ? arrow : pic(icon);
+      icon === "flag"
+        ? flag
+        : icon === "arrow"
+          ? arrow
+          : RANCH_SYMBOLS[icon]
+            ? `<b class="d3-symbol" aria-hidden="true">${RANCH_SYMBOLS[icon]}</b>`
+            : pic(icon);
     const image = el.querySelector("img");
     if (image) bindArtImage(image, icon);
     if (!options.silent) {
@@ -107,7 +122,7 @@ export function createJourneyScreen(ctx) {
     return el;
   };
   const run = (fn) => {
-    if (feedback.busy) return false;
+    if (feedback.busy || stage.moving) return false;
     const result = fn();
     if (result === false) {
       dt.no?.();
@@ -138,6 +153,7 @@ export function createJourneyScreen(ctx) {
     goView,
     run,
     startRace,
+    chooseCare,
   });
   const closePanel = () => {
     stage.cancelArrival();
@@ -161,18 +177,31 @@ export function createJourneyScreen(ctx) {
     else goView(goal.view);
   };
   const feed = (index) => {
-    if (feedback.busy) return false;
+    if (feedback.busy || stage.moving) return false;
     feedPick = index;
     guide.clear();
     return feedback.feed(index, () => game.feed(index));
   };
   const care = (kind = "pet") => {
-    if (feedback.busy) return false;
+    if (feedback.busy || stage.moving) return false;
     guide.clear();
     return feedback.care(
       CARE_ACTIONS.find((a) => a.id === kind),
       () => game.care(kind),
     );
+  };
+  const chooseCare = (kind) => {
+    if (kind === "treat") return care(kind);
+    if (feedback.busy || stage.moving) return;
+    careTool = kind;
+    if (view !== "care") goView("care");
+    else render();
+  };
+  const selectAlpaca = (id) => {
+    if (feedback.busy || stage.moving) return;
+    foodBindings.splice(0).forEach((dispose) => dispose());
+    petCount = 0;
+    game.select(id);
   };
   const showPresentation = () => {
     const pending = pendingPresentation(ctx);
@@ -319,42 +348,43 @@ export function createJourneyScreen(ctx) {
     return el;
   }
   function petTarget() {
-    let distance = 0,
-      previous = null;
-    const rub = () => {
-      if (feedback.busy || !game.careRemaining("pet")) return;
-      petCount++;
-      actor?.set({ joy: 0.6 });
-      if (petCount >= 3) {
-        petCount = 0;
-        care();
-      } else
-        root
-          .querySelectorAll(".d3-hearts span")
-          .forEach((el, i) => el.classList.toggle("lit", i < petCount));
-    };
-    const el = animalButton(rub);
-    el.setAttribute("aria-label", `Rub ${game.selected().name} to pet`);
-    el.onpointerdown = (e) => {
-      if (!feedback.busy) {
-        previous = { x: e.clientX, y: e.clientY };
-        distance = 0;
-        el.setPointerCapture(e.pointerId);
-      }
-    };
-    el.onpointermove = (e) => {
-      if (!previous) return;
-      distance += Math.hypot(e.clientX - previous.x, e.clientY - previous.y);
-      previous = { x: e.clientX, y: e.clientY };
-      if (distance >= 40) {
-        distance = 0;
-        rub();
-      }
-    };
-    el.onpointerup = el.onpointercancel = () => {
-      previous = null;
-      distance = 0;
-    };
+    const tool = game.ftue ? "pet" : careTool;
+    const el = animalButton(() => {});
+    el.setAttribute(
+      "aria-label",
+      `${tool === "brush" ? "Brush" : "Rub"} ${game.selected().name}`,
+    );
+    const meter = area(
+      "d3-care-strokes",
+      `<span>${tool === "brush" ? "Brush the coat" : "Rub to pet"}</span><div><i></i></div>`,
+    );
+    root.append(meter);
+    pin(
+      meter,
+      () => {
+        const p = stage.mouth();
+        return { ...p, y: p.y + 170 };
+      },
+      360,
+      65,
+    );
+    foodBindings.push(
+      bindCareGesture({
+        target: el,
+        tool,
+        allowed: () =>
+          !feedback.busy && !stage.moving && game.careRemaining(tool) > 0,
+        complete: () => care(tool),
+        progress: (value) => {
+          meter.querySelector("i").style.width = `${value * 100}%`;
+          root
+            .querySelectorAll(".d3-hearts span")
+            .forEach((heart, i) =>
+              heart.classList.toggle("lit", i < value * 3),
+            );
+        },
+      }),
+    );
     return el;
   }
   function worldActions() {
@@ -369,7 +399,15 @@ export function createJourneyScreen(ctx) {
       "train-menu": () => [7.34, 0, -5.85, 6, 6, 0.4],
       "quick-shear": () => [-6.04, 0, -1.43, 2.7, 2.4, 2.4],
     };
-    const worldAction = (id, icon, label, point, open, offset = 0) => {
+    const worldAction = (
+      id,
+      icon,
+      label,
+      point,
+      open,
+      offset = 0,
+      offsetX = 0,
+    ) => {
       const el = button(id, icon, label, open, {
         className: "d3-world-marker",
       });
@@ -409,15 +447,50 @@ export function createJourneyScreen(ctx) {
         });
       });
       const size = Math.max(106, 44 / ctx.k);
-      pin(
-        el,
-        () => {
-          const p = point();
-          return { ...p, y: p.y + offset };
-        },
-        size,
-        size,
-      );
+      const bubblePoint = () => {
+        const p = point(),
+          result = { ...p, x: p.x + offsetX, y: p.y + offset };
+        const rootBox = root.getBoundingClientRect();
+        for (const obstacle of root.querySelectorAll(
+          ".d3-objective,.d3-herd-switcher",
+        )) {
+          const b = obstacle.getBoundingClientRect(),
+            left = (b.left - rootBox.left) / ctx.k,
+            right = (b.right - rootBox.left) / ctx.k,
+            top = (b.top - rootBox.top) / ctx.k,
+            bottom = (b.bottom - rootBox.top) / ctx.k;
+          if (
+            result.x + size / 2 > left &&
+            result.x - size / 2 < right &&
+            result.y + size / 2 > top &&
+            result.y - size / 2 < bottom
+          )
+            result.y = bottom + size / 2 + 16;
+        }
+        return result;
+      };
+      {
+        const stem = area("d3-bubble-stem");
+        root.append(stem);
+        let lastStem = "";
+        anchors.push(() => {
+          const p = point(),
+            b = bubblePoint(),
+            dx = b.x - p.x,
+            dy = b.y - p.y;
+          stem.hidden = p.z < -1 || p.z > 1;
+          const key = [p.x, p.y, dx, dy].map((n) => n.toFixed(1)).join(",");
+          if (lastStem === key) return;
+          lastStem = key;
+          Object.assign(stem.style, {
+            left: `${p.x}px`,
+            top: `${p.y}px`,
+            width: `${Math.max(0, Math.hypot(dx, dy) - size / 2)}px`,
+            transform: `rotate(${Math.atan2(dy, dx)}rad)`,
+          });
+        });
+      }
+      pin(el, bubblePoint, size, size);
     };
     const focus = view.replace(/-details$/, "");
     if (!panelOpen || ["feed", "care"].includes(focus)) {
@@ -428,7 +501,8 @@ export function createJourneyScreen(ctx) {
           game.selected().name,
           () => stage.mouth(),
           () => goView("care"),
-          -80,
+          -110,
+          0,
         );
       if (focus !== "feed" || !panelOpen)
         worldAction(
@@ -437,7 +511,8 @@ export function createJourneyScreen(ctx) {
           "Feed",
           () => stage.project(-0.44, 0.3, 1.93),
           () => goView("feed"),
-          70,
+          -65,
+          110,
         );
     }
     if (!panelOpen) {
@@ -472,7 +547,7 @@ export function createJourneyScreen(ctx) {
     if (!spec) return;
     ctx.race.stand(profile);
     Ns(spec);
-    const silent = game.ftue;
+    const silent = game.ftue || !d.learning.lessons.racePlan;
     const isShowcase = d.target === "showcase";
     ctx.afterRace = () => {
       ctx.afterRace = null;
@@ -491,22 +566,9 @@ export function createJourneyScreen(ctx) {
   }
   function startRaceOverlay() {
     stopRaceOverlay();
-    raceGuide = createTutorialGuide(document.getElementById("ui"));
-    let previous = "";
+    raceGuide = createRaceLesson(ctx, game);
     raceTimer = setInterval(() => {
-      const state = ctx.race.state;
       raceGuide.update();
-      if (state === previous) return;
-      previous = state;
-      raceGuide.clear();
-      const target = document.querySelector(
-        state === "prep"
-          ? "#race .p-start"
-          : state === "result"
-            ? "#race .r-result .p-back"
-            : "#no-tutorial-target",
-      );
-      if (target) raceGuide.show(target);
     }, 150);
   }
   function feedTarget() {
@@ -622,7 +684,9 @@ export function createJourneyScreen(ctx) {
         ),
       );
       const el = petTarget();
-      const pet = button("care-pet", "hand", "Pet · +1 Bond", () => care());
+      const pet = button("care-pet", "hand", "Pet · rub Clover", () =>
+        hint(el, "Give Clover a gentle rub.", { gesture: "rub" }),
+      );
       panel.append(pet);
       hint(el, "Give Clover a gentle rub.", { gesture: "rub" });
     } else if (step === "train") {
@@ -978,7 +1042,7 @@ export function createJourneyScreen(ctx) {
           `care-${option.id}`,
           option.icon,
           `${option.id === "treat" ? "Give carrot juice" : option.name} · +${option.hearts} Bond · ${left} left today`,
-          () => care(option.id),
+          () => chooseCare(option.id),
           {
             disabled:
               !left || (option.carrot != null && st.carrots[option.carrot] < 1),
@@ -1267,7 +1331,7 @@ export function createJourneyScreen(ctx) {
           `select-${member.id}`,
           `cut-${member.cut || member.coat}`,
           `${member.name} · G${member.generation || 1}${member.retired ? " · Parent" : ""}`,
-          () => run(() => game.select(member.id)),
+          () => selectAlpaca(member.id),
           { className: member.id === a.id ? "selected" : "" },
         ),
       );
@@ -1578,6 +1642,8 @@ export function createJourneyScreen(ctx) {
             ...contentUI(),
             feed,
             care,
+            chooseCare,
+            careTool,
             feedTarget,
             addDragFeed,
             farmPlots,
@@ -1619,7 +1685,7 @@ export function createJourneyScreen(ctx) {
         );
         const reopen = button(
           "open-plan",
-          "flag",
+          "info",
           d.introPaused && d.ftue !== "done"
             ? "Continue introduction"
             : "Ranch details",
@@ -1628,23 +1694,24 @@ export function createJourneyScreen(ctx) {
         );
         reopen.classList.add("d3-open-plan");
         const returned = d.content.returned && !d.content.returned.seen;
-        const goalButton = button(
-          "next-goal",
-          "flag",
-          returned ? "Welcome back · see your ranch" : goal.title,
-          returned ? () => goView("plan") : followGoal,
-          {
-            className: "d3-world-goal",
-          },
-        );
         const reset = button(
           "reset-camera",
-          "ui:nav-home",
+          "camera",
           "Farm view",
           () => stage.resetCamera(),
           { className: "d3-reset-camera" },
         );
-        root.append(reopen, goalButton, reset);
+        root.append(reopen, reset);
+        if (returned)
+          root.append(
+            button(
+              "return-summary",
+              "info",
+              "Welcome back",
+              () => goView("plan"),
+              { className: "d3-return-summary" },
+            ),
+          );
         if (!d.cameraHintSeen) {
           const tip = area(
             "d3-camera-tip",
@@ -1663,6 +1730,19 @@ export function createJourneyScreen(ctx) {
         }
       }
     }
+    root.classList.toggle("d3-alpaca-moving", stage.moving);
+    if (!game.ftue && !game.blocked) {
+      if (!panelOpen || TOOL_VIEWS.includes(view)) {
+        renderObjective({
+          ...contentUI(),
+          root,
+          followGoal,
+          compact: panelOpen,
+        });
+        renderHerdSwitcher({ ...contentUI(), root, select: selectAlpaca });
+      }
+      teachRanchContext({ view, st, root, guide, careTool });
+    }
     if (game.error) root.append(area("d3-save-warning", escape(game.error)));
     updateTimers();
     updateAnchors();
@@ -1679,6 +1759,7 @@ export function createJourneyScreen(ctx) {
         active = true;
         ctx.post.flash.a = 0;
         stage.enter((delta) => {
+          actor = stage.actor;
           feedback.update(delta);
           updateAnchors();
         });
