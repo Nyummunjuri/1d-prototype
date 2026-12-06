@@ -35,6 +35,8 @@ import {
 
 // Camera offset at the top of the day-start tour (added to the play camera).
 const TOUR_CAM = { y: 1.0, z: -4.0, lookY: 0.4, lookZ: -4.0 };
+// Small push toward the counter during cooking lessons (~6 % closer).
+const FOCUS_CAM = { y: -0.35, z: -0.55, lookY: 0.1, lookZ: 0.9 };
 const palette = {
   cream: 0xffedcc,
   wood: 0xc39159,
@@ -584,7 +586,8 @@ function reactiveGrass(parent, width) {
   return { update };
 }
 let crowdRound = null,
-  crowdStart = 0;
+  crowdStart = 0,
+  feverAt = 0;
 // 2.8.11 · where a visitor is in their visit, from the day clock.
 // Returns a sideways offset from their spot, whether they are walking, and
 // the age of the arrival wave (or -1).
@@ -1086,14 +1089,18 @@ function gallery(parent, index, width) {
   batchStatic(lanterns);
   const visitors = [],
     baseCount = index === 0 ? 6 : 7,
-    count = baseCount + 3;
+    // 2.9.8 · base row + 3 festival extras + fever extras: the fever doubles the crowd
+    count = baseCount * 2;
   for (let j = 0; j < count; j++) {
     const v = visitor(j + index * 2);
-    v.userData.festivalOnly = j >= baseCount;
-    const point = arcPoint(
-      ((j % baseCount) / (baseCount - 1) - 0.5) * (width - 0.65),
-      back - (j >= baseCount ? 1.2 : (j % 2) * 0.27),
-    );
+    v.userData.festivalOnly = j >= baseCount && j < baseCount + 3;
+    v.userData.feverOnly = j >= baseCount + 3;
+    const point = v.userData.feverOnly
+      ? arcPoint((((j % baseCount) + 0.5) / baseCount - 0.5) * (width - 0.65), back + 0.3)
+      : arcPoint(
+          ((j % baseCount) / (baseCount - 1) - 0.5) * (width - 0.65),
+          back - (j >= baseCount ? 1.2 : (j % 2) * 0.27),
+        );
     v.position.set(point.x, 0.58, point.z);
     v.scale.setScalar(j % 3 === 1 ? 0.72 : 0.9);
     v.userData.homeX = v.position.x;
@@ -2342,6 +2349,8 @@ export async function createScene(canvas) {
   ball(spoon, 0xcb9f65, 0.1, 0.11, 0, 0.09, 0.035, 0.13);
   // Blender: glass jug on a mint base. The jug fills and the blade spins while blending.
   const blender = new THREE.Group();
+  // 2.9.8 · kept out of the kitchen batch so it can be hidden before smoothie day
+  blender.userData.dynamic = true;
   blender.position.set(1.08, 1.5, 6.95);
   blender.scale.set(0.62, 0.62, 1.24);
   kitchen.add(blender);
@@ -2592,6 +2601,7 @@ export async function createScene(canvas) {
     invalidated = true;
   });
   let mapBlend = 0,
+    focusBlend = 0,
     park = null;
   const overview = new THREE.Group();
   overview.visible = false;
@@ -2705,6 +2715,8 @@ export async function createScene(canvas) {
       crowdStart = time;
     }
     const crowdClock = time > 0 ? time - crowdStart : 999;
+    if (state.fever && !feverAt) feverAt = time;
+    else if (!state.fever) feverAt = 0;
     // Sunday night zoo: dim the sun, deepen the sky; restore on every other day.
     const night = state.event === "night" && state.mode !== "upgrades";
     if (night !== nightMode) {
@@ -3281,12 +3293,14 @@ export async function createScene(canvas) {
         v.userData.exitAge = flee
           ? (v.userData.exitAge || 0) + (state.active ? dt : 0)
           : 0;
+        const extraDay =
+          state.festival || event === "family" || state.schoolTrip || event === "rush",
+          // 2.9.8 · fever extras stroll in when the fever starts
+          feverGuest = state.fever && (v.userData.feverOnly || (v.userData.festivalOnly && !extraDay));
         v.visible =
-          (!v.userData.festivalOnly ||
-            state.festival ||
-            event === "family" ||
-            state.schoolTrip ||
-            event === "rush") &&
+          (v.userData.feverOnly
+            ? !!state.fever
+            : !v.userData.festivalOnly || extraDay || !!state.fever) &&
           (!flee || v.userData.exitAge < 1.2);
         if (v.userData.cap) {
           v.userData.cap.visible = !!state.schoolTrip;
@@ -3298,7 +3312,7 @@ export async function createScene(canvas) {
         // 2.8.11 · a living crowd: everyone walks in when the day opens and
         // gives a little "hey!" wave; later people drift off to another cage
         // and someone new strolls in from the other side.
-        const crowd = flee ? null : crowdWalk(crowdClock, i, j);
+        const crowd = flee ? null : crowdWalk(feverGuest && time > 0 ? time - feverAt : crowdClock, i, j);
         v.position.x =
           v.userData.homeX +
           (flee ? v.userData.exitAge * (j % 2 ? 1 : -1) * 1.7 : crowd.dx);
@@ -3448,6 +3462,8 @@ export async function createScene(canvas) {
     spoon.visible = state.binder === "cooking" && bf === "salad";
     // Blender: jug fills while blending, a finished cup waits beside it.
     const blending = state.blender === "cooking";
+    // 2.9.8 · the blender only stands on the counter once smoothies are on the menu
+    blender.visible = state.servable ? state.servable("smoothie") || state.blender !== "empty" : true;
     blade.rotation.y = blending ? time * 40 : blade.rotation.y;
     blendFill.visible = state.blender !== "empty" && dragSource !== "blender";
     blendFill.scale.y = blending
@@ -3555,7 +3571,17 @@ export async function createScene(canvas) {
       rise = lift * lift * (3 - 2 * lift);
     camera.position.y += rise * TOUR_CAM.y;
     camera.position.z += rise * TOUR_CAM.z;
-    camera.lookAt(0, 1.15 * (1 - mapBlend) + rise * TOUR_CAM.lookY, 0.25 * mapBlend + rise * TOUR_CAM.lookZ);
+    // 2.9.8 · tutorial focus: a gentle push toward the counter while a cooking step is shown
+    focusBlend += ((state.focusZoom ? 1 : 0) - focusBlend) * (1 - Math.exp(-dt * 3));
+    if (focusBlend < 0.001) focusBlend = 0;
+    const push = focusBlend * (1 - mapBlend) * (1 - rise);
+    camera.position.y += push * FOCUS_CAM.y;
+    camera.position.z += push * FOCUS_CAM.z;
+    camera.lookAt(
+      0,
+      1.15 * (1 - mapBlend) + rise * TOUR_CAM.lookY + push * FOCUS_CAM.lookY,
+      0.25 * mapBlend + rise * TOUR_CAM.lookZ + push * FOCUS_CAM.lookZ,
+    );
     if (overview.visible) park.faceHeads(camera);
     scene.updateMatrixWorld();
     if (gameplay.visible) {

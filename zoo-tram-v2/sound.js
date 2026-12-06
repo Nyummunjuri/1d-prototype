@@ -94,6 +94,32 @@ export class ZooSound {
     this.played.push(name);
     if (this.played.length > 48) this.played.shift();
   }
+  // 2.9.8 · clock tick for the last seconds of a day, synthesised (no file)
+  tick(volume = 0.25, tock = false) {
+    if (this.muted || !this.context || this.context.state !== "running") return;
+    const c = this.context,
+      now = c.currentTime,
+      osc = c.createOscillator(),
+      body = c.createOscillator(),
+      gain = c.createGain();
+    osc.type = "square";
+    osc.frequency.value = tock ? 1500 : 1900;
+    body.type = "sine";
+    body.frequency.value = tock ? 620 : 760;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    osc.connect(gain);
+    body.connect(gain);
+    gain.connect(c.destination);
+    osc.start(now);
+    body.start(now);
+    osc.stop(now + 0.07);
+    body.stop(now + 0.07);
+    body.onended = () => gain.disconnect();
+    this.played.push("tick");
+    if (this.played.length > 48) this.played.shift();
+  }
   reward(mood, station, near = true) {
     const attenuation = near ? 1 : 0.2,
       count = mood === "show" ? 3 : mood === "happy" ? 2 : 1;

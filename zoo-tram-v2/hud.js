@@ -434,6 +434,7 @@ export function createHud({
       playing = game.mode === "playing";
     if (!live) return;
     prop($("extend-time"), "hidden", !game.canExtend);
+    prop($("blender"), "hidden", !(game.servable("smoothie") || game.blender !== "empty"));
     // 2.9 · cookie jar (from day 7): glows when the animal here is free for a treat
     prop($("cookie-jar"), "hidden", !game.cookiesUnlocked || game.mode !== "playing" || game.inPrep);
     text($("cookie-left"), game.cookiesLeft);

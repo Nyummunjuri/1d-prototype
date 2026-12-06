@@ -587,6 +587,21 @@ function visit(index) {
   if (FOODS[food].station) game.chooseFood(food);
   sync();
 }
+// 2.9.8 · the last 10 seconds of every day tick like a clock, faster and faster
+let nextTick = 0,
+  tickTock = false;
+function clockTicks(now) {
+  const t = game.time;
+  if (game.mode !== "playing" || !game.active || !game.started || game.inPrep || game.hold || game.paused || t > 10 || t <= 0) {
+    nextTick = 0;
+    return;
+  }
+  if (now < nextTick) return;
+  tickTock = !tickTock;
+  sound.tick(0.16 + (1 - t / 10) * 0.12, tickTock);
+  // 1 tick/s at 10 s left, about 4/s in the final second
+  nextTick = now + 1000 * (0.25 + 0.75 * (t / 10));
+}
 function pause() {
   if (game.ended) return;
   dragController?.cancel();
@@ -1457,6 +1472,7 @@ try {
       const dt = realDt * ftue.timeScale;
       if (game.active) clock += dt;
       handleEvents(game.tick(dt));
+      clockTicks(now);
       flushReactions();
       sound.updateMusic(!game.paused);
       const rendered = view.update(dt, reducedMotion ? 0 : clock, game);
@@ -1714,6 +1730,7 @@ try {
       if (meta.data.chestAds) meta.data.chestAds.used = 0;
     }],
     ["time", "+1:00 day time", () => game.mode === "playing" && (game.time += 60)],
+    ["fever", "Fever now", () => game.mode === "playing" && !game.fever && ftue.fever()],
     ["end", "End day now", () => {
       if (game.mode !== "playing") return;
       game.prep = 0;

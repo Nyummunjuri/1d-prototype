@@ -1,7 +1,7 @@
 // 2.8.23 · First day as a short, text-free show (about a minute):
-//   1. Tour    – the camera lifts and the tram glides one loop past every cage,
-//                each animal calls out, then it settles back at the lion (tap speeds it up)
-// 2.9.5 · every later day opens with the same tour, quick (~2–3 s): today's cages at a glance
+//   1. Level preview – the camera lifts and the tram glides one loop past every cage
+//                (no sounds), then settles back at the lion (tap speeds it up)
+// 2.9.5 · every later day opens with the same preview, quick (~2–3 s): today's cages at a glance
 //   2. Cook    – a ghost hand taps the raw steak; the clock waits
 //   3. Serve   – tap the grill; the first meal is a slow-motion hero moment
 //   4. Move    – the screen dims around the arrow, that side glows and the next
@@ -28,6 +28,8 @@ const SOURCE = {
   hay: "hay",
   smoothie: "fruit-source",
   vegetables: "vegetables-source",
+  corn: "corn-source",
+  carrot: "carrot-source",
   salad: "salad-source",
 };
 const FEVER_SECONDS = 15;
@@ -35,13 +37,22 @@ const IDLE_HINT_MS = 3500;
 
 export function createFtue({ root, game, meta, sound }) {
   const done = (meta.data.ftue ??= {});
-  const ALL = { tour: true, hero: true, cook: true, serve: true, move: true, fish: true, fever: true, start: true };
+  const ALL = { tour: true, hero: true, cook: true, serve: true, move: true, fever: true, start: true };
   // players who already got going skip the tutorial
   if (!done.started && (game.nextDay > 1 || game.round > 1 || game.stars > 0)) Object.assign(done, ALL);
   // saves from before 2.8.23 that finished the old steps skip the new beats too
   if (done.cook && done.serve && done.move) Object.assign(done, { tour: true, hero: true, fever: true });
-  // 2.9.6 · saves that already played past day 1 skip the fish lesson
-  if (done.start && done.fish === undefined) done.fish = true;
+  // 2.9.8 · every dish is taught step by step the first time an animal orders it.
+  // Saves from before: dishes already on their menu count as learned.
+  if (!done.dishes) {
+    done.dishes = { steak: true };
+    if (done.fish) done.dishes.fish = true;
+    if (done.start)
+      for (const f of ["fish", "leaves", "hay", "chicken", "smoothie", "corn", "carrot"])
+        if ((B.menuDay[f] || 1) < game.nextDay) done.dishes[f] = true;
+    if (done.start && game.nextDay > B.combo.day) done.dishes.combo = true;
+  }
+  delete done.fish;
   done.started = true;
 
   const make = (cls, html = "") => {
@@ -57,7 +68,11 @@ export function createFtue({ root, game, meta, sound }) {
     edge = make("ftue-edge"),
     blocker = make("ftue-blocker"),
     badge = make("ftue-fever-badge", `${icon("coin")}<b>×2</b>`),
-    frame = make("ftue-fever-frame");
+    frame = make("ftue-fever-frame"),
+    feverPop = make("fever-pop", "<b>FEVER!</b><span>×2</span>"),
+    // 2.9.8 · focus: the screen dims (navy, 30%) except a sharp hole over what to press
+    mask = make("ftue-mask", '<i class="ftue-hole"></i>');
+  const hole = mask.firstChild;
 
   let lastInput = performance.now(),
     target = null,
@@ -67,8 +82,7 @@ export function createFtue({ root, game, meta, sound }) {
     pulsing = null,
     tour = null,
     tourWaitFrom = 0,
-    fishAt = null,
-    fishSerial = 0,
+
     // set when Start is tapped on the zoo map: a quick tour opens every later day
     quickTourAt = 0,
     heroAt = 0;
@@ -100,23 +114,38 @@ export function createFtue({ root, game, meta, sound }) {
     return true;
   }
   function pulse(el) {
-    if (pulsing === el) return;
-    pulsing?.classList.remove("ftue-pulse");
-    pulsing = el;
-    el?.classList.add("ftue-pulse");
+    if (pulsing !== el) {
+      pulsing?.classList.remove("ftue-pulse");
+      pulsing = el;
+      el?.classList.add("ftue-pulse");
+    }
+    placeMask();
   }
-  function spotlight(el, side) {
-    if (!el) {
-      spot.hidden = edge.hidden = true;
+  // the hole follows its target every frame (world buttons move with the camera)
+  function placeMask() {
+    const el = pulsing;
+    const ok = el && el.isConnected && visible(el) && !tour;
+    // cooking lessons nudge the camera toward the counter
+    game.focusZoom = !!(ok && game.mode === "playing" && el.closest(".world-button"));
+    if (!ok) {
+      mask.hidden = true;
       return;
     }
     const a = root.getBoundingClientRect(),
-      r = el.getBoundingClientRect();
-    spot.style.setProperty("--sx", r.left - a.left + r.width / 2 + "px");
-    spot.style.setProperty("--sy", r.top - a.top + r.height / 2 + "px");
-    spot.hidden = false;
-    edge.className = "ftue-edge " + side;
-    edge.hidden = false;
+      r = el.getBoundingClientRect(),
+      pad = 4;
+    hole.style.left = r.left - a.left - pad + "px";
+    hole.style.top = r.top - a.top - pad + "px";
+    hole.style.width = r.width + pad * 2 + "px";
+    hole.style.height = r.height + pad * 2 + "px";
+    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    hole.style.borderRadius = Math.min(radius + pad, Math.min(r.width, r.height) / 2 + pad) + "px";
+    mask.hidden = false;
+  }
+  // 2.9.8 · the arrow lesson uses the same dim-and-hole focus as everything else
+  function spotlight(el) {
+    spot.hidden = edge.hidden = true;
+    if (el) pulse(el);
   }
   function clear() {
     hand.hidden = true;
@@ -132,32 +161,18 @@ export function createFtue({ root, game, meta, sound }) {
     return p * p * (3 - 2 * p);
   };
   function startTour(quick) {
-    const owned = game.owned,
-      home = owned.includes(game.station) ? game.station : owned[0];
+    const owned = game.owned;
     if (owned.length < 2 || done.noTours) {
       if (!quick) done.tour = true;
       return;
     }
-    // where each cage sits along the loop, measured forward from the cage we start at
-    const L = game.trackLength,
-      center = {};
-    let d = 0;
-    owned.forEach((i, j) => {
-      if (j) d += (SPECIES[owned[j - 1]].width + SPECIES[i].width) / 2 + 0.12;
-      center[i] = d;
-    });
-    const calls = owned
-      .filter((i) => i !== home)
-      .map((i) => ({ i, at: ((((center[i] - center[home]) % L) + L) % L) - 0.8 }));
-    calls.push({ i: home, at: L - 0.6, soft: true });
     const n = owned.length;
     tour = {
       quick,
       t: 0,
       speed: 1,
       dur: quick ? Math.min(3.2, 1.3 + n * 0.3) : 2.4 + n * 1.1,
-      L,
-      calls,
+      L: game.trackLength,
       last: performance.now(),
     };
     game.hold = "all";
@@ -173,11 +188,6 @@ export function createFtue({ root, game, meta, sound }) {
       e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
     game.tourOffset = e * tour.L;
     game.tourLift = Math.min(smooth(k / 0.16), smooth((1 - k) / 0.24));
-    for (const c of tour.calls)
-      if (!c.done && game.tourOffset >= c.at) {
-        c.done = true;
-        if (tour.speed === 1) sound.play(CALLS[c.i] || "tap", c.soft ? 0.3 : 0.4);
-      }
     if (k >= 1) endTour(false);
   }
   function endTour(skipped) {
@@ -282,9 +292,9 @@ export function createFtue({ root, game, meta, sound }) {
       spotlight(arrow, right ? "right" : "left");
       return show(arrow, 300);
     }
-    // 4b. 2.9.6 · grilled fish takes three taps: fish → prep board → grill → serve.
-    // Taught step by step at the raccoon; the clock waits while it cooks.
-    if (!done.fish && fishStep()) return;
+    // 4b. 2.9.6/2.9.8 · each new dish (grilled fish at the raccoon first) is taught
+    // step by step; the clock waits while it cooks.
+    if (dishStep()) return;
     // 5. free play on the first day: a hand only after a few idle seconds
     if (firstDay()) {
       const t = hintTarget() || waitingArrow();
@@ -310,42 +320,36 @@ export function createFtue({ root, game, meta, sound }) {
       right = (owned.indexOf(waiting[0]) - at + owned.length) % owned.length <= owned.length / 2;
     return $(right ? "right" : "left");
   }
-  function fishStep() {
+  const SOURCES = new Set(Object.values(SOURCE));
+  let lesson = null;
+  function dishStep() {
     const here = game.station,
-      o = game.orders[here];
-    if (fishAt !== null) {
-      // the raccoon got its fish (or the order is gone): lesson over
-      // the tram left before the fish arrived: try again at the next fish order
-      if (here !== fishAt) {
-        fishAt = null;
+      o = game.orders[here],
+      learned = done.dishes;
+    if (lesson) {
+      // the tram left before the dish arrived: try again at the next order
+      if (here !== lesson.at) {
+        lesson = null;
         clear();
         return false;
       }
-      if (!o.active || o.serial !== fishSerial) {
-        done.fish = true;
-        fishAt = null;
+      if (!o.active || o.serial !== lesson.serial) {
+        for (const k of lesson.keys) learned[k] = true;
+        lesson = null;
         clear();
         return false;
       }
     } else {
-      if (game.travel > 0 || !o?.active || o.food !== "fish" || game.mode !== "playing") return false;
-      fishAt = here;
-      fishSerial = o.serial;
+      if (game.travel > 0 || !o?.active || game.mode !== "playing" || game.inPrep) return false;
+      const keys = [];
+      if (!learned[o.food]) keys.push(o.food);
+      if (o.extra && !learned[o.extra]) keys.push(o.extra);
+      if (o.combo && !learned.combo) keys.push("combo");
+      if (!keys.length) return false;
+      lesson = { at: here, serial: o.serial, keys };
     }
     if (game.travel > 0) return false;
-    const grillFish = game.grillFood === "fish",
-      fillet = game.binderFood === "fillet",
-      tray = game.plates.findIndex((f) => f === "fish"),
-      rawTray = game.plates.findIndex((f) => f === "fillet");
-    let el = null;
-    if (game.grill === "ready" && grillFish) el = $("grill");
-    else if (tray >= 0) el = $("plate-" + tray);
-    else if (game.grill === "cooking" && grillFish) el = null;
-    else if (game.binder === "ready" && fillet && game.grill === "empty") el = $("binder");
-    else if (rawTray >= 0 && game.grill === "empty") el = $("plate-" + rawTray);
-    else if (game.binder === "cooking" && fillet) el = null;
-    else if (game.binder === "empty") el = $("fish-source");
-    else return false; // something else is on the board: let the player sort it out
+    const el = hintTarget();
     if (!el) {
       // cooking: the clock waits, the ring fills, no hand
       game.hold = "cook";
@@ -353,8 +357,8 @@ export function createFtue({ root, game, meta, sound }) {
       pulse(null);
       return true;
     }
-    // a tap is due: everything waits for it
-    game.hold = el.id === "fish-source" ? "cook" : "all";
+    // picking up an ingredient lets the kitchen run; any other tap freezes everything
+    game.hold = SOURCES.has(el.id) || el.id === "hay" ? "cook" : "all";
     pulse(el);
     show(el, 300);
     return true;
@@ -366,7 +370,13 @@ export function createFtue({ root, game, meta, sound }) {
     for (const i of game.owned) game.orders[i].cooldown = Math.min(game.orders[i].cooldown, 0.6);
     game.fillOrders();
     root.classList.add("ftue-fever");
-    badge.hidden = frame.hidden = false;
+    // 2.9.8 · no screen frame: a big "FEVER!" pops once, the ×2 badge stays, the crowd doubles
+    badge.hidden = false;
+    feverPop.hidden = false;
+    feverPop.classList.remove("go");
+    void feverPop.offsetWidth;
+    feverPop.classList.add("go");
+    setTimeout(() => (feverPop.hidden = true), 1700);
     sound.play("cheer", 0.45);
     if (sound.musicSource) sound.musicSource.playbackRate.value = 1.15;
   }
@@ -379,6 +389,8 @@ export function createFtue({ root, game, meta, sound }) {
 
   function update() {
     const now = performance.now();
+    if (pulsing) placeMask();
+    else if (!mask.hidden) placeMask();
     // the first day can't be lost
     game.gentle = firstDay() && game.mode === "playing";
     if (tour) return stepTour(now);
@@ -395,6 +407,8 @@ export function createFtue({ root, game, meta, sound }) {
       if (game.round === 1) done.fever = true;
     }
     if (Object.keys(ALL).every((k) => done[k])) {
+      // 2.9.8 · a new dish is walked through step by step the first time it is ordered
+      if (game.mode === "playing" && !game.paused && dishStep()) return;
       // 2.9 · new verbs later in the week get one ghost hand at the moment of need
       if (game.mode === "playing" && !game.paused && teachLater(now)) return;
       if (target || game.hold) clear();
@@ -552,12 +566,13 @@ export function createFtue({ root, game, meta, sound }) {
   function restart() {
     for (const k of Object.keys(done)) delete done[k];
     done.started = true;
+    done.dishes = { steak: true };
+    lesson = null;
     clear();
     endFever();
     tour = null;
     tourWaitFrom = 0;
     quickTourAt = 0;
-    fishAt = null;
     moveSince = 0;
     moveFrom = null;
     moveCalled = false;
@@ -565,12 +580,15 @@ export function createFtue({ root, game, meta, sound }) {
     mapSince = 0;
     game.tourOffset = game.tourLift = 0;
     blocker.hidden = true;
+    feverPop.hidden = mask.hidden = true;
+    game.focusZoom = false;
     root.classList.remove("ftue-tour", "ftue-hero");
   }
   return {
     update,
     nextDay,
     restart,
+    fever: startFever,
     onServe,
     get active() {
       return !!tour || (!!target && !hand.hidden);
