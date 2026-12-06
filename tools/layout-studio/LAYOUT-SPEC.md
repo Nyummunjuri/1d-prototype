@@ -45,7 +45,7 @@ Effect (`kind: "effect"`) — applies to everything **below** it in `items`:
 | `shade` | `color`, `op` (0–1), `blend` (`multiply` / `color-burn` / `source-over` / `overlay`) — full-canvas fill |
 | `sun` | `x`,`y` (0–1 of W/H) + `px` (pixels), `color`, `r` (radius, fraction of max(W,H)), `op`, `key` (shadows and rim follow the key sun), `rays`, `rayCount`, `rayLen`, `rayWidth`, `rayOp` — radial glow, `screen` blend |
 | `light` | `x`,`y`,`px`,`color`,`r`,`op` — point light glow, `screen` blend |
-| `fog` | `color`, `op`, `y0` (fully dense here, 0–1 of H), `y1` (gone by here) — vertical gradient |
+| `fog` | `color`, `op`, `y0` (densest line, 0–1 of H), `y1` (gone by here) — a horizontal band: fades to 0 at `y1` and at the same distance on the other side of `y0` |
 | `vignette` | `color`, `op`, `size` (clear centre) |
 | `grade` | `mode` `tint` (`color`, `amount`, soft-light) or `map` (`dark`, `light`, `amount`: luminance → dark…light) |
 

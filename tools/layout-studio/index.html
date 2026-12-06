@@ -177,7 +177,7 @@ const FX_ICON={shade:'◐',sun:'☀',light:'✦',fog:'≋',vignette:'◎',grade:
 const FX_DEF={shade:{color:'#2b2150',op:.3,blend:'multiply'},
   sun:{x:.8,y:.12,color:'#ffd88a',r:.55,op:.55,key:true,rays:false,rayCount:9,rayLen:.9,rayOp:.22,rayWidth:.5},
   light:{x:.5,y:.5,color:'#ffb15c',r:.12,op:.7},
-  fog:{color:'#cfe0f5',op:.55,y0:.3,y1:.6},
+  fog:{color:'#cfe0f5',op:.55,y0:.45,y1:.3},
   vignette:{color:'#120c22',op:.45,size:.65},
   grade:{mode:'tint',color:'#ff9a5c',amount:.18,dark:'#1d1640',light:'#fff1d0'}};
 const defG=()=>({shadow:{color:'#1b1430',op:.45,blur:6,len:.45,mode:'ground',fall:'front'},contact:{op:.5,size:1},rim:{width:4,op:.75,color:'',useSun:true},
@@ -263,7 +263,7 @@ function drawFx(x,k,f,st,canvas){
     if(f.type==='sun'&&f.rays&&f.rayOp>0){const n=Math.max(3,f.rayCount|0),L=f.rayLen*M*1.2;
       for(let i=0;i<n;i++){const a=i/n*Math.PI*2+.3+Math.sin(i*7.3)*.12,l=L*(.6+.4*Math.abs(Math.sin(i*3.7+1))),w=(.03+.05*f.rayWidth)*(.6+.4*Math.abs(Math.cos(i*5.1)));
         const g=x.createRadialGradient(cx,cy,0,cx,cy,l);g.addColorStop(0,rgba(f.color,f.rayOp));g.addColorStop(1,rgba(f.color,0));x.fillStyle=g;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,l,a-w,a+w);x.closePath();x.fill()}}}
-  else if(f.type==='fog'){if(f.op<=0)return;const g=x.createLinearGradient(0,f.y0*H,0,f.y1*H);g.addColorStop(0,rgba(f.color,f.op));g.addColorStop(1,rgba(f.color,0));x.fillStyle=g;x.fillRect(0,0,W,H)}
+  else if(f.type==='fog'){if(f.op<=0)return;const y0=f.y0*H,y1=f.y1*H;if(Math.abs(y1-y0)<1)return;const g=x.createLinearGradient(0,2*y0-y1,0,y1);g.addColorStop(0,rgba(f.color,0));g.addColorStop(.5,rgba(f.color,f.op));g.addColorStop(1,rgba(f.color,0));x.fillStyle=g;x.fillRect(0,0,W,H)}
   else if(f.type==='vignette'){if(f.op<=0)return;const r0=Math.hypot(W,H)/2,g=x.createRadialGradient(W/2,H/2,r0*f.size*.6,W/2,H/2,r0);g.addColorStop(0,rgba(f.color,0));g.addColorStop(1,rgba(f.color,f.op));x.fillStyle=g;x.fillRect(0,0,W,H)}
   else if(f.type==='grade'){if(f.amount<=0)return;
     if(f.mode==='tint'){x.globalCompositeOperation='soft-light';x.globalAlpha=Math.min(1,f.amount*2.2);x.fillStyle=f.color;x.fillRect(0,0,W,H)}
@@ -497,10 +497,10 @@ function scatter(it,o){const out=[];for(let i=0;i<o.count;i++){const a=Math.rand
   const all=[it,...out].sort((p,q)=>foot(p).y-foot(q).y),i=D.items.indexOf(it);D.items.splice(i,1,...all);U.sel=out.map(p=>p.uid);commit();ui();req();toast(`Added ${out.length} copies`)}
 function setAll(prop,val){for(const p of pieces())if(!p.bg)p[prop]=val;commit();ui();req()}
 const PRESETS={
-  morning:{sun:{x:.14,y:.2,color:'#ffd6a0',r:.62,op:.45,rays:true,rayOp:.16},shade:{color:'#3a4a7a',op:.1},fog:{color:'#f4e7dc',op:.35,y0:.62,y1:.32},vignette:{color:'#1a1530',op:.18},grade:{mode:'tint',color:'#ffc89a',amount:.1},haze:{color:'#d8e4f2',density:.5},shadow:{color:'#2a3150',op:.35,len:.75}},
-  noon:{sun:{x:.5,y:.04,color:'#fff6d8',r:.5,op:.3,rays:false},shade:{color:'#2b2150',op:0},fog:{color:'#e6f0fa',op:.15,y0:.6,y1:.4},vignette:{color:'#120c22',op:.1},grade:{mode:'tint',color:'#ffffff',amount:0},haze:{color:'#cfe3f7',density:.3},shadow:{color:'#1b1430',op:.5,len:.25}},
-  sunset:{sun:{x:.84,y:.34,color:'#ff9b4a',r:.72,op:.62,rays:true,rayOp:.24},shade:{color:'#4a2a6a',op:.26},fog:{color:'#ffb48a',op:.42,y0:.5,y1:.22},vignette:{color:'#2a1030',op:.4},grade:{mode:'tint',color:'#ff7a45',amount:.18},haze:{color:'#f0a98a',density:.55},shadow:{color:'#2a1236',op:.45,len:1}},
-  night:{sun:{x:.78,y:.1,color:'#9ec2ff',r:.35,op:.35,rays:false},shade:{color:'#141a45',op:.58},fog:{color:'#25306a',op:.35,y0:.55,y1:.25},vignette:{color:'#05061a',op:.55},grade:{mode:'tint',color:'#4a6aff',amount:.16},haze:{color:'#2a3570',density:.55},shadow:{color:'#05061a',op:.5,len:.4}}};
+  morning:{sun:{x:.14,y:.2,color:'#ffd6a0',r:.62,op:.45,rays:true,rayOp:.16},shade:{color:'#3a4a7a',op:.1},fog:{color:'#f4e7dc',op:.5,y0:.47,y1:.3},vignette:{color:'#1a1530',op:.18},grade:{mode:'tint',color:'#ffc89a',amount:.1},haze:{color:'#d8e4f2',density:.35},shadow:{color:'#2a3150',op:.35,len:.75}},
+  noon:{sun:{x:.5,y:.04,color:'#fff6d8',r:.5,op:.3,rays:false},shade:{color:'#2b2150',op:0},fog:{color:'#e6f0fa',op:.2,y0:.47,y1:.36},vignette:{color:'#120c22',op:.1},grade:{mode:'tint',color:'#ffffff',amount:0},haze:{color:'#cfe3f7',density:.3},shadow:{color:'#1b1430',op:.5,len:.25}},
+  sunset:{sun:{x:.84,y:.34,color:'#ff9b4a',r:.72,op:.62,rays:true,rayOp:.24},shade:{color:'#4a2a6a',op:.26},fog:{color:'#ffb48a',op:.5,y0:.46,y1:.26},vignette:{color:'#2a1030',op:.4},grade:{mode:'tint',color:'#ff7a45',amount:.18},haze:{color:'#f0a98a',density:.55},shadow:{color:'#2a1236',op:.45,len:1}},
+  night:{sun:{x:.78,y:.1,color:'#9ec2ff',r:.35,op:.35,rays:false},shade:{color:'#141a45',op:.58},fog:{color:'#25306a',op:.45,y0:.48,y1:.3},vignette:{color:'#05061a',op:.55},grade:{mode:'tint',color:'#4a6aff',amount:.16},haze:{color:'#2a3570',density:.55},shadow:{color:'#05061a',op:.5,len:.4}}};
 function applyPreset(n){if(n==='clear'){D.items=D.items.filter(i=>i.kind!=='fx');U.sel=[];commit();ui();req();return}
   const P=PRESETS[n],find=t=>D.items.find(i=>i.kind==='fx'&&i.type===t&&(t!=='sun'||i.key));
   for(const t of['fog','shade','sun','grade','vignette']){let f=find(t);if(!f){f=newFx(t);D.items.push(f)}Object.assign(f,P[t]);f.vis=true}
@@ -644,7 +644,7 @@ function inspFx(f){let h=`<div class="sec"><h3>${FX_ICON[f.type]} ${esc(FX_NAME[
   if(f.type==='shade')h+=col('Colour','@color')+rng('Strength','@op',0,1,.01,100,'%')+`<div class="row"><span class="mute small">Blend</span>${seg('@blend',[['multiply','Multiply'],['color-burn','Burn'],['source-over','Flat'],['overlay','Overlay']])}</div>`;
   if(f.type==='sun'||f.type==='light')h+=col('Colour','@color')+rng('Glow','@op',0,1,.01,100,'%')+rng('Size','@r',.02,1.5,.01,100,'%')+`<span class="small mute">Drag the ${f.type==='sun'?'☀':'✦'} handle on the picture to move it.</span>`;
   if(f.type==='sun')h+=chk('Key light (shadows + rim follow it)','@key')+chk('Light rays','@rays')+(f.rays?rng('Ray count','@rayCount',3,24,1)+rng('Ray length','@rayLen',.1,2,.01,100,'%')+rng('Ray width','@rayWidth',0,1,.01,100,'%')+rng('Ray strength','@rayOp',0,1,.01,100,'%'):'');
-  if(f.type==='fog')h+=col('Colour','@color')+rng('Density','@op',0,1,.01,100,'%')+rng('Thick at','@y0',0,1,.01,100,'%')+rng('Fades by','@y1',0,1,.01,100,'%');
+  if(f.type==='fog')h+=col('Colour','@color')+rng('Density','@op',0,1,.01,100,'%')+rng('Band centre','@y0',0,1,.01,100,'%')+rng('Band edge','@y1',0,1,.01,100,'%');
   if(f.type==='vignette')h+=col('Colour','@color')+rng('Strength','@op',0,1,.01,100,'%')+rng('Clear centre','@size',0,1,.01,100,'%');
   if(f.type==='grade')h+=`<div class="row">${seg('@mode',[['tint','Tint'],['map','Gradient map']])}</div>`+(f.mode==='tint'?col('Tint','@color'):col('Shadows','@dark')+col('Highlights','@light'))+rng('Amount','@amount',0,1,.01,100,'%');
   return h+`<span class="small mute">Effects change everything below them in the layer list. Move it up or down to choose what it covers.</span></div>`}
