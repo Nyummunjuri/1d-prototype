@@ -95,8 +95,8 @@ export function mountLoadingScene(root, {actions, fill} = {}) {
   }
   const ro = new ResizeObserver(fit); ro.observe(root); fit();
 
-  // Input: tilt, drag/hover, idle drift.
-  let tx = 0, ty = 0, cx = 0, cy = 0, lastInput = -1e9, beta0 = null, asked = false;
+  // Input: drag/hover nudges the view; otherwise it drifts on its own. (No gyro: iOS permission prompts get in the way.)
+  let tx = 0, ty = 0, cx = 0, cy = 0, lastInput = -1e9;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const fromPointer = e => {
     const r = root.getBoundingClientRect();
@@ -104,30 +104,14 @@ export function mountLoadingScene(root, {actions, fill} = {}) {
     ty = clamp(((e.clientY - r.top) / r.height - .5) * 2, -1, 1);
     lastInput = performance.now();
   };
-  const onOrient = e => {
-    if (e.gamma == null) return;
-    if (beta0 == null) beta0 = e.beta;
-    tx = clamp(e.gamma / 25, -1, 1); ty = clamp((e.beta - beta0) / 25, -1, 1);
-    lastInput = performance.now();
-  };
-  const onMove = e => { if (e.pointerType === 'mouse' || e.buttons) fromPointer(e); };
-  const onDown = e => {
-    fromPointer(e);
-    // Never ask for motion access from a menu button: the iOS prompt would swallow the button's click.
-    if (asked || e.target.closest('button, .loading-confirm')) return; asked = true;
-    const DOE = window.DeviceOrientationEvent;
-    if (DOE && typeof DOE.requestPermission === 'function')
-      DOE.requestPermission().then(r => { if (r === 'granted') addEventListener('deviceorientation', onOrient); }).catch(() => {});
-  };
-  root.addEventListener('pointermove', onMove);
-  root.addEventListener('pointerdown', onDown);
-  addEventListener('deviceorientation', onOrient);
+  root.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) fromPointer(e); });
+  root.addEventListener('pointerdown', fromPointer);
 
   // Progress shown smoothly; the real value only ever moves forward.
   let target = 0, shown = 0, finished = false;
   const puffs = []; let nextPuff = 0;
   function loop(now) {
-    if (!root.isConnected) { ro.disconnect(); removeEventListener('deviceorientation', onOrient); return; }
+    if (!root.isConnected) { ro.disconnect(); return; }
     const t = now / 1000, idle = now - lastInput > 2500;
     const ax = idle ? Math.sin(t*.35)*.55 : tx, ay = idle ? Math.sin(t*.27+1)*.35 : ty;
     cx += (ax - cx) * .06; cy += (ay - cy) * .06;
