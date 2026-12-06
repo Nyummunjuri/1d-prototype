@@ -36,7 +36,9 @@ import {
 // Camera offset at the top of the day-start tour (added to the play camera).
 const TOUR_CAM = { y: 1.0, z: -4.0, lookY: 0.4, lookZ: -4.0 };
 // Small push toward the counter during cooking lessons (~6 % closer).
-const FOCUS_CAM = { y: -0.35, z: -0.55, lookY: 0.1, lookZ: 0.9 };
+// Tutorial focus: move this share of the way toward the taught button, aim this share toward
+// it; arrows pan sideways instead.
+const FOCUS_CAM = { move: 0.08, look: 0.2, panX: 0.3, panLook: 0.6 };
 const palette = {
   cream: 0xffedcc,
   wood: 0xc39159,
@@ -2602,6 +2604,9 @@ export async function createScene(canvas) {
   });
   let mapBlend = 0,
     focusBlend = 0,
+    focusSide = 0,
+    focusPoint = new THREE.Vector3(),
+    lookVec = new THREE.Vector3(),
     park = null;
   const overview = new THREE.Group();
   overview.visible = false;
@@ -3571,17 +3576,37 @@ export async function createScene(canvas) {
       rise = lift * lift * (3 - 2 * lift);
     camera.position.y += rise * TOUR_CAM.y;
     camera.position.z += rise * TOUR_CAM.z;
-    // 2.9.8 · tutorial focus: a gentle push toward the counter while a cooking step is shown
-    focusBlend += ((state.focusZoom ? 1 : 0) - focusBlend) * (1 - Math.exp(-dt * 3));
+    // 2.9.9 · tutorial focus: lean toward the step being taught (a counter button, or the
+    // side of an arrow), ease back out between steps
+    const ft = state.focusTarget,
+      fa = ft && (anchors[ft] || machineAnchors[ft]);
+    let want = 0;
+    if (fa) {
+      focusPoint.lerp(fa, focusBlend < 0.05 ? 1 : 1 - Math.exp(-dt * 6));
+      focusSide = 0;
+      want = 1;
+    } else if (ft === "left" || ft === "right") {
+      focusSide = ft === "left" ? -1 : 1;
+      want = 1;
+    }
+    focusBlend += (want - focusBlend) * (1 - Math.exp(-dt * 5));
     if (focusBlend < 0.001) focusBlend = 0;
-    const push = focusBlend * (1 - mapBlend) * (1 - rise);
-    camera.position.y += push * FOCUS_CAM.y;
-    camera.position.z += push * FOCUS_CAM.z;
-    camera.lookAt(
-      0,
-      1.15 * (1 - mapBlend) + rise * TOUR_CAM.lookY + push * FOCUS_CAM.lookY,
-      0.25 * mapBlend + rise * TOUR_CAM.lookZ + push * FOCUS_CAM.lookZ,
-    );
+    const push = focusBlend * (1 - mapBlend) * (1 - rise),
+      look = lookVec.set(
+        0,
+        1.15 * (1 - mapBlend) + rise * TOUR_CAM.lookY,
+        0.25 * mapBlend + rise * TOUR_CAM.lookZ,
+      );
+    if (push > 0) {
+      if (focusSide) {
+        camera.position.x += focusSide * FOCUS_CAM.panX * push;
+        look.x += focusSide * FOCUS_CAM.panLook * push;
+      } else {
+        camera.position.lerp(focusPoint, FOCUS_CAM.move * push);
+        look.lerp(focusPoint, FOCUS_CAM.look * push);
+      }
+    }
+    camera.lookAt(look);
     if (overview.visible) park.faceHeads(camera);
     scene.updateMatrixWorld();
     if (gameplay.visible) {

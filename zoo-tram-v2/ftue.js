@@ -121,26 +121,22 @@ export function createFtue({ root, game, meta, sound }) {
     }
     placeMask();
   }
-  // the hole follows its target every frame (world buttons move with the camera)
+  // 2.9.9 · no overlay, only the ghost hand. In the 3D scene the camera leans toward the
+  // step being taught (a counter button, or the side of the arrow), eases back out after
+  // the tap, and only then leans toward the next step.
+  let focusId = null,
+    focusGapUntil = 0;
   function placeMask() {
-    const el = pulsing;
-    const ok = el && el.isConnected && visible(el) && !tour;
-    // cooking lessons nudge the camera toward the counter
-    game.focusZoom = !!(ok && game.mode === "playing" && el.closest(".world-button"));
-    if (!ok) {
-      mask.hidden = true;
-      return;
+    mask.hidden = true;
+    const el = pulsing,
+      ok = el && el.isConnected && visible(el) && !tour && game.mode === "playing",
+      id = ok && (el.closest(".world-button") || el.id === "left" || el.id === "right") ? el.id : null,
+      now = performance.now();
+    if (id !== focusId) {
+      if (focusId && id) focusGapUntil = now + 450;
+      focusId = id;
     }
-    const a = root.getBoundingClientRect(),
-      r = el.getBoundingClientRect(),
-      pad = 4;
-    hole.style.left = r.left - a.left - pad + "px";
-    hole.style.top = r.top - a.top - pad + "px";
-    hole.style.width = r.width + pad * 2 + "px";
-    hole.style.height = r.height + pad * 2 + "px";
-    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-    hole.style.borderRadius = Math.min(radius + pad, Math.min(r.width, r.height) / 2 + pad) + "px";
-    mask.hidden = false;
+    game.focusTarget = id && now >= focusGapUntil ? id : null;
   }
   // 2.9.8 · the arrow lesson uses the same dim-and-hole focus as everything else
   function spotlight(el) {
@@ -486,8 +482,11 @@ export function createFtue({ root, game, meta, sound }) {
     // 2. the first Keeper Goal ("log in"): claim it
     if (!done.mapGoal) {
       const live = M().live,
-        claimable = live?.d?.goals && live.goalBadges > 0;
-      if (!claimable) done.mapGoal = true;
+        claimable = live?.d?.goals && live.goalBadges > 0,
+        claimed = live?.d?.goals ? Object.keys(live.d.goals.claimed || {}).length : 0;
+      // one claim is the lesson; any other rewards are the player's to collect
+      done.goalsBefore ??= claimed;
+      if (!claimable || claimed > done.goalsBefore) done.mapGoal = true;
       else {
         if (sheet) {
           const claim = sheet.querySelector('[data-meta="goal"]:not([disabled])');
@@ -581,7 +580,7 @@ export function createFtue({ root, game, meta, sound }) {
     game.tourOffset = game.tourLift = 0;
     blocker.hidden = true;
     feverPop.hidden = mask.hidden = true;
-    game.focusZoom = false;
+    game.focusTarget = null;
     root.classList.remove("ftue-tour", "ftue-hero");
   }
   return {

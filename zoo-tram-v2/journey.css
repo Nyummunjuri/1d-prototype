@@ -1109,10 +1109,8 @@
 .ftue-hand::before{content:"";position:absolute;left:28%;top:2%;width:26%;height:26%;border-radius:50%;border:3px solid #fff;opacity:0;animation:ftue-ring 1.1s ease-out infinite}
 @keyframes ftue-tap{0%,100%{transform:translate(-30%,-8%) scale(1)}45%{transform:translate(-30%,-8%) scale(.86)}}
 @keyframes ftue-ring{0%,40%{opacity:0;transform:scale(.4)}50%{opacity:.9}100%{opacity:0;transform:scale(2.2)}}
-/* 2.9.8 · no glow: the focus mask marks the target (.ftue-pulse stays as a hook only) */
-.ftue-mask{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:hidden}
-.ftue-mask[hidden]{display:none}
-.ftue-hole{position:absolute;box-shadow:0 0 0 200vmax #0b25524d}
+/* 2.9.9 · no glow, no overlay: only the ghost hand (.ftue-pulse stays as a hook only) */
+.ftue-mask{display:none!important}
 
 @media(prefers-reduced-motion:reduce){.ftue-hand,.ftue-hand::before{animation:none}}
 .prepping .goal-toast{top:32%}
