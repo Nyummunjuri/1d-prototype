@@ -84,6 +84,7 @@
 .lp-fill { position: absolute; left: 4px; right: 4px; top: 4px; bottom: 4px; border-radius: 999px; background: linear-gradient(#ffb04a, #ff7a1a); box-shadow: inset 0 -3px 0 #b43c0040; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
 #loading-percent { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #7a3500; text-shadow: 0 0 3px #fff, 0 0 2px #fff; }
 .load-ready .lp-gauge { display: none; }
+.lp-version { position: absolute; z-index: 2; right: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 11px; color: #ffffffcc; pointer-events: none; }
 .loading-actions { z-index: 2; will-change: transform; position: absolute; left: 50%; bottom: 30%; transform: translate3d(-50%,0,0); width: min(330px, 90%); display: flex; flex-direction: row-reverse; justify-content: center; gap: 10px; visibility: hidden; }
 .load-ready .loading-actions { visibility: visible; }
 .loading-actions .loading-action { flex: 1 1 0; max-width: 200px; }

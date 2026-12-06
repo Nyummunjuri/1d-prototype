@@ -1,10 +1,11 @@
 import { mountLoadingScene } from "./loading-scene.js";
+import { GAME_VERSION } from "./version.js";
 const completed = new Set();
 const failures = [];
 const total = 19; // Six animals + habitat kit + twelve audio downloads.
 const el = document.getElementById("loading");
 if (el)
-  el.innerHTML = `<header class="lp-title"><h1>Zoo Tram</h1><p>A little kindness. A big adventure.</p></header><div id="loading-actions" class="loading-actions"><button id="loading-start" class="loading-action" disabled>Loading your zoo…</button><button id="loading-new-game" class="loading-action secondary" hidden>New Game</button></div><div class="lp-gauge" role="progressbar" aria-label="Loading"><span class="lp-fill" id="loading-fill"></span><b id="loading-percent" role="status">0%</b></div><section id="loading-confirm" class="loading-confirm" role="alertdialog" aria-modal="true" aria-labelledby="loading-confirm-title" aria-describedby="loading-confirm-detail" hidden><h2 id="loading-confirm-title">Start a new zoo?</h2><p id="loading-confirm-detail">Return to Day 1. This replaces your saved zoo, upgrades and rewards.</p><button id="loading-cancel" class="loading-action secondary">Cancel</button><button id="loading-confirm-new" class="loading-action">Start New Game</button></section>`;
+  el.innerHTML = `<header class="lp-title"><h1>Zoo Tram</h1><p>A little kindness. A big adventure.</p></header><div id="loading-actions" class="loading-actions"><button id="loading-start" class="loading-action" disabled>Loading your zoo…</button><button id="loading-new-game" class="loading-action secondary" hidden>New Game</button></div><small class="lp-version">v${GAME_VERSION}</small><div class="lp-gauge" role="progressbar" aria-label="Loading"><span class="lp-fill" id="loading-fill"></span><b id="loading-percent" role="status">0%</b></div><section id="loading-confirm" class="loading-confirm" role="alertdialog" aria-modal="true" aria-labelledby="loading-confirm-title" aria-describedby="loading-confirm-detail" hidden><h2 id="loading-confirm-title">Start a new zoo?</h2><p id="loading-confirm-detail">Return to Day 1. This replaces your saved zoo, upgrades and rewards.</p><button id="loading-cancel" class="loading-action secondary">Cancel</button><button id="loading-confirm-new" class="loading-action">Start New Game</button></section>`;
 const scene = el
   ? mountLoadingScene(el, {
       actions: document.getElementById("loading-actions"),
