@@ -34,13 +34,15 @@ Piece:
   "depth":0.09, "depthAuto":true,  // 0 = nearest, 1 = farthest
   "parallax":0.91,                 // 1 - depth: multiply your parallax offset by this
   "bbox":[x0,y0,x1,y1], "foot":[x,y],   // axis-aligned box after transform; foot = bottom-centre (ground contact)
+  "haze":true, "blur":true,        // false = this layer is kept out of the haze / depth blur
   "castShadow":true, "contactShadow":true, "rimLight":true, "reflection":false,
   "original":{ "x":385.5, "y":980.5, "scale":1, "rotation":0 } }
 ```
 Draw a piece: `translate(x, y) · rotate(rotation) · scale(scale·(flipX?-1:1), scale·(flipY?-1:1)) · drawImage(img, -w/2, -h/2)`.
 For a game sprite with a different anchor, convert from the centre using `w`, `h`, `scale`, `rotation`.
 
-Effect (`kind: "effect"`) — applies to everything **below** it in `items`:
+Effect (`kind: "effect"`) — `appliesTo` is `"below"` (everything below it in `items`) or a list of piece names
+(drawn only on those pieces, right after each one, wherever they are in the list):
 | type | fields |
 |---|---|
 | `shade` | `color`, `op` (0–1), `blend` (`multiply` / `color-burn` / `source-over` / `overlay`) — full-canvas fill |
