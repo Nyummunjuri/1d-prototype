@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap">
 <meta name="theme-color" content="#16131f">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -97,7 +97,7 @@ dialog{border:0;border-radius:18px;background:rgba(28,24,40,.94);-webkit-backdro
 dialog::backdrop{background:rgba(5,3,10,.55)}
 .dlg{padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto;max-height:88dvh}
 .dlg h2{margin:0;font-size:18px}
-#pinSheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,560px);z-index:20;border-radius:22px 22px 0 0;border-bottom:0;padding:10px 16px calc(16px + var(--safe-b));display:none;flex-direction:column;gap:12px;background:rgba(24,20,34,.88)}
+#pinSheet{overflow-y:auto;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,560px);z-index:20;border-radius:22px 22px 0 0;border-bottom:0;padding:10px 16px calc(16px + var(--safe-b));display:none;flex-direction:column;gap:12px;background:rgba(24,20,34,.88)}
 #pinSheet textarea{width:100%;resize:none;border:2px solid var(--note);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.45;background:rgba(0,0,0,.35)}
 .tag{height:36px;padding:0 13px;border:0;border-radius:18px;background:rgba(255,255,255,.12);color:#fff;font-size:13px}
 .tag.on{background:var(--note);font-weight:700}
@@ -870,7 +870,7 @@ function ui(){if(!D)return;const m=U.mode,draw=m==='draw';if(innerWidth>=900)U.o
   if(draw){const sk=U.draw.layer==='sketch',v=sk?U.draw.skSize:U.draw.size,mx=sk?120:40;$('#sideCol').style.background=sk?U.draw.skColor:U.draw.color;$('#szVal').textContent=Math.round(v);$('#szKnob').style.top=`${(1-(v-1)/(mx-1))*142}px`}
   if(m==='light')lookThumbs();
   if(!U.open)requestAnimationFrame(()=>{const h=$('#dock').offsetHeight;if(Math.abs(h-(U.dockH||0))>2){U.dockH=h;req()}});
-  if(U.pin)renderPin();req()}
+  req()}
 function headHtml(){const m=U.mode,s=sel(),one=s.length===1?s[0]:null;
   if(m==='arrange'){if(one&&one.kind==='piece')return `<span style="width:24px;height:24px;border-radius:6px;background:#0f0d16 center/contain no-repeat url(${thumbOf(one.img)})"></span><b>${esc(one.name)}</b><span class="small" style="color:rgba(255,255,255,.65)">· depth ${Math.round(depthOf(one)*100)} · ${Math.round(one.s*100)}%</span>`;
     if(one)return `<b>${esc(one.name)}</b><span class="small mute">effect</span><span style="flex:1"></span><button class="btn sm" data-act="openpanel">Edit</button>`;
@@ -1003,7 +1003,7 @@ document.addEventListener('click',async e=>{if(swallowClick){swallowClick=false;
     case 'skpick':U.skUid=t.dataset.v;ui();req();break;
     case 'nclear':if(confirm('Remove every note and mark?')){D.notes={strokes:[],pins:[]};commit();ui();req()}break;
     case 'pinopen':openPin(t.dataset.v);break;
-    case 'pintag':{const p=notes().pins.find(q=>q.id===U.pin);if(p){const v=t.dataset.v;p.tags=p.tags.includes(v)?p.tags.filter(x=>x!==v):[...p.tags,v];autosave();renderPin()}break}
+    case 'pintag':{const p=notes().pins.find(q=>q.id===U.pin);if(p){const v=t.dataset.v;p.tags=p.tags.includes(v)?p.tags.filter(x=>x!==v):[...p.tags,v];t.classList.toggle('on',p.tags.includes(v));autosave()}break}
     case 'pindel':{const N=notes();N.pins=N.pins.filter(p=>p.id!==U.pin);closePin();break}
     case 'pindone':closePin();break;
     case 'pinnext':{const N=notes(),i=N.pins.findIndex(p=>p.id===U.pin);if(N.pins.length>1){U.pin=N.pins[(i+1)%N.pins.length].id;renderPin();req()}else{closePin();U.mode='draw';U.draw.layer='notes';U.draw.tool='pin';saveUI();ui();toast('Tap the picture to place the next pin')}break}
@@ -1070,7 +1070,9 @@ $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
 addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}
   else if((e.key==='Delete'||e.key==='Backspace')&&U.sel.length){del(sel())}else if(e.key.startsWith('Arrow')&&selPieces().length){const n=e.shiftKey?10:1,[dx,dy]={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,-n],ArrowDown:[0,n]}[e.key];selPieces().forEach(i=>{i.x+=dx;i.y+=dy});e.preventDefault();req();autoCommit()}});
 let acT;function autoCommit(){clearTimeout(acT);acT=setTimeout(commit,400)}
-addEventListener('resize',()=>{if(D)ui();req()});
+let lastW=innerWidth;addEventListener('resize',()=>{if(D&&innerWidth!==lastW&&!document.activeElement.matches('input,textarea')){lastW=innerWidth;ui()}req()});
+// keep the pin sheet above the on-screen keyboard
+if(window.visualViewport){const kb=()=>{const vv=visualViewport,b=Math.max(0,innerHeight-vv.height-vv.offsetTop),ps=$('#pinSheet');ps.style.bottom=b+'px';ps.style.maxHeight=Math.max(220,vv.height-8)+'px'};visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
 stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();openFiles([...e.dataTransfer.files])});
 addEventListener('paste',e=>{if(!D||e.target.matches('input,textarea'))return;const f=[...(e.clipboardData?.files||[])].filter(x=>x.type.startsWith('image/'));if(f.length)addImageFiles(f)});
 
