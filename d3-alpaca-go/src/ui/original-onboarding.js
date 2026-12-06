@@ -395,14 +395,14 @@ export function createOriginalOnboarding(ctx) {
         place(
           "field1",
           step === "plant"
-            ? "Training keeps going. Grow Clover's next meal."
+            ? "Grow Clover's next meal. Visit the Carrot Patch."
             : "Your carrots are growing. Visit the patch.",
         );
       else if (route === "farm") {
         if (step === "plant")
           point(
-            on("#feat .fx-dock"),
-            "Carrot planting is free. Owned is your food stock.",
+            on("#feat .cp-card"),
+            "Drag Carrot onto empty soil. Planting is free.",
             { read: true },
           );
         else if (on("#feat .cp-w.ripe"))
@@ -413,7 +413,9 @@ export function createOriginalOnboarding(ctx) {
         else
           point(
             on("#feat .cp-w.grow"),
-            "Harvest to increase Owned. Training continues too.",
+            st.training && Date.now() >= st.training.start + st.training.ms
+              ? "Training is ready. Harvest when your carrots ripen."
+              : "Harvest to increase Owned. Training continues too.",
             { read: true },
           );
       } else back("Go back to the ranch. The Carrot Patch is now ready.");

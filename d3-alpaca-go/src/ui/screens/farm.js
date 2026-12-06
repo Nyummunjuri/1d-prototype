@@ -254,23 +254,25 @@ export function initialize() {
                   v !== tt && ((v = tt), dt.pick(), _());
                 },
                 S = () => l.filter((tt) => tt.level < 0 && !tt.busy),
-                E = Je(n, "PLANT", () => {
-                  let tt = S().at(-1),
-                    gt = y[v].getBoundingClientRect(),
-                    ot = n.getBoundingClientRect(),
-                    D = i.k;
-                  $(tt, {
-                    x: (gt.left - ot.left + 70 * D) / D,
-                    y: (gt.top - ot.top) / D + 70,
-                  });
-                });
+                E = i.original
+                  ? null
+                  : Je(n, "PLANT", () => {
+                      let tt = S().at(-1),
+                        gt = y[v].getBoundingClientRect(),
+                        ot = n.getBoundingClientRect(),
+                        D = i.k;
+                      $(tt, {
+                        x: (gt.left - ot.left + 70 * D) / D,
+                        y: (gt.top - ot.top) / D + 70,
+                      });
+                    });
               tn(n, {
                 left: !0,
               });
               let _ = () => {
                   y.forEach((gt, ot) => gt.classList.toggle("on", v === ot));
                   let tt = a.ripe(r);
-                  E.off(
+                  E?.off(
                     S().length
                       ? e.coins < Ja[v]
                         ? "Not enough coins"
@@ -435,7 +437,9 @@ export function initialize() {
                     D = W(gt, ot);
                   if (!D) return;
                   if (D.level < 0) {
-                    $(D) || Y();
+                    if (i.original)
+                      i.toast("Drag a crop card onto an empty plot.");
+                    else $(D) || Y();
                     return;
                   }
                   let Nt = p(D);
@@ -449,6 +453,7 @@ export function initialize() {
                   it = null;
                 }));
               let Y = () => {
+                  if (!E) return;
                   (E.classList.remove("no"),
                     E.offsetWidth,
                     E.classList.add("no"));

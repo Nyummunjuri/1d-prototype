@@ -724,6 +724,7 @@ export function initialize() {
                 t.drop(m),
                 (t.scene = r),
                 s.leave());
+              i.original?.returnFromShearing(u.id);
             }));
         }
         return {

@@ -1,5 +1,15 @@
 // v1 training configuration. Change values here in an explicitly scoped balance task.
 export const TRAINING_DURATION_MS = 108000;
+// Original-mode prototype pacing, approved for playtesting; demo retains v1.
+export const ORIGINAL_FIRST_TRAINING_MS = 15000;
+export const ORIGINAL_REPEAT_TRAINING_MS = 30000;
+export function trainingDurationMs(state) {
+  return state.original
+    ? state.missions.train > 0
+      ? ORIGINAL_REPEAT_TRAINING_MS
+      : ORIGINAL_FIRST_TRAINING_MS
+    : TRAINING_DURATION_MS;
+}
 export const TRAINING_ENERGY_COST = 20;
 export const TRAINING_SKIP_GEMS = 5;
 export const TRAINING_MAIN_GAIN = 18;

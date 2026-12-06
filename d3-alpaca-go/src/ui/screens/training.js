@@ -5,6 +5,7 @@ import {
   TRAINING_MAIN_GAIN,
   TRAINING_SIDE_GAIN,
   TRAINING_DRILLS,
+  trainingDurationMs,
 } from "../../data/training.js";
 import {
   trainingGains,
@@ -573,7 +574,7 @@ export function initialize() {
             (I.update = (G, O) => {
               let $ = e.training,
                 K = Object.getPrototypeOf(I).update;
-              if ((k.step(G), $?.who !== C.id))
+              if ((k.step(G), $?.who !== C.id || (i.original && $.paid)))
                 return (
                   delete I.update,
                   k.drop(),
@@ -789,7 +790,7 @@ export function initialize() {
                 M("div", "tr-nm", STAT_NAMES[Y.main]),
                 M("div", "tr-dr", Y.drill),
                 Pt,
-                Xt("tr-clock", yR(xR)),
+                Xt("tr-clock", yR(trainingDurationMs(e))),
                 Xt("tr-bolt", `Energy -${Du}`),
               ),
               B.append(Mt),
@@ -851,7 +852,16 @@ export function initialize() {
           }
           let W = () => {
             let Y = Rx[o],
-              j = startTraining(e, s, C.id, Y.id, q, Date.now(), xR, Du);
+              j = startTraining(
+                e,
+                s,
+                C.id,
+                Y.id,
+                q,
+                Date.now(),
+                trainingDurationMs(e),
+                Du,
+              );
             (k.set(j),
               Xe(
                 n,

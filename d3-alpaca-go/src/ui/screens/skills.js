@@ -200,13 +200,24 @@ export function initialize() {
                 }
                 n.append(v);
                 let x = ys(null, "skp-panel skp-learn");
-                x.append(M("div", "skp-phead", "Can learn"));
+                x.append(
+                  M(
+                    "div",
+                    "skp-phead",
+                    i.original ? "Not available yet" : "Can learn",
+                  ),
+                );
                 let b = M("div", "skp-list"),
                   y = M("i", "skp-fade"),
                   w = JA.filter((T) => !p.includes(T)).map((T, N) => {
                     let C = AM(T),
-                      I = M("div", "skp-skill" + (N ? "" : " on"));
+                      I = M(
+                        "div",
+                        "skp-skill" +
+                          (i.original ? " unavailable" : N ? "" : " on"),
+                      );
                     I.dataset.id = T;
+                    if (i.original) I.setAttribute("aria-disabled", "true");
                     let L = M("div", "skp-cost", `<b>${pe(C.cost)}</b>`);
                     return (
                       L.prepend(Dt("carrot-1")),
@@ -219,9 +230,10 @@ export function initialize() {
                         ),
                         L,
                       ),
-                      Qt(I, () => {
-                        w.forEach((k) => k.classList.toggle("on", k === I));
-                      }),
+                      !i.original &&
+                        Qt(I, () => {
+                          w.forEach((k) => k.classList.toggle("on", k === I));
+                        }),
                       b.append(I),
                       I
                     );

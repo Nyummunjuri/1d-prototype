@@ -1,4 +1,9 @@
 /* Original-mode teaching and labels; native panel art and controls are retained. */
+.original-play .skp-skill.unavailable {
+  filter: grayscale(1);
+  opacity: 0.55;
+  cursor: default;
+}
 .original-play .cp-rail {
   height: 228px;
 }

@@ -6,11 +6,16 @@ import {
 } from "../state/original-save.js";
 import { createOriginalOnboarding } from "../ui/original-onboarding.js";
 import { M, ao, _v } from "../ui/components.js";
+import { trainingDurationMs } from "../data/training.js";
 
 // Native screens own actions. This adapter persists their results and provides
 // lesson/unlock metadata; it never substitutes D3 gameplay or reward formulas.
 export function createOriginalSession(ctx, storage, key, loaded) {
   const { st, ranch, S } = ctx;
+  // Keep the original start and cost when resuming an older, longer timer.
+  // A result already paid stays intact so reopening cannot grant it twice.
+  if (st.training && !st.training.paid)
+    st.training.ms = Math.min(st.training.ms, trainingDurationMs(st));
   let active = false,
     signature = "",
     warned = false,
@@ -132,6 +137,27 @@ export function createOriginalSession(ctx, storage, key, loaded) {
       return active;
     },
     selected: () => ctx.who(),
+    returnFromShearing(id) {
+      // The shed renders a separate model. Rejoin with the owned ranch actor,
+      // awake and on the walkable path, rather than its old/off-camera nap spot.
+      // An active training job still owns that actor's movement.
+      if (st.training?.who === id && !st.training.paid) return;
+      const actor = ranch.herd.find((a) => a.originalId === id);
+      if (!actor) return;
+      actor.update(0, ranch.herd); // Release a finished native training hook first.
+      actor.stand();
+      actor.up = ranch.t;
+      actor.held = actor.hurry = false;
+      actor.x = -4.4;
+      actor.z = 1.1;
+      actor.yaw = Math.PI / 2;
+      actor.goal = [-1.7, 1.1];
+      actor.wait = 0;
+      actor.vis = actor.cur.root.visible = true;
+      if (actor.cur.root.parent !== ranch.scene)
+        ranch.scene.add(actor.cur.root);
+      actor.place();
+    },
     start() {
       if (loaded.blocked) {
         this.options();
