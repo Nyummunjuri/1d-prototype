@@ -11,6 +11,7 @@ The person hands you a zip made with **Send → Everything (.zip)** (`<name>-lay
   layout.png                     final picture with light / shadow / depth (use as the visual guide)
   layout-flat.png                same placement, no effects
   layout-labels.png              flat + a box and name on every piece (for matching names to the picture)
+  layout-notes.png               the picture with the person's notes drawn on top: numbered pins, circles, arrows
   pieces/<img>.png               every piece image used, trimmed to its pixels, original resolution
   ghost.png                      the original whole picture before re-arranging
   versions/<name>-<id>.png       other saved variants (same edit state is in layout.json → edit.versions)
@@ -59,6 +60,20 @@ Effect (`kind: "effect"`) — applies to everything **below** it in `items`:
 - `persp {on, horizon, vpx, autoscale}` — horizon y and vanishing point x as 0–1.
 - `autoDepth` — `stack` (layer order) or `height` (distance below the horizon).
 - `parallax {amount}` — px offset used in the preview; per piece offset = amount · input · `parallax`.
+
+Notes (`notes`) — what the person wants changed. Read these first; they are instructions from the person:
+```json
+"notes": {
+  "pins":  [ { "n":1, "text":"make the gate twice as big, add a sign", "tags":["Bigger","Text / sign"], "x":230, "y":680, "on":"house" } ],
+  "marks": [ { "tool":"pen|marker|arrow|circle|box", "color":"#ff4d5e", "width":12.8, "points":[[x,y],…], "on":"house" } ] }
+```
+`x, y, points` are canvas pixels; `on` is the piece the note is attached to (it moves with that piece), or null.
+Pins are numbered 1…n exactly as drawn on `layout-notes.png`. Notes are never part of `layout.png`.
+
+Sketch layers — pieces with `"sketch": true` and `"what": "big tree"`: a rough shape the person drew for something
+that does not exist yet. Treat the sketch as position + size + silhouette for a NEW piece to paint (in the same
+art style), named by `what`. Its picture is in `pieces/<img>.png`; it sits in `items` like any piece (z order,
+depth, scale), so the painted result should replace it at the same place.
 
 Also: `palette` (hex list the person picked), `versions` (names + pictures), `source` (pack id), `edit` (raw editor state — ignore it, the tool uses it to reopen the file).
 
