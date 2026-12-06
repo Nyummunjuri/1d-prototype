@@ -654,7 +654,7 @@
 .ui-building{color:#e0742c;font-weight:800}
 /* Chests list */
 .ui-chest-list{display:flex;flex-direction:column;gap:8px}
-.ui-chest{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-radius:18px;background:#fff;box-shadow:0 3px 0 #cfe3ec}
+.ui-chest{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-radius:18px;background:#fff;box-shadow:0 3px 0 #cfe3ec}
 .ui-chest.ready{background:linear-gradient(#fffbe8,#fff0b8)}
 .ui-chest-art .chest-picture{width:60px;height:50px}
 .ui-chest-text b{font-size:15px}.ui-chest-text small{display:block;font-weight:800;color:#e0742c;font-size:12px;margin-top:2px}
@@ -969,7 +969,7 @@
 /* 2.8: clay art is pre-rendered; no extra WebGL canvases or continuous animation. */
 .clay-icon{overflow:visible;flex-shrink:0}.clay-icon image{pointer-events:none}
 .ui-nav-art svg{width:40px;height:40px}.ui-chests>button>span svg{width:64px;height:64px}.ui-chests>button>span{height:58px}
-.ui-chest-art>svg{width:90px;height:90px}.keeper-prize>.clay-icon{width:56px;height:56px}.keeper-prize .ui-chip svg{width:34px;height:34px}
+.ui-chest-art{display:grid;place-items:center;width:78px;height:72px;overflow:visible}.ui-chest-art>svg{width:78px;height:78px}.keeper-prize>.clay-icon{width:56px;height:56px}.keeper-prize .ui-chip svg{width:34px;height:34px}
 .iap-hero{width:100%;aspect-ratio:3/2;max-height:220px;display:grid;place-items:center}.iap-hero img{width:100%;height:100%;object-fit:contain}.ui-offer{gap:6px;background:radial-gradient(ellipse at 50% 20%,#e9fcff,#a6def5 62%,#8cb9f0);color:#2f5c7a;box-shadow:0 4px 0 #6d9bbf,0 10px 24px #4f90c330}.ui-offer h3{color:#214d6b;text-shadow:0 1px white}.ui-offer .ui-ribbon{font-size:10px}.iap-subtitle{font-size:13px;margin:0!important}.ui-offer-items div{padding:6px 3px}.ui-offer-items b{font-size:13px}
 .ui-gem-art{width:100%;height:86px!important;display:grid;place-items:center}.ui-gem-art img{width:100%;height:100%;object-fit:contain}.ui-gem-pack{gap:3px!important;padding:7px!important}.ui-gem-pack>b{font-size:21px!important}.ui-gem-pack>small{display:block;width:100%;padding:8px;border-radius:12px;background:#d7f4eb;color:#237253;font-weight:800;font-size:14px}
 .iap-food-offer{display:grid;grid-template-columns:48% 1fr;align-items:center;gap:10px;background:#e0f5ff;padding:12px;border:1px solid white;border-radius:20px;margin:16px 0}.iap-food-offer img{width:100%;height:auto}.iap-food-offer h3{font-size:17px!important;margin:0!important}.iap-food-offer p{font-size:13px;margin:6px 0!important}.iap-food-offer .ui-btn{width:100%}
@@ -1127,12 +1127,12 @@
 .prepping .goal-toast{top:32%}
 
 /* 2.8.15 · arrow peek bubbles: food the next hungry cage that way wants */
-.arrow-peek{position:absolute;bottom:88%;left:50%;width:10.5cqw;height:10.5cqw;min-width:38px;min-height:38px;margin-left:calc(max(38px,10.5cqw) / -2);border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4fbff,#bfe6fb);border:2.5px solid #4fd36a;box-shadow:0 3px 8px #1f557a40;display:grid;place-items:center;pointer-events:none;opacity:0;transform:translateY(6px) scale(.5);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.arrow-peek{position:absolute;bottom:88%;left:50%;width:15cqw;height:15cqw;min-width:54px;min-height:54px;margin-left:calc(max(54px,15cqw) / -2);border-radius:50%;background:radial-gradient(circle at 35% 30%,#f4fbff,#bfe6fb);border:2.5px solid #4fd36a;box-shadow:0 3px 8px #1f557a40;display:grid;place-items:center;pointer-events:none;opacity:0;transform:translateY(6px) scale(.5);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
 .arrow-peek.show{opacity:1;transform:none}
 .arrow-peek::after{content:"";position:absolute;bottom:-6px;left:50%;width:8px;height:8px;margin-left:-4px;background:inherit;border-right:2.5px solid;border-bottom:2.5px solid;border-color:inherit;transform:rotate(45deg);border-top:0;border-left:0}
-.arrow-peek i{display:grid;place-items:center;width:72%;height:72%}
-.arrow-peek i svg{width:100%;height:100%}
-.arrow-peek em{position:absolute;top:-6px;right:-8px;min-width:18px;padding:0 4px;border-radius:99px;background:#1f4b68;color:#fff;font:900 11px/18px inherit;font-style:normal;text-align:center}
+.arrow-peek i{display:grid;place-items:center;width:88%;height:88%}
+.arrow .arrow-peek i svg,.arrow-peek i svg{width:100%;height:100%;max-width:none;max-height:none}
+.arrow-peek em{position:absolute;top:-6px;right:-8px;min-width:20px;padding:0 5px;border-radius:99px;background:#1f4b68;color:#fff;font:900 12px/20px inherit;font-style:normal;text-align:center}
 .arrow-peek em:empty{display:none}
 .arrow-peek[data-mood=warn]{border-color:#ffc23d}
 .arrow-peek[data-mood=late]{border-color:#ff5a4f;animation:peek-late .8s ease-in-out infinite}
@@ -1156,3 +1156,46 @@
 .pack-canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 .ui-event-card .iap-hero{max-height:140px;margin:6px 0}
 .ui-offer>.ui-ribbon{z-index:3}
+
+/* 2.8.22 · Button color system — colour = what the action is, icon = which currency.
+   go: claim / open / free / continue · ad: watch an ad · gem: spend gems · coin: spend coins
+   buy: real money · neutral: cancel / close · danger: lose something (always confirm). */
+:root{
+  --btn-go-top:#5fd38a;--btn-go:#25a85a;--btn-go-edge:#16804a;
+  --btn-ad-top:#ffb45c;--btn-ad:#ff8a1f;--btn-ad-edge:#c75a00;--btn-ad-ink:#4a2400;
+  --btn-gem-top:#a996ff;--btn-gem:#7a5ce6;--btn-gem-edge:#5338b8;
+  --btn-coin-top:#5cc0ff;--btn-coin:#1f86d1;--btn-coin-edge:#155f96;
+  --btn-buy-top:#ffd25a;--btn-buy:#ffad1f;--btn-buy-edge:#c97f00;--btn-buy-ink:#5a3500;
+  --btn-danger-top:#ff7b72;--btn-danger:#e2453b;--btn-danger-edge:#a8281f;
+  --btn-off:#e6eef2;--btn-off-ink:#9ab0bd;--btn-off-edge:#d0dde4;
+}
+.ui-btn.go{background:linear-gradient(var(--btn-go-top),var(--btn-go));color:#fff;box-shadow:0 3px 0 var(--btn-go-edge)}
+.ui-btn.gem{background:linear-gradient(var(--btn-gem-top),var(--btn-gem));color:#fff;box-shadow:0 3px 0 var(--btn-gem-edge);text-shadow:0 1px 0 #3a228866}
+.ui-btn.coin{background:linear-gradient(var(--btn-coin-top),var(--btn-coin));color:#fff;box-shadow:0 3px 0 var(--btn-coin-edge);text-shadow:0 1px 0 #0d456e66}
+.ui-btn.buy{background:linear-gradient(var(--btn-buy-top),var(--btn-buy));color:var(--btn-buy-ink);box-shadow:0 3px 0 var(--btn-buy-edge)}
+.ui-btn.danger{background:linear-gradient(var(--btn-danger-top),var(--btn-danger));color:#fff;box-shadow:0 3px 0 var(--btn-danger-edge)}
+.ui-btn.ad{background:linear-gradient(var(--btn-ad-top),var(--btn-ad))!important;color:var(--btn-ad-ink)!important;box-shadow:0 3px 0 var(--btn-ad-edge);justify-content:flex-start;gap:7px;padding:5px 9px 5px 6px}
+.ui-btn.ad .ad-tv{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:9px;background:#fff;box-shadow:0 1px 0 var(--btn-ad-edge)}
+.ui-btn.ad .ad-tv svg{width:21px;height:21px}
+.ui-btn.ad .ad-txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;text-align:left}
+.ui-btn.ad .ad-txt b{font-size:16px;font-weight:900}
+.ui-btn.ad .ad-txt small{font-size:10.5px;font-weight:800;opacity:.8;margin:0}
+.ui-btn.gem svg,.ui-btn.coin svg{filter:drop-shadow(0 1px 0 #0004)}
+.ui-btn.go:disabled,.ui-btn.gem:disabled,.ui-btn.coin:disabled,.ui-btn.buy:disabled,.ui-btn.danger:disabled,.ui-btn.ad:disabled{background:var(--btn-off)!important;color:var(--btn-off-ink)!important;box-shadow:0 3px 0 var(--btn-off-edge);text-shadow:none}
+.ui-btn.ad:disabled .ad-tv{background:#f4f8fa;box-shadow:none;opacity:.6}
+
+/* Real-money price chips on gem packs follow the buy colour */
+.ui-gem-pack>small{background:linear-gradient(var(--btn-buy-top),var(--btn-buy))!important;color:var(--btn-buy-ink)!important;box-shadow:0 2px 0 var(--btn-buy-edge)}
+/* Screen-level buttons: continue = go (green); coin upgrades stay coin blue */
+.primary-action{background:linear-gradient(var(--btn-go-top),var(--btn-go))!important;border-color:#ffffffb0!important;box-shadow:0 4px 0 var(--btn-go-edge),0 8px 16px #16804a33!important;color:#fff!important;font-weight:800!important;text-shadow:0 1px 0 #0d6a3366}
+.primary-action:active{transform:translateY(2px);box-shadow:0 2px 0 var(--btn-go-edge)!important}
+.upgrade-button{background:linear-gradient(var(--btn-coin-top),var(--btn-coin))!important;box-shadow:0 3px 0 var(--btn-coin-edge)!important}
+.upgrade-button:disabled{background:var(--btn-off)!important;color:var(--btn-off-ink)!important;box-shadow:0 3px 0 var(--btn-off-edge)!important}
+.secondary-action.danger{background:#fff;border:2px solid #f3b4ae;color:var(--btn-danger)}
+.reward-continue{background:linear-gradient(var(--btn-go-top),var(--btn-go))!important;border-color:#c9f3d6!important;box-shadow:0 4px 0 var(--btn-go-edge)!important}
+#extend-time{background:linear-gradient(var(--btn-ad-top),var(--btn-ad));color:var(--btn-ad-ink);box-shadow:0 1cqw 0 var(--btn-ad-edge),0 2cqw 4cqw #c75a0060}
+.ui-chest{grid-template-columns:68px minmax(0,1fr) auto;gap:8px;padding:10px 8px}
+.ui-chest-art{width:68px}.ui-chest-art>svg{width:70px;height:70px}
+.ui-chest .ui-actions .ui-btn{width:106px;min-width:0}
+.ui-chest .ui-loot{gap:3px;flex-wrap:nowrap}
+.ui-btn.ad .ad-txt b{font-size:15px}

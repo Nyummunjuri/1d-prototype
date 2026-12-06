@@ -209,6 +209,10 @@ function reactionEffect(mood, station, reward = 0, multiplier = 0, tip = 0) {
     setTimeout(() => {
       arts.forEach((art, k) => {
         const fx = floatEffect(art, x + (k - 2) * 0.07, p.y + 0.1 - (k % 2) * 0.04);
+        // track the cage while the camera pans, like the other reaction effects
+        fx.dataset.effectStation = station;
+        fx.dataset.effectOffset = 0.1 - (k % 2) * 0.04;
+        fx.dataset.effectDx = (k - 2) * 0.07;
         fx.classList.add("show-burst");
         fx.style.animationDelay = k * 0.05 + "s";
       });
@@ -1216,7 +1220,7 @@ function renderOverlay() {
       icon("pause") +
       "</div><h1>Paused</h1><p>" +
       dayLabel(game.round) +
-      ' · Time and cooking are paused</p><button id="resume" class="primary-action" data-action="resume">Resume</button><button id="restart-day" class="secondary-action" data-action="restart">' +
+      ' · Time and cooking are paused</p><button id="resume" class="primary-action" data-action="resume">Resume</button><button id="restart-day" class="secondary-action danger" data-action="restart">' +
       icon("replay") +
       ' Restart day</button><small>Resets today’s earnings. Keeps earlier upgrades.</small><button id="end-day" class="secondary-action" data-action="end-day">' +
       icon("tram") +

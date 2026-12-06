@@ -585,7 +585,7 @@ export function createHud({
       style(
         el,
         "translate",
-        `${(p.x * width).toFixed(2)}px ${((p.y + Number(el.dataset.effectOffset)) * height).toFixed(2)}px`,
+        `${((p.x + Number(el.dataset.effectDx || 0)) * width).toFixed(2)}px ${((p.y + Number(el.dataset.effectOffset)) * height).toFixed(2)}px`,
       );
       style(el, "visibility", p.x < -0.15 || p.x > 1.15 ? "hidden" : "visible");
     }

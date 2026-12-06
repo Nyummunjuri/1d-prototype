@@ -130,7 +130,7 @@ export function metaContent(tab, meta, game) {
       [meta.unlocked("polar"), "star", `Zoo Lv ${meta.level}/${B.zooLevel.unlock.polar}`],
       [game.coins >= B.polar.coins, "coin", `${B.polar.coins} coins`],
     ];
-    return `<div class="polar-card ui-polar"><div class="ui-polar-art">${icon("snow")}</div><h2>${d.polar ? "Polar unlocked!" : "Polar"}</h2><p>${d.polar ? "Coming soon · your unlock is saved." : "Penguins and seals beyond the savanna"}</p>${d.polar ? "" : `<div class="ui-checks">${checks.map(([ok, art, label]) => `<div class="${ok ? "ok" : ""}">${icon(art)}<b>${label}</b>${ok ? icon("check") : ""}</div>`).join("")}</div>${button("polar", "Unlock Polar", "", !meta.canUnlockPolar(), "go big")}`}</div>`;
+    return `<div class="polar-card ui-polar"><div class="ui-polar-art">${icon("snow")}</div><h2>${d.polar ? "Polar unlocked!" : "Polar"}</h2><p>${d.polar ? "Coming soon · your unlock is saved." : "Penguins and seals beyond the savanna"}</p>${d.polar ? "" : `<div class="ui-checks">${checks.map(([ok, art, label]) => `<div class="${ok ? "ok" : ""}">${icon(art)}<b>${label}</b>${ok ? icon("check") : ""}</div>`).join("")}</div>${button("polar", `Unlock ${icon("coin")}${B.polar.coins}`, "", !meta.canUnlockPolar(), "coin big")}`}</div>`;
   }
   if (tab === "chests")
     return `${title("chestwood", "Supply chests", "One unlock at a time")}<div class="ui-chest-list">${
@@ -145,7 +145,7 @@ export function metaContent(tab, meta, game) {
                 ready
                   ? button("open-chest", "Open", `data-id="${c.id}"`, false, "go")
                   : active
-                    ? `${button("ad", `▶ −${B.adMinutes}m <small>${meta.chestAdsLeft}/${B.chestAdsPerDay}</small>`, `data-kind="chest" data-id="${c.id}"`, !meta.chestAdsLeft, "ad")}${button("speed-chest", `${icon("gem")}${meta.chestCost(c)}`, `data-id="${c.id}"`, d.gems < meta.chestCost(c), "gem")}`
+                    ? `${button("ad", `<span class="ad-tv">${icon("ad")}</span><span class="ad-txt"><b>−${B.adMinutes} min</b><small>${meta.chestAdsLeft} left today</small></span>`, `data-kind="chest" data-id="${c.id}"`, !meta.chestAdsLeft, "ad")}${button("speed-chest", `${icon("gem")}${meta.chestCost(c)}`, `data-id="${c.id}"`, d.gems < meta.chestCost(c), "gem")}`
                     : button("start-chest", "Unlock", `data-id="${c.id}"`, other, "go")
               }</div></article>`;
             })
@@ -168,7 +168,7 @@ export function metaContent(tab, meta, game) {
                 f.level >= s.max ? "MAX" : `${f.level ? "Upgrade" : "Build"} ${icon("coin")}${cost}`,
                 `data-id="${id}"`,
                 f.level >= s.max || locked || game.coins < cost,
-                "go",
+                "coin",
               )
         }</article>`;
       })
