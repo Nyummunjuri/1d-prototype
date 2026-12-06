@@ -56,15 +56,19 @@
 }
 #loading {
   z-index: 200;
-  background: linear-gradient(#b4ecff 0%, #d5f6ff 68%, #a9e2ac 68%, #87ce94);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+  display: block;
+  overflow: hidden;
+  background: #58e3fd;
   color: #22536a;
-  gap: 20px;
   transition: opacity 0.4s;
+  touch-action: none;
 }
+/* Parallax loading scene (loading-scene.js) */
+.lp-view { position: absolute; inset: 0; overflow: hidden; }
+.lp-stage { position: absolute; left: 0; top: 0; width: 941px; height: 1672px; transform-origin: 0 0; }
+.lp-layer { position: absolute; display: block; will-change: transform; pointer-events: none; -webkit-user-drag: none; }
+.lp-puff { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 40% 40%, #fffffff2, #ffffff8c 55%, #fff0 72%); }
+.lp-title { position: absolute; top: calc(3.5% + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; pointer-events: none; }
 #loading h1 {
   font-size: clamp(36px, 9vw, 56px);
   color: #197ca5;
@@ -76,18 +80,13 @@
   font-size: 14px;
   margin: 0;
 }
-.loading-paw {
-  width: 96px;
-  height: 96px;
-  margin: 34px 0 14px;
-  animation: loading-paw-pulse 1.4s ease-in-out infinite;
-}
-.loading-paw svg { width: 100%; height: 100%; }
-@keyframes loading-paw-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: .3; transform: scale(.94); }
-}
-.loading-actions { display: grid; gap: 10px; width: min(280px, 82%); }
+.lp-gauge { position: absolute; left: 12%; right: 12%; bottom: calc(10px + env(safe-area-inset-bottom)); height: 22px; border-radius: 999px; background: #ffffffd9; box-shadow: 0 4px 0 #00463c40, inset 0 2px 0 #fffe; }
+.lp-fill { position: absolute; left: 4px; right: 4px; top: 4px; bottom: 4px; border-radius: 999px; background: linear-gradient(#ffb04a, #ff7a1a); box-shadow: inset 0 -3px 0 #b43c0040; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
+#loading-percent { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #7a3500; text-shadow: 0 0 3px #fff, 0 0 2px #fff; }
+.load-ready .lp-gauge { display: none; }
+.loading-actions { position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%); width: min(330px, 90%); display: flex; flex-direction: row-reverse; justify-content: center; gap: 10px; visibility: hidden; }
+.load-ready .loading-actions { visibility: visible; }
+.loading-actions .loading-action { flex: 1 1 0; max-width: 200px; }
 .loading-action {
   min-height: 48px;
   padding: 10px 20px;
@@ -99,28 +98,27 @@
   font-size: 18px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 4px 0 #0d5f86;
 }
-.loading-action.secondary { background: #ffffffaa; color: #245870; }
+.loading-action.secondary { background: #ffffffe6; color: #245870; box-shadow: 0 4px 0 #2458704d; }
 .loading-action:focus-visible { outline: 3px solid #1b5a7a; outline-offset: 3px; }
-.loading-confirm { width: min(310px,88%); padding: 18px; border: 1px solid white; border-radius: 22px; background: #eefbffed; display: grid; gap: 12px; text-align: center; }
+.loading-confirm { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; width: min(310px,88%); padding: 18px; border: 1px solid white; border-radius: 22px; background: #eefbffed; display: grid; gap: 12px; text-align: center; box-shadow: 0 0 0 100vmax #0a32463d; }
 .loading-confirm h2 { margin: 0; font-size: 21px; }
 #loading .loading-confirm p { font-size: 14px; line-height: 1.45; }
 .loading-actions[hidden], .loading-confirm[hidden], .loading-action[hidden] { display: none; }
-#loading:has(.loading-confirm:not([hidden])) { gap: 12px; }
-#loading:has(.loading-confirm:not([hidden])) .loading-paw { width: 58px; height: 58px; margin: 0; }
 #loading-start:disabled {
   opacity: 0.6;
 }
 .load-ready #loading-start {
-  animation: loading-blink 2s infinite;
+  animation: loading-pulse 1.6s ease-in-out infinite;
 }
-@keyframes loading-blink {
+@keyframes loading-pulse {
   50% {
-    opacity: 0.55;
+    transform: scale(1.05);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loading-paw, .load-ready #loading-start { animation: none; }
+  .load-ready #loading-start { animation: none; }
 }
 #loading.load-exit {
   opacity: 0;
