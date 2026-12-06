@@ -109,16 +109,16 @@
 #loading-start:disabled {
   opacity: 0.6;
 }
-.load-ready #loading-start {
-  animation: loading-pulse 1.6s ease-in-out infinite;
+.load-ready .loading-actions .loading-action {
+  animation: loading-blink 1.6s ease-in-out infinite;
 }
-@keyframes loading-pulse {
+@keyframes loading-blink {
   50% {
-    box-shadow: 0 4px 0 #0d5f86, 0 0 0 6px #ffffff8c;
+    opacity: 0.55;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .load-ready #loading-start { animation: none; }
+  .load-ready .loading-actions .loading-action { animation: none; }
 }
 #loading.load-exit {
   opacity: 0;
