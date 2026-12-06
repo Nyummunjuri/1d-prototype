@@ -9,7 +9,7 @@
 1. คอม: Asset Studio → Pack → Cut → Clean (เติมพื้นหลัง) → Export → **📱 Send to Layout → Download zip**
 2. ย้าย zip ไปมือถือ (LINE Keep / AirDrop / Drive / สาย)
 3. มือถือ: เปิดลิงก์ด้านบน → ☰ → **Open** → เลือก zip → จัดวาง ใส่แสงเงา ระยะ
-4. **Send → Everything (.zip)** แล้วย้าย zip กลับเข้าคอม
+4. **Send → Save zip** ได้ไฟล์ `ชื่อ-editV1.zip`, `-editV2.zip` … (เลขขึ้นเองทุกครั้งที่เซฟ) แล้วย้ายกลับเข้าคอม / Google Drive
 5. ส่ง zip ให้ Codex หรือ Claude — รูปแบบไฟล์อยู่ใน [LAYOUT-SPEC.md](LAYOUT-SPEC.md)
 
 ## ความสามารถ

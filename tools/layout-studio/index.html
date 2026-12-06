@@ -441,7 +441,7 @@ async function loadImages(list,name){const cs=await Promise.all(list.map(async f
 async function setGhost(blob){let c;if(blob){const g=await blobCanvas(blob);c=mk(D.W,D.H);ctx2(c).drawImage(g,0,0,D.W,D.H)}else{c=mk(D.W,D.H);render(c,1,{fx:false})}addImg('_ghost',c);D.ghost='_ghost'}
 async function restoreLayout(j,src,base){D=newDoc(j.name,j.size[0],j.size[1]);IMG.clear();clearCache();
   for(const[id,o]of Object.entries(j.images||{})){const b=await src.get(base+o.file);if(b)addImg(id,await blobCanvas(b))}
-  Object.assign(D,{items:j.edit.items,G:{...defG(),...j.edit.G},palette:j.palette||[],source:j.source||{},versions:[],notes:j.edit.notes||{strokes:[],pins:[]}});for(const it of D.items)if(it.sketch&&!IMG.has(it.img))skRaster(it);
+  D.saveN=j.editVersion||0;Object.assign(D,{items:j.edit.items,G:{...defG(),...j.edit.G},palette:j.palette||[],source:j.source||{},versions:[],notes:j.edit.notes||{strokes:[],pins:[]}});for(const it of D.items)if(it.sketch&&!IMG.has(it.img))skRaster(it);
   for(const v of j.edit.versions||[]){const o={...v};if(v.file){const b=await src.get(base+v.file);if(b)o.png=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}delete o.file;D.versions.push(o)}
   if(j.ghost){const b=await src.get(base+j.ghost);await setGhost(b)}else await setGhost(null);
   D.items=D.items.filter(i=>i.kind!=='piece'||IMG.has(i.img))}
@@ -486,7 +486,7 @@ function layoutJson(images){const W=D.W,H=D.H,r=n=>Math.round(n*100)/100;
       depth:r(d*1000)/1000,depthAuto:it.depth==null,haze:!it.noHaze,blur:!it.noBlur,...(it.sketch?{sketch:true,what:it.what||''}:{}),parallax:r((1-d)*1000)/1000,bbox:[r(b.x0),r(b.y0),r(b.x1),r(b.y1)],foot:[r(f.x),r(f.y)],castShadow:it.shadow,contactShadow:it.contact,rimLight:it.rim,reflection:it.reflect,
       original:{x:r(it.orig.x),y:r(it.orig.y),scale:it.orig.s,rotation:r(deg(it.orig.rot))}}}
     const o={uid:it.uid,kind:'effect',type:it.type,name:it.name,z,visible:it.vis,appliesTo:it.apply==='only'?(it.only||[]).map(u=>byUid(u)&&byUid(u).name).filter(Boolean):'below'};for(const k of Object.keys(FX_DEF[it.type]))o[k]=it[k];if('x' in o){o.px=[r(it.x*W),r(it.y*H)]}return o});
-  return{schema:'layout/1',name:D.name,size:[W,H],source:D.source,exportedAt:new Date().toISOString(),images,ghost:D.ghost?'ghost.png':null,
+  return{schema:'layout/1',name:D.name,editVersion:(D.saveN||0)+1,size:[W,H],source:D.source,exportedAt:new Date().toISOString(),images,ghost:D.ghost?'ghost.png':null,
     files:{picture:'layout.png',flat:'layout-flat.png',labels:'layout-labels.png',notes:'layout-notes.png'},items,global:D.G,palette:D.palette,
     notes:notesJson(r),
     versions:(U.incVer?D.versions:[]).map(v=>({name:v.name,picture:v.png?verFile(v):null})),
@@ -498,12 +498,14 @@ function labelsCanvas(flat){const c=mk(D.W,D.H),x=ctx2(c);x.drawImage(flat,0,0);
   x.font=`bold ${fs}px system-ui,sans-serif`;x.textBaseline='top';const cols=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008080','#9a6324','#800000','#000075','#f032e6'];
   pieces().forEach((it,i)=>{if(!it.vis||it.bg)return;const b=aabb(it),col=cols[i%cols.length];x.strokeStyle=col;x.lineWidth=Math.max(2,fs/6);x.strokeRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);
     const t=`${it.name}`,tw=x.measureText(t).width+8;x.fillStyle=col;x.fillRect(b.x0,b.y0,tw,fs+6);x.fillStyle='#fff';x.fillText(t,b.x0+4,b.y0+3)});return c}
-async function exportZip(){cleanSketches();busy(true,'Making zip…');try{const z=new JSZip();for(const f of await exportFiles())z.file(f.path,f.blob);download(await z.generateAsync({type:'blob'}),`${D.name}-layout.zip`)}finally{busy(false)}}
+const editName=()=>`${D.name}-editV${(D.saveN||0)+1}`;
+function bumpSave(){D.saveN=(D.saveN||0)+1;autosave()}
+async function exportZip(){cleanSketches();busy(true,'Making zip…');try{const n=editName(),z=new JSZip();for(const f of await exportFiles())z.file(f.path,f.blob);download(await z.generateAsync({type:'blob'}),`${n}.zip`);bumpSave();toast(`Saved ${n}.zip`,3500)}finally{busy(false)}}
 async function sharePicture(){busy(true,'Preparing…');try{const fs=await exportFiles(),png=fs.find(f=>f.path==='layout.png'),js=fs.find(f=>f.path==='layout.json');
-  const files=[new File([png.blob],`${D.name}-layout.png`,{type:'image/png'}),new File([js.blob],`${D.name}-layout.json`,{type:'application/json'})];
-  busy(false);if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:`${D.name} layout`,text:'Layout guide + positions (layout.json)'});return}
-  if(navigator.canShare&&navigator.canShare({files:[files[0]]})){await navigator.share({files:[files[0]],title:`${D.name} layout`});toast('Shared the picture. Use Download zip for the positions file.',4000);return}
-  download(png.blob,`${D.name}-layout.png`);download(js.blob,`${D.name}-layout.json`)}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.message,4000)}finally{busy(false)}}
+  const nm=editName(),files=[new File([png.blob],`${nm}.png`,{type:'image/png'}),new File([js.blob],`${nm}.json`,{type:'application/json'})];
+  busy(false);if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:nm,text:'Layout guide + positions (layout.json)'});bumpSave();return}
+  if(navigator.canShare&&navigator.canShare({files:[files[0]]})){await navigator.share({files:[files[0]],title:nm});bumpSave();toast('Shared the picture. Use Download zip for the positions file.',4000);return}
+  download(png.blob,`${nm}.png`);download(js.blob,`${nm}.json`);bumpSave()}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.message,4000)}finally{busy(false)}}
 async function saveGitHub(){if(!GH_ON)return;const g=GH();if(!g.token){ghDialog(true);return}busy(true,'Saving to GitHub…');try{const fs=await exportFiles();
   const sha=await ghCommit(fs.map(f=>({path:`layouts/${D.name}/result/${f.path}`,blob:f.blob})),`layout: ${D.name} result`);
   busy(false);const path=`layouts/${D.name}/result/`;dialog(`<h2>Saved to GitHub ✓</h2><p class="small mute" style="margin:0">Commit ${sha.slice(0,7)} · ${esc(g.owner)}/${esc(g.repo)}</p>
@@ -931,7 +933,7 @@ function openSend(){if(!D)return;cleanSketches();const N=notes(),ps=pieces().fil
    <button class="btn pri" data-act="zip" style="min-height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px">${svg('dl',20)} Save zip</button>
    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button class="btn" data-act="share" style="font-weight:600">Share… (LINE, AirDrop)</button><button class="btn" data-act="png" style="font-weight:600">Picture only</button></div>
    ${GH_ON?'<button class="btn" data-act="gh">Save to GitHub</button>':''}
-   <span class="small mute" style="align-self:center">Nothing is uploaded — the zip stays on this device</span>`)}
+   <span class="small mute" style="align-self:center;text-align:center">Saves as <b style="color:#fff">${esc(editName())}.zip</b> — the number goes up every save<br>Nothing is uploaded — the file stays on this device</span>`)}
 async function openMenu(){const ks=(await idb.keys()).filter(k=>String(k).startsWith('work:')).map(k=>String(k).slice(5));
   dialog(`<div class="row" style="flex-wrap:nowrap"><h2 style="flex:1">${D?esc(D.name):'Layouts'}</h2>${D?'<button class="btn sm" data-act="rename">Rename</button>':''}<button class="btn" data-act="close" aria-label="Close">${svg('close',18)}</button></div>
   ${D?`<div class="sec" style="padding-top:0"><h3>Versions</h3>${pVersions()}</div>`:''}
@@ -1012,7 +1014,7 @@ document.addEventListener('click',async e=>{if(swallowClick){swallowClick=false;
     case 'copy':toast(await copyText(t.dataset.t)?'Copied':'Could not copy');break;
     case 'share':$('#dlg').close();sharePicture();break;
     case 'zip':$('#dlg').close();exportZip();break;
-    case 'png':{$('#dlg').close();const c=mk(D.W,D.H);render(c,1,{});download(await cvBlob(c),`${D.name}-layout.png`);break}
+    case 'png':{$('#dlg').close();const c=mk(D.W,D.H);render(c,1,{});const n=editName();download(await cvBlob(c),`${n}.png`);bumpSave();toast(`Saved ${n}.png`,3500);break}
     case 'gh':if(!GH_ON)break;$('#dlg').close();saveGitHub();break;
     case 'rename':{const n=prompt('Layout name (used for the file name)',D.name);if(n){const o=D.name;D.name=slug(n);if(o!==D.name){for(const im of IMG.values())im.saved=false}autosave();ui();if($('#dlg').open)$('#dlg').close()}break}
     case 'forget':if(confirm(`Remove “${D.name}” from this device?`)){await forgetLocal(D.name);location.href=location.pathname}break;

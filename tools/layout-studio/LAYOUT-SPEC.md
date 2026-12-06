@@ -5,7 +5,7 @@ For Claude / Codex. A person places pieces by hand on a phone in Layout Studio
 scene is lit** — do not guess positions from the picture when `layout.json` is there.
 
 ## Files
-The person hands you a zip made with **Send → Everything (.zip)** (`<name>-layout.zip`). Unzip it; inside:
+The person hands you a zip made with **Send → Save zip** (`<name>-editV<n>.zip`; `n` goes up every save and is also `editVersion` in layout.json — use the highest one). Unzip it; inside:
 ```
   layout.json                    positions + effects (this file)
   layout.png                     final picture with light / shadow / depth (use as the visual guide)
