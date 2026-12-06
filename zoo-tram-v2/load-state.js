@@ -9,14 +9,14 @@ const scene = el
   ? mountLoadingScene(el, {
       actions: document.getElementById("loading-actions"),
       fill: document.getElementById("loading-fill"),
+      label: document.getElementById("loading-percent"),
     })
   : null;
 export function loaded(key) {
   completed.add(key);
   const p = Math.min(1, completed.size / total);
-  const label = document.getElementById("loading-percent");
-  if (label) label.textContent = Math.round(p * 100) + "%";
-  scene?.setProgress(p);
+  if (scene) scene.setProgress(p);
+  else { const label = document.getElementById("loading-percent"); if (label) label.textContent = Math.round(p * 100) + "%"; }
 }
 export function loadFailed(key, error) {
   failures.push({ key, error });
@@ -25,7 +25,7 @@ export async function welcome(sound, testMode, {hasSave=false,onNewGame=()=>{}}=
   await Promise.all(sound.downloads);
   if (failures.length)
     throw new Error("Unable to load " + failures.map((f) => f.key).join(", "));
-  scene?.complete();
+  if (!testMode) await scene?.complete();
   const percent = document.getElementById("loading-percent");
   if (percent) percent.textContent = "100%";
   el?.classList.add("load-ready");

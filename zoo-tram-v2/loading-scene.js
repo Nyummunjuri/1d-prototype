@@ -47,7 +47,9 @@ function anim(a, t, L) {
 }
 
 // Builds the scene inside `root` (the #loading cover). Returns {setProgress, complete}.
-export function mountLoadingScene(root, {actions, fill} = {}) {
+export function mountLoadingScene(root, {actions, fill, label} = {}) {
+  const MIN_SECS = 2; // the gauge always takes at least this long, even when files arrive instantly
+  const t0 = performance.now();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const view = document.createElement('div');
   view.className = 'lp-view';
@@ -108,7 +110,7 @@ export function mountLoadingScene(root, {actions, fill} = {}) {
   root.addEventListener('pointerdown', fromPointer);
 
   // Progress shown smoothly; the real value only ever moves forward.
-  let target = 0, shown = 0, finished = false;
+  let target = 0, shown = 0, finished = false, doneResolve = null, lastPct = -1;
   const puffs = []; let nextPuff = 0;
   function loop(now) {
     if (!root.isConnected) { ro.disconnect(); return; }
@@ -134,15 +136,25 @@ export function mountLoadingScene(root, {actions, fill} = {}) {
       p.el.style.opacity = (k < .15 ? k/.15 : 1 - (k - .15)/.85) * .8;
     }
     if (fill) {
-      shown += (target - shown) * (finished ? .25 : .08);
-      if (target - shown < .002) shown = target;
+      const k = Math.min(1, (now - t0) / 1000 / MIN_SECS);
+      const cap = 1 - Math.pow(1 - k, 2); // time floor: smooth ease-out over MIN_SECS
+      const goal = Math.min(target, cap);
+      shown += (goal - shown) * (finished ? .2 : .1);
+      if (Math.abs(goal - shown) < .002) shown = goal;
       fill.style.transform = `scaleX(${shown.toFixed(4)})`;
+      const pct = Math.round(shown * 100);
+      if (label && pct !== lastPct) { lastPct = pct; label.textContent = pct + '%'; }
+      if (doneResolve && shown >= 1) { const r = doneResolve; doneResolve = null; r(); }
     }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
   return {
     setProgress(p) { target = Math.max(target, Math.min(1, p)); },
-    complete() { target = 1; finished = true; },
+    // Resolves once the gauge has visibly reached 100% (never before MIN_SECS).
+    complete() {
+      target = 1; finished = true;
+      return shown >= 1 || !fill ? Promise.resolve() : new Promise(resolve => { doneResolve = resolve; });
+    },
   };
 }
