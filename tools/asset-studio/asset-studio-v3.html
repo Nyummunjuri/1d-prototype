@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <script src="./jszip.min.js"></script>
 <script src="./studio-workflow.js"></script>
+<script src="./layout-bridge.js"></script>
 <style>
 :root{--bg:#F5F5F2;--card:#fff;--ink:#1C1C1A;--mute:#6B6B66;--line:#E4E4DF;--line2:#D9D9D3;--acc:#2F5BEA;--accbg:#F3F6FF;--acctx:#2442B8;--ok:#1F8A4C;--okbg:#E9F5EE;--oktx:#1F7A45;--warn:#E08A2E;--warnbg:#FFF1E2;--warntx:#9A4A08;--ext:#5B3BB5;--extbg:#F3EEFF;--err:#C4282A}
 *{box-sizing:border-box;min-width:0}
@@ -1639,7 +1640,7 @@ function pkPanelExport(p){const dir=packDir(),raw=p.layers.filter(l=>{const v=lv
    <span class="lbl">${esc(p.id)}.json</span><pre class="code" style="max-height:220px">${esc(JSON.stringify(json,null,2))}</pre>
    <label class="opt"><input type="checkbox" data-pkf="ver" ${PK.expVer?'checked':''}> Include _versions/ (every version, masks and prompts as PNG)</label>
    <div class="row2"><button class="btn dark" data-pk="dlthis">Download ${esc(p.id)} (.zip)</button>${ready.length>1?`<button class="btn" data-pk="dlall">All ${ready.length} packs (.zip)</button>`:''}</div>
-   <div class="row2"><button class="btn sm" data-pk="toassets" title="Each layer becomes a row in the Assets tab, as a part of ${esc(p.id)}">Send layers to Assets</button></div>
+   <div class="row2"><button class="btn sm" data-pk="toassets" title="Each layer becomes a row in the Assets tab, as a part of ${esc(p.id)}">Send layers to Assets</button><button class="btn sm pri" data-pk="tolayout" title="Open the cut layers on your phone in Layout Studio to place them by hand">📱 Send to Layout</button></div>
    <span class="small mute">The main Export also includes approved packs. No API key is ever written to a file.</span>`}
 
 async function pkPrep(p){
@@ -1784,7 +1785,8 @@ async function pkClick(e){
     case 'apprpack':p.approved=true;save();renderPack();toast(`${p.id} approved`);break;
     case 'dlthis':await exportPacksZip([p]);break;
     case 'dlall':await exportPacksZip(exportablePacks());break;
-    case 'toassets':pkToAssets(p);break}}
+    case 'toassets':pkToAssets(p);break;
+    case 'tolayout':if(window.LayoutBridge)LayoutBridge.send(p);else toast('layout-bridge.js is missing next to this file');break}}
 function pkInput(e){
   if(S.screen!=='pack')return;const t=e.target,f=t.dataset&&t.dataset.pkf;if(!f)return;const p=curPack();
   if(f==='dir'){S.packDir=t.value.trim();save();return}

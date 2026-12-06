@@ -13,4 +13,6 @@ Small playable game prototypes, one folder per game. Each game has its own `inde
 - `wad-da-frog-attack/` — flick frogs off a sinking raft; matching frogs merge
 - `wad-da-frog/` — swipe frogs from a kayak into the swamp, upside-down Suika merge
 
+Tools: `tools/asset-studio/` (restyle prototype art, layered packs, models) and `tools/layout-studio/` (place cut pieces by hand on a phone, add light/shadow/depth, send positions back — results in `layouts/`).
+
 `index.html` at the root is the gallery page linking to every game. To add a game: create a folder with its `index.html`, add a thumbnail to `thumbs/`, and add a card to the gallery.
