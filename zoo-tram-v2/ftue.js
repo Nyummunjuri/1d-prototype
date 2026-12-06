@@ -35,11 +35,13 @@ const IDLE_HINT_MS = 3500;
 
 export function createFtue({ root, game, meta, sound }) {
   const done = (meta.data.ftue ??= {});
-  const ALL = { tour: true, hero: true, cook: true, serve: true, move: true, fever: true, start: true };
+  const ALL = { tour: true, hero: true, cook: true, serve: true, move: true, fish: true, fever: true, start: true };
   // players who already got going skip the tutorial
   if (!done.started && (game.nextDay > 1 || game.round > 1 || game.stars > 0)) Object.assign(done, ALL);
   // saves from before 2.8.23 that finished the old steps skip the new beats too
   if (done.cook && done.serve && done.move) Object.assign(done, { tour: true, hero: true, fever: true });
+  // 2.9.6 · saves that already played past day 1 skip the fish lesson
+  if (done.start && done.fish === undefined) done.fish = true;
   done.started = true;
 
   const make = (cls, html = "") => {
@@ -65,6 +67,8 @@ export function createFtue({ root, game, meta, sound }) {
     pulsing = null,
     tour = null,
     tourWaitFrom = 0,
+    fishAt = null,
+    fishSerial = 0,
     // set when Start is tapped on the zoo map: a quick tour opens every later day
     quickTourAt = 0,
     heroAt = 0;
@@ -278,9 +282,12 @@ export function createFtue({ root, game, meta, sound }) {
       spotlight(arrow, right ? "right" : "left");
       return show(arrow, 300);
     }
+    // 4b. 2.9.6 · grilled fish takes three taps: fish → prep board → grill → serve.
+    // Taught step by step at the raccoon; the clock waits while it cooks.
+    if (!done.fish && fishStep()) return;
     // 5. free play on the first day: a hand only after a few idle seconds
     if (firstDay()) {
-      const t = hintTarget();
+      const t = hintTarget() || waitingArrow();
       if (t && performance.now() - lastInput > IDLE_HINT_MS) {
         pulse(t);
         show(t, 0);
@@ -291,6 +298,66 @@ export function createFtue({ root, game, meta, sound }) {
       // 6. fever: the last seconds of the first day
       if (!game.fever && game.time <= FEVER_SECONDS && game.started) startFever();
     }
+  }
+
+  // 2.9.6 · nothing to cook here but someone else is hungry: point the arrow their way
+  function waitingArrow() {
+    if (game.travel > 0 || game.orders[game.station]?.active) return null;
+    const owned = game.owned,
+      waiting = owned.filter((i) => i !== game.station && game.orders[i].active);
+    if (!waiting.length) return null;
+    const at = owned.indexOf(game.station),
+      right = (owned.indexOf(waiting[0]) - at + owned.length) % owned.length <= owned.length / 2;
+    return $(right ? "right" : "left");
+  }
+  function fishStep() {
+    const here = game.station,
+      o = game.orders[here];
+    if (fishAt !== null) {
+      // the raccoon got its fish (or the order is gone): lesson over
+      // the tram left before the fish arrived: try again at the next fish order
+      if (here !== fishAt) {
+        fishAt = null;
+        clear();
+        return false;
+      }
+      if (!o.active || o.serial !== fishSerial) {
+        done.fish = true;
+        fishAt = null;
+        clear();
+        return false;
+      }
+    } else {
+      if (game.travel > 0 || !o?.active || o.food !== "fish" || game.mode !== "playing") return false;
+      fishAt = here;
+      fishSerial = o.serial;
+    }
+    if (game.travel > 0) return false;
+    const grillFish = game.grillFood === "fish",
+      fillet = game.binderFood === "fillet",
+      tray = game.plates.findIndex((f) => f === "fish"),
+      rawTray = game.plates.findIndex((f) => f === "fillet");
+    let el = null;
+    if (game.grill === "ready" && grillFish) el = $("grill");
+    else if (tray >= 0) el = $("plate-" + tray);
+    else if (game.grill === "cooking" && grillFish) el = null;
+    else if (game.binder === "ready" && fillet && game.grill === "empty") el = $("binder");
+    else if (rawTray >= 0 && game.grill === "empty") el = $("plate-" + rawTray);
+    else if (game.binder === "cooking" && fillet) el = null;
+    else if (game.binder === "empty") el = $("fish-source");
+    else return false; // something else is on the board: let the player sort it out
+    if (!el) {
+      // cooking: the clock waits, the ring fills, no hand
+      game.hold = "cook";
+      hand.hidden = true;
+      pulse(null);
+      return true;
+    }
+    // a tap is due: everything waits for it
+    game.hold = el.id === "fish-source" ? "cook" : "all";
+    pulse(el);
+    show(el, 300);
+    return true;
   }
 
   function startFever() {
@@ -344,13 +411,100 @@ export function createFtue({ root, game, meta, sound }) {
     }
     if (game.hold) game.hold = null;
     spotlight(null);
-    if (game.mode === "upgrades" && !done.start && !game.shopOpen && !document.querySelector(".reward-backdrop, .chest-fly")) {
-      const start = $("next-round");
-      pulse(start);
-      return show(start, 1200);
+    if (game.mode === "upgrades" && !done.start) return mapStep();
+    if (game.mode === "summary" && !done.start && !document.querySelector(".reward-backdrop")) {
+      const back = $("to-upgrades");
+      pulse(back);
+      return show(back, 2500);
     }
     hand.hidden = true;
     pulse(null);
+  }
+
+  // ---- 7. 2.9.6 · after day 1, on the zoo map: chest → goal → +1 animal → Start
+  // One ghost hand at a time; a stray tap (another tab) is led back via its close button.
+  const LESSON_ANIMAL = 0; // lion: +1 animal in an existing cage
+  let mapSince = 0;
+  function mapStep() {
+    // New Game swaps in a fresh meta object: always read the live one
+    const M = () => game.meta || meta;
+    hand.hidden = true;
+    if (document.querySelector(".reward-backdrop, .chest-fly")) return pulse(null);
+    const sheet = document.getElementById("shop-sheet"),
+      close = () => {
+        const c = sheet?.querySelector(".close-shop");
+        pulse(c);
+        return show(c, 600);
+      };
+    const point = (el, idle = 600) => {
+      if (!el) return pulse(null);
+      pulse(el);
+      return show(el, idle);
+    };
+    // 1. the first chest: wait for its 7-second unlock, then open it
+    if (!done.mapChest) {
+      const chest = M().data.chests[0];
+      mapSince ||= performance.now();
+      // the day's chest may still be flying into its slot
+      if (!chest && performance.now() - mapSince < 3000) return pulse(null);
+      if (!chest) done.mapChest = true;
+      else {
+        done.chestId ??= chest.id;
+        if (!M().data.chests.some((c) => c.id === done.chestId)) done.mapChest = true;
+        else {
+          const ready = chest.finishAt !== null && chest.finishAt <= M().now();
+          if (sheet) {
+            const open = sheet.querySelector('[data-meta="open-chest"]');
+            if (open) return point(open);
+            if (sheet.querySelector(".ui-chest-list") && !ready) return pulse(null);
+            return close();
+          }
+          const slot = document.querySelector(".chest-dock button");
+          if (!ready) {
+            // the slot counts down by itself; nothing to press yet
+            if (chest.finishAt === null) M().kickTutorialChest();
+            return pulse(slot);
+          }
+          return point(slot);
+        }
+      }
+    }
+    // 2. the first Keeper Goal ("log in"): claim it
+    if (!done.mapGoal) {
+      const live = M().live,
+        claimable = live?.d?.goals && live.goalBadges > 0;
+      if (!claimable) done.mapGoal = true;
+      else {
+        if (sheet) {
+          const claim = sheet.querySelector('[data-meta="goal"]:not([disabled])');
+          if (claim) return point(claim);
+          return close();
+        }
+        const entry = [...document.querySelectorAll('[data-tab="quests"]')].find(visible);
+        return point(entry);
+      }
+    }
+    // 3. grow the zoo: one more lion in its cage
+    if (!done.mapAnimal) {
+      done.lionsBefore ??= game.animalCounts[LESSON_ANIMAL];
+      const cost = game.animalCost(LESSON_ANIMAL),
+        full = game.animalCounts[LESSON_ANIMAL] >= 3;
+      if (game.animalCounts[LESSON_ANIMAL] > done.lionsBefore || full || game.coins < cost) done.mapAnimal = true;
+      else {
+        if (sheet) {
+          const buy = $("buy-animal-" + LESSON_ANIMAL);
+          if (buy) {
+            buy.scrollIntoView({ block: "nearest" });
+            return point(buy);
+          }
+          return close();
+        }
+        return point($("park-zoo"));
+      }
+    }
+    // 4. off to day 2
+    if (sheet) return close();
+    return point($("next-round"), 1200);
   }
 
   // ---- 2.9 · first flip, first chop, first cookie ----------------------

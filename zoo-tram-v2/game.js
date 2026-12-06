@@ -684,7 +684,11 @@ function reset() {
   metaModal = null;
   game.meta = null;
   game.reset();
+  // 2.9.6 · keep the tutorial progress object: the tutorial holds on to it,
+  // and now it is saved with the new zoo instead of being dropped
+  const ftueDone = meta?.data.ftue;
   meta = new ZooMeta(game);
+  if (ftueDone) meta.data.ftue = ftueDone;
   game.meta = meta;
   rewardReveal = createRewardReveal({root,meta,save,sound});
   game.dayStart.daily = structuredClone(meta.data.daily);
