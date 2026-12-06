@@ -31,6 +31,7 @@
   box-shadow: 0 1px 0 #d6cfc1;
 }
 .d3-play #feat > .d3-panel {
+  bottom: 148px;
   background: var(--c-panel);
   border: 5px solid white;
   box-shadow:
@@ -471,4 +472,13 @@
 }
 .d3-play .d3-race-lesson button {
   min-height: var(--d3-race-tap, 104px);
+}
+.d3-play #race .r-result .x-panel {
+  bottom: max(150px, calc(var(--d3-race-tap, 104px) + 48px));
+}
+.d3-play #feat[data-mode="details"] > .d3-guide .d3-guide-copy {
+  left: 25%;
+  bottom: 140px;
+  max-width: 40%;
+  font-size: 26px;
 }
