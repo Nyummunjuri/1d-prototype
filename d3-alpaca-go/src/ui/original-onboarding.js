@@ -453,9 +453,9 @@ export function createOriginalOnboarding(ctx) {
       const food = event.target.closest("#feat .tg-card"),
         style = event.target.closest("#race .p-style");
       if (!food && !style) return;
-      // Native Qt controls stop click propagation. Observe in capture, then wait
-      // for their own handlers to select the item before advancing the lesson.
-      queueMicrotask(() => {
+      // Qt stops bubbling. Capture the choice, then let the complete native
+      // click dispatch finish; microtasks can run before the target handler.
+      setTimeout(() => {
         if (!running) return;
         let changed = false;
         if (
@@ -480,7 +480,7 @@ export function createOriginalOnboarding(ctx) {
           ctx.original?.save(true);
           render();
         }
-      });
+      }, 0);
     },
     true,
   );
