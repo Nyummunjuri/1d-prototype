@@ -1,4 +1,5 @@
 // Teaching is a layer over progression, never a second unlock system.
+import { TRIALS } from "./progression.js";
 export const INTRO_STEPS = ["meet", "feed", "pet", "train", "race"];
 
 export function nextLearningGoal(state, career, progress) {
@@ -17,6 +18,24 @@ export function nextLearningGoal(state, career, progress) {
       "Pick up the short introduction where you left off.",
       "intro",
       "Continue introduction",
+    );
+  const series = state.d3.content?.showcase.run;
+  if (series && series.finishedAt == null)
+    return goal(
+      "showcase",
+      "Your family's next race",
+      `Round ${series.results.length + 1} of 3 is waiting. Choose a runner and prepare together.`,
+      "showcase",
+      "Continue the Showcase",
+    );
+  const target = TRIALS.find((t) => t.id === state.d3.target);
+  if (target && !a.retired)
+    return goal(
+      "target",
+      target.title,
+      "Your chosen Trial is saved. Compare the highlighted stats and prepare your runner.",
+      "career",
+      "Review my chosen race",
     );
   if (a.retired)
     return goal(
@@ -73,6 +92,26 @@ export function nextLearningGoal(state, career, progress) {
       "More beds, a bigger pantry, or training equipment: save for what helps your plan.",
       "farm",
       "Compare upgrades",
+    );
+  if (progress.trials && progress.clears < 3)
+    return goal(
+      "trials",
+      "Try a different kind of race",
+      "Choose a Trial with a different pair of stats. Three distinct clears and Generation 2 open the next tier.",
+      "trials",
+      "Choose a Trial",
+    );
+  if (
+    progress.generations >= 3 &&
+    progress.clears >= 9 &&
+    !state.d3.content?.showcase.completedAt
+  )
+    return goal(
+      "showcase-ready",
+      "Bring your family to the Showcase",
+      "Prepare two active runners for three courses. You can finish the series across several visits.",
+      "showcase",
+      "Meet the Showcase",
     );
   return goal(
     "career",

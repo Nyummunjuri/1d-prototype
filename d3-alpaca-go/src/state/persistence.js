@@ -1,4 +1,5 @@
 import { FTUE_STEPS } from "../data/progression.js";
+import { validContent } from "../systems/ranch-content.js";
 export const SAVE_VERSION = 1;
 export const SAVE_KEY = "alpaca-go:d3:v1";
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -50,6 +51,8 @@ export function decodeSave(raw) {
     throw new Error("Save data is incomplete");
   }
   const ids = new Set(s.herd.map((a) => a.id));
+  if (!validContent(s.d3.content, ids))
+    throw new Error("Invalid ranch content");
   const presentation = s.d3.pendingPresentation;
   if (
     presentation &&

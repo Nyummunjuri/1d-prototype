@@ -130,7 +130,7 @@ export function initialize() {
                     x.state,
                     x.i,
                     Zo(x),
-                    ...x.needs.map((S) => S.have),
+                    ...(x.needs || []).map((S) => S.have),
                   ].join()
                 : "none";
             if (b === p) return;

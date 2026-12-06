@@ -20,6 +20,12 @@ import { artFallback, bindArtImage } from "../art-assets.js";
 import { pendingPresentation } from "../d3-presentations.js";
 import { INTRO_STEPS, nextLearningGoal } from "../../data/learning.js";
 import { createJourneyPanel, closeButton } from "../journey-panel.js";
+import {
+  renderContentPanel,
+  appendFamilyPlan,
+  appendSpotlight,
+} from "../ranch-content-panels.js";
+import { TRIAL_BRIEFS } from "../../data/content.js";
 
 const escape = (value) =>
   String(value).replace(
@@ -111,6 +117,18 @@ export function createJourneyScreen(ctx) {
     panelOpen = true;
     render();
   };
+  const contentUI = () => ({
+    st,
+    game,
+    panel,
+    footer: panelFooter,
+    area,
+    button,
+    escape,
+    goView,
+    run,
+    startRace,
+  });
   const closePanel = () => {
     feedback.dispose();
     view = "home";
@@ -279,10 +297,12 @@ export function createJourneyScreen(ctx) {
     ctx.race.stand(profile);
     Ns(spec);
     const silent = game.ftue;
+    const isShowcase = d.target === "showcase";
     ctx.afterRace = () => {
       ctx.afterRace = null;
       Ns(null);
       stopRaceOverlay();
+      if (isShowcase) view = "showcase";
       return "journey";
     };
     ctx.go("race");
@@ -547,6 +567,28 @@ export function createJourneyScreen(ctx) {
     const a = game.selected(),
       spec = game.raceSpec();
     const goal = nextLearningGoal(st, careerStatus(a), game.progression());
+    if (d.content.returned && !d.content.returned.seen) {
+      const ripe = ctx.fields.F.field1
+        .slice(0, game.progression().beds)
+        .filter((p) => p.level >= 0 && ctx.fields.stageOf(p) === 2).length;
+      const wool = game.progression().wool
+        ? st.herd.filter((x) => game.woolWait(x.id) === 0).length
+        : 0;
+      panel.append(
+        area(
+          "d3-content-card",
+          `<h2>Welcome back to your ranch</h2><p>${ripe} ripe beds · ${wool} fleeces ready${st.training ? " · Training in progress" : ""}. Your chosen race and accepted orders are saved.</p>`,
+        ),
+      );
+      panel.append(
+        button("return-seen", "check", "Continue my plan", () =>
+          run(() => game.acknowledgeReturn()),
+        ),
+      );
+    }
+    panelFooter.append(
+      button("journal", "club-cup", "Ranch journal", () => goView("journal")),
+    );
     panel.append(
       area(
         "d3-heading",
@@ -609,7 +651,7 @@ export function createJourneyScreen(ctx) {
       panel.append(
         area(
           "d3-result-note",
-          `Last race: ${d.lastResult.place <= 3 ? "Ribbon earned" : "Try a new plan"} · ${d.lastResult.reward} coins`,
+          `Last race: ${d.lastResult.series ? "Showcase round saved" : d.lastResult.place <= 3 ? (d.lastResult.target === "career" ? "Ribbon earned" : "Trial completed") : "Try a new plan"} · Place ${d.lastResult.place} · ${d.lastResult.reward} coins`,
         ),
       );
     panel.append(
@@ -840,9 +882,14 @@ export function createJourneyScreen(ctx) {
     );
     if (game.progression().wool) {
       panel.append(
+        button("orders-board", "ui:coin", "Choose Rosa's wool orders", () =>
+          goView("orders"),
+        ),
+      );
+      panel.append(
         area(
           "d3-copy",
-          "Rosa's wool orders · Finish a fleece, then deliver an order to earn coins.",
+          "Wool trade · Sell 3 wool any time, or choose a parcel from Rosa's board for a larger reward.",
         ),
       );
       const orders = area("d3-row");
@@ -902,7 +949,7 @@ export function createJourneyScreen(ctx) {
       panel.append(
         area(
           "d3-copy",
-          `${escape(spec.title)}<br>${escape(spec.detail)} · ${spec.ground} ${spec.m}m`,
+          `${escape(spec?.title || "Choose a race")}<br>${escape(spec?.detail || "")} · ${spec?.ground || ""} ${spec?.m || ""}m`,
         ),
       );
     if (d.target === "career" && status.state === "done") {
@@ -913,19 +960,61 @@ export function createJourneyScreen(ctx) {
         ),
       );
       panel.append(
-        button("retire", "breed-heart", "Become a parent", () => {
-          if (run(() => game.retire()) !== false) showPresentation();
-        }),
+        button(
+          "retire",
+          "breed-heart",
+          "Become a parent",
+          () => {
+            if (run(() => game.retire()) !== false) showPresentation();
+          },
+          {
+            disabled:
+              !!d.content.showcase.run &&
+              d.content.showcase.run.finishedAt == null,
+          },
+        ),
       );
+      if (d.content.showcase.run && d.content.showcase.run.finishedAt == null)
+        panel.append(
+          button(
+            "retirement-series",
+            "club-cup",
+            "Finish or end your Showcase before retiring",
+            () => goView("showcase"),
+          ),
+        );
     } else {
       panel.append(statRows(spec?.need));
+      if (spec) {
+        const prep = game.preparation();
+        panel.append(
+          area(
+            "d3-copy",
+            `${Math.round(prep.top3)}% Top 3 with ${escape(prep.style)} · Mood ${Math.round(prep.mood)} / 100.<br>${prep.sure ? "Career preparation complete: Top 3 secured; first place is still uncertain." : "The two highlighted stats, mood and running style set your chances. First place is never guaranteed."}`,
+          ),
+        );
+        if (d.target !== "career")
+          panel.append(
+            area(
+              "d3-small",
+              escape(
+                TRIAL_BRIEFS[spec.id?.replace(/-\d+$/, "")] || spec.detail,
+              ),
+            ),
+          );
+      }
       panel.append(
         button(
           "enter",
           "flag",
           st.training ? "Finish training first" : "Enter race",
           startRace,
-          { disabled: !!st.training },
+          {
+            disabled:
+              !!st.training ||
+              !spec ||
+              (d.target === "showcase" && !game.canEnterShowcase()),
+          },
         ),
       );
       panel.append(
@@ -944,7 +1033,7 @@ export function createJourneyScreen(ctx) {
       panel.append(
         area(
           "d3-copy",
-          `Last preparation: ${d.lastResult.needs.map((x) => `${STAT_NAMES[x.stat]} ${x.have}/${x.want}`).join(" · ")}. Mood and running style also affect the outcome.`,
+          `Last preparation: ${d.lastResult.needs.map((x) => `${STAT_NAMES[x.stat]} ${x.have}/${x.want}`).join(" · ")}.${d.lastResult.preparation ? ` Style: ${escape(d.lastResult.preparation.style)} · Mood ${Math.round(d.lastResult.preparation.mood)} · Top 3 chance ${Math.round(d.lastResult.preparation.top3)}%.` : " Mood and running style also affect the outcome."}`,
         ),
       );
   }
@@ -955,12 +1044,11 @@ export function createJourneyScreen(ctx) {
         "<h1>A different kind of race</h1><p>Choose a problem. Train for it. Your target stays here when you return.</p>",
       ),
     );
-    const tier = game.progression().trialTier,
-      spotlight = spotlightTrial(game.now());
-    panel.append(
-      area(
-        "d3-copy",
-        `Today's spotlight: ${spotlight.title}. First Top 3 today adds 150 coins. (Bangkok day)`,
+    const tier = game.progression().trialTier;
+    appendSpotlight(contentUI());
+    panelFooter.append(
+      button("showcase", "breed-heart", "Family Showcase", () =>
+        goView("showcase"),
       ),
     );
     for (const trial of TRIALS) {
@@ -976,7 +1064,7 @@ export function createJourneyScreen(ctx) {
       el.append(
         area(
           "d3-small",
-          `${trial.detail}<br>${trial.need.map(([stat, value]) => `${STAT_NAMES[stat]} ${value}`).join(" / ")}${trial.tier > tier ? `<br>Generation ${trial.tier} + ${trial.tier === 2 ? 3 : 9} trial clears` : ""}`,
+          `${escape(TRIAL_BRIEFS[trial.id.replace(/-\d+$/, "")])}<br>${trial.need.map(([stat, value]) => `${STAT_NAMES[stat]} ${value}`).join(" / ")}${d.trials[trial.id] ? `<br>Best place: ${d.trials[trial.id].place} · Repeat prize: up to 80 coins` : `<br>First clear: ${trial.prize.join(" / ")} coins for 1st / 2nd / 3rd`}${trial.tier > tier ? `<br>Generation ${trial.tier} + ${trial.tier === 2 ? 3 : 9} trial clears` : ""}`,
         ),
       );
       panel.append(el);
@@ -999,6 +1087,13 @@ export function createJourneyScreen(ctx) {
         ),
       );
     panel.append(herd);
+    appendFamilyPlan(contentUI());
+    if (game.progression().trials)
+      panelFooter.append(
+        button("family-showcase", "club-cup", "Family Showcase", () =>
+          goView("showcase"),
+        ),
+      );
     if (a.parents)
       panel.append(
         area(
@@ -1054,8 +1149,8 @@ export function createJourneyScreen(ctx) {
           "d3-small",
           `${genes}<br>Foal stats: ${V3(a, mate)
             .map(
-              ([lo, hi]) =>
-                `${lo + D3_BALANCE.childBase - 55}–${hi + D3_BALANCE.childBase - 55}`,
+              ([lo, hi], index) =>
+                `${STAT_NAMES[index]} ${lo + D3_BALANCE.childBase - 55}–${hi + D3_BALANCE.childBase - 55}`,
             )
             .join(" / ")}`,
         ),
@@ -1281,19 +1376,20 @@ export function createJourneyScreen(ctx) {
           closePanel,
           view,
         ));
-        (
-          ({
-            home: renderHome,
-            train: renderTrain,
-            feed: renderFeed,
-            care: renderCare,
-            farm: renderFarm,
-            career: renderCareer,
-            trials: renderTrials,
-            lineage: renderLineage,
-            settings: renderSettings,
-          })[view] || renderHome
-        )();
+        if (!renderContentPanel(view, contentUI()))
+          (
+            ({
+              home: renderHome,
+              train: renderTrain,
+              feed: renderFeed,
+              care: renderCare,
+              farm: renderFarm,
+              career: renderCareer,
+              trials: renderTrials,
+              lineage: renderLineage,
+              settings: renderSettings,
+            })[view] || renderHome
+          )();
         panel.scrollTop = scroll;
       } else {
         panel = panelFooter = null;

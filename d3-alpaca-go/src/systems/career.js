@@ -103,13 +103,13 @@ function ja(i) {
     s: careerStatus(n),
   };
 }
-function findRaceSeed(i, t, e, n = (Math.random() * 1e9) | 0) {
-  let s = 1,
-    r = 0.01,
+function findRaceSeed(i, t, e, n = (Math.random() * 1e9) | 0, options = {}) {
+  let s = options.formK ?? 1,
+    r = options.step ?? 0.01,
     o = 0,
     a = null,
     l = (c) => c <= 3 == e <= 3 && (c === 1) == (e === 1);
-  for (let c = 0; c < 12; c++) {
+  for (let c = 0; c < (options.iterations ?? 12); c++) {
     ((i.formK = s), Gi(i));
     let h = 0,
       u = 0;

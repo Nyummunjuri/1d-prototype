@@ -21,7 +21,22 @@ import {
   findRaceSeed,
 } from "./career.js";
 import { retireAlpaca, W3, Y3, Yv, Kv, K3, $3, Ko } from "./breeding-rank.js";
-import { calculateRaceOdds, rollRacePlace } from "../race/odds.js";
+import { rollRacePlace } from "../race/odds.js";
+import { racePreparation } from "./race-preparation.js";
+import {
+  ensureContent,
+  refreshOrders,
+  changeOrder,
+  completedMilestones,
+  claimMilestone,
+  familyPlan,
+  showcaseStatus,
+  showcaseSpec,
+  startShowcase,
+  cancelShowcase,
+  canEnterShowcase,
+  settleShowcase,
+} from "./ranch-content.js";
 import { Gi } from "../race/simulation.js";
 import { encodeSave, writeSave } from "../state/persistence.js";
 import { GA as CARE_ACTIONS, HA, wM } from "../ui/screens/care.js";
@@ -40,6 +55,15 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     onChange = () => {};
   const now = () =>
     (d.lastNow = Math.max(d.lastNow || 0, gameDate().getTime()));
+  const previousVisit = d.lastSeen;
+  ensureContent(st, now());
+  if (loadInfo.state && now() - previousVisit >= 4 * 3600000)
+    d.content.returned = {
+      at: now(),
+      awayMs: now() - previousVisit,
+      seen: false,
+    };
+  d.build = D3_BUILD;
   const selected = () => st.herd.find((a) => a.id === d.selected) || st.herd[0];
   const notify = () => onChange();
   const event = (name, data = {}) => {
@@ -60,6 +84,8 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         "bred",
         "retired",
         "harvested",
+        "order_deliver",
+        "showcase_started",
       ].includes(name) &&
       d.sessions.length
     )
@@ -147,6 +173,8 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     const a = st.herd.find((a) => a.id === t.who);
     if (!a) return false;
     completeTraining(st, a, t, t.gains, es(a.coat, a.st));
+    if ((a.generation || 1) > 1 && a.inheritance?.length)
+      d.content.flags.inheritedTraining = true;
     d.lastTraining = { who: a.id, gains: t.gains, at: now() };
     st.training = null;
     advance("train", "race");
@@ -191,6 +219,10 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
       else if (st.training) d.metrics.timerForegroundMs += delta;
     }
     trained();
+    if (refreshOrders(st, now())) {
+      save();
+      notify();
+    }
   }, 500);
   let lastInput = performance.now();
   document.addEventListener(
@@ -220,6 +252,36 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     event,
     trained,
     trainingInfo,
+    preparation: (a = selected(), spec = api.raceSpec(), style) =>
+      racePreparation(a, spec, style, spec === Os[a.career?.next || 0]),
+    orders: () => {
+      refreshOrders(st, now());
+      return d.content.orders.cards;
+    },
+    changeOrder: (id, action) =>
+      commit(`order_${action}`, () => changeOrder(st, id, action, now()), {
+        id,
+      }),
+    milestones: () => completedMilestones(st),
+    claimMilestone: (id) =>
+      commit("milestone_claimed", () => claimMilestone(st, id, now()), { id }),
+    planFamily: (plan) =>
+      commit(
+        "family_plan_selected",
+        () => familyPlan(st, selected().id, plan),
+        { plan },
+      ),
+    showcaseStatus: () => showcaseStatus(st),
+    startShowcase: () =>
+      commit("showcase_started", () => startShowcase(st, now())),
+    cancelShowcase: () =>
+      commit("showcase_cancelled", () => cancelShowcase(st, now())),
+    canEnterShowcase: (id = selected().id) => canEnterShowcase(st, id),
+    acknowledgeReturn: () =>
+      commit("return_plan_seen", () => {
+        if (!d.content.returned || d.content.returned.seen) return false;
+        d.content.returned.seen = true;
+      }),
     progression: () => progression(st),
     get error() {
       return error;
@@ -342,6 +404,16 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           )
             return false;
           const plan = trainingInfo(drillId);
+          if (
+            d.ftue === "done" &&
+            api
+              .raceSpec()
+              ?.need.some(
+                ([stat, want]) =>
+                  stat === drill.main && es(a.coat, a.st)[stat] < want,
+              )
+          )
+            d.content.flags.prepared = true;
           startTraining(
             st,
             st.career,
@@ -472,6 +544,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
             return false;
           st.coins -= item.cost;
           d.upgrades[id] = true;
+          if (id === "beds") st.built.field2 = true;
           st.ranchLvl++;
           if (id === "pantry") st.cap = 80;
         },
@@ -484,8 +557,12 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         () => {
           if (
             id !== "career" &&
+            !(id === "showcase" && showcaseSpec(st)) &&
             !TRIALS.some(
-              (t) => t.id === id && t.tier <= progression(st).trialTier,
+              (t) =>
+                progression(st).trials &&
+                t.id === id &&
+                t.tier <= progression(st).trialTier,
             )
           )
             return false;
@@ -496,6 +573,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     },
     raceSpec() {
       const a = selected();
+      if (d.target === "showcase") return showcaseSpec(st);
       return d.target === "career"
         ? Os[a.career?.next || 0]
         : TRIALS.find((t) => t.id === d.target);
@@ -503,11 +581,14 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
     prepareRace(profile) {
       const a = selected(),
         spec = api.raceSpec(),
-        career = d.target === "career";
+        career = d.target === "career",
+        series = d.target === "showcase";
       if (
         !spec ||
         a.retired ||
         st.training ||
+        d.pendingRace ||
+        (series && !canEnterShowcase(st, a.id)) ||
         (!career &&
           (!progression(st).trials || spec.tier > progression(st).trialTier))
       )
@@ -519,6 +600,8 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         target: d.target,
         cup: a.career.next,
         startedAt: now(),
+        series: series ? d.content.showcase.run.id : null,
+        round: series ? d.content.showcase.run.results.length : null,
       };
       d.pendingRace = pending;
       event("race_entered", { ...pending });
@@ -533,16 +616,27 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         once: true,
         pay: (place) => spec.prize[place - 1] || 0,
         win: (style) => ({
-          pct: Math.round(
-            calculateRaceOdds(a, spec.need, style, spec.style, career).top3,
-          ),
+          pct: Math.round(racePreparation(a, spec, style, career).top3),
           label: "Top 3",
         }),
         fix: (style) => {
-          const place = rollRacePlace(
-            calculateRaceOdds(a, spec.need, style, spec.style, career),
-          );
-          const result = findRaceSeed(profile, style, place);
+          const preparation = racePreparation(a, spec, style, career);
+          const place = rollRacePlace(preparation);
+          const seed = (Math.random() * 1e9) | 0;
+          let result = findRaceSeed(profile, style, place, seed);
+          // D3-only broad search when the legacy narrow form search cannot
+          // match the rolled outcome. Demo keeps its exact original behavior.
+          if (!result)
+            result = findRaceSeed(profile, style, place, seed, {
+              step: 0.15,
+              iterations: 40,
+            });
+          pending.preparation = preparation;
+          pending.resolved = result
+            ? { rolled: place, simulated: result.place }
+            : { rolled: place, fallback: true };
+          if (!result)
+            event("race_seed_unresolved", { race: pending.id, place });
           profile.formK = result?.formK || 1;
           Gi(profile);
           return result?.seed ?? null;
@@ -558,12 +652,23 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           big: spec.detail || spec.name,
           got: place != null && place <= 3,
         }),
-        settle(place, reward) {
-          if (d.pendingRace?.id !== pending.id) return 0;
+        settle(place) {
+          if (
+            d.pendingRace?.id !== pending.id ||
+            !Number.isInteger(place) ||
+            place < 1 ||
+            place > 10
+          )
+            return 0;
+          let reward = spec.prize[place - 1] || 0;
           commit(
             "race_result",
             () => {
-              if (career) recordCareerResult(a, pending.cup, place, now());
+              if (series) {
+                reward = settleShowcase(st, pending, place, now());
+                if (reward === false) return false;
+              } else if (career)
+                recordCareerResult(a, pending.cup, place, now());
               else if (place <= 3) {
                 if (d.trials[pending.target]) reward = Math.min(reward, 80);
                 d.trials[pending.target] = {
@@ -571,9 +676,9 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
                   at: now(),
                   who: a.id,
                 };
-                const day = bangkokDay(now());
+                const day = bangkokDay(pending.startedAt);
                 if (
-                  pending.target === spotlightTrial(now()).id &&
+                  pending.target === spotlightTrial(pending.startedAt).id &&
                   !d.daily[day]
                 ) {
                   reward += 150;
@@ -585,11 +690,13 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
                 ...pending,
                 place,
                 reward,
-                needs: spec.need.map(([stat, want]) => ({
-                  stat,
-                  have: es(a.coat, a.st)[stat],
-                  want,
-                })),
+                needs:
+                  pending.preparation?.needs ||
+                  spec.need.map(([stat, want]) => ({
+                    stat,
+                    have: es(a.coat, a.st)[stat],
+                    want,
+                  })),
                 at: now(),
               };
               d.pendingRace = null;
@@ -607,6 +714,8 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
         const a = selected();
         if (
           d.pendingPresentation ||
+          (d.content.showcase.run &&
+            d.content.showcase.run.finishedAt == null) ||
           a.retired ||
           careerStatus(a).state !== "done" ||
           st.training
@@ -712,6 +821,8 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
           };
           st.coins -= cost;
           st.herd.push(baby);
+          const parentPlan = d.content.familyPlans[a.id];
+          if (parentPlan) d.content.familyPlans[baby.id] = parentPlan;
           // Snapshot the parents and actual coat donor. Replaying a reveal must
           // never reroll inheritance, mutate the paid child or charge again.
           const parent = (p) => ({

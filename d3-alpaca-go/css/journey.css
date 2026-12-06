@@ -911,3 +911,23 @@
 .d3-play #feat > .d3-save-warning {
   bottom: 265px;
 }
+.d3-content-card {
+  padding: 20px;
+  margin: 14px 0;
+  border: 2px solid #c7d39f;
+  border-radius: 20px;
+  background: #fff9e8b8;
+}
+.d3-content-card h2 {
+  margin: 0 0 10px;
+  font-size: 32px;
+}
+.d3-content-card p {
+  margin: 8px 0;
+  font-size: 24px;
+  line-height: 1.4;
+}
+.d3-content-card .d3-button {
+  margin-top: 12px;
+  width: 100%;
+}
