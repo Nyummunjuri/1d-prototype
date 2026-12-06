@@ -4,6 +4,7 @@
    browser only) and shows a link + QR code. Without a token it downloads the same zip. */
 (function () {
   'use strict';
+  const GH_ON = false; // private use: zip only, nothing is uploaded
   const KEY = 'as2_gh';
   const DEF = { owner: 'nyummunjuri', repo: '1d-prototype', branch: 'main', token: '' };
   const cfg = () => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch (e) { return { ...DEF } } };
@@ -69,9 +70,11 @@
       ${cut ? `<span class="chip c-ok">${cut} cut layer${cut > 1 ? 's' : ''} + bg</span>` : `<span class="small" style="color:var(--warntx)">No layers are cut yet, so the phone gets one piece. Cut layers in Pack → Cut first (the phone can also split a layer into separate pieces).</span>`}
       ${rawBg ? `<span class="small" style="color:var(--warntx)">The background is still the whole picture, so a moved piece leaves its copy behind. Fill the background in Pack → Clean (bg) first for a clean plate.</span>` : ''}
       <div><label class="lbl" for="lbName">Layout name (folder on GitHub)</label><input type="text" id="lbName" value="${esc(name)}"></div>
-      <span class="small mute">Goes to <b>${esc(c.owner)}/${esc(c.repo)}</b> → layouts/&lt;name&gt;/source.zip · the result comes back to layouts/&lt;name&gt;/result/</span>
-      <div class="row2"><button class="btn pri" data-lb="send">${c.token ? 'Send to GitHub' : 'Set up GitHub and send'}</button><button class="btn" data-lb="zip">Download zip instead</button></div>
-      <div class="row2" style="justify-content:space-between"><button class="btn sm ghost" data-lb="setup">GitHub settings</button><button class="btn" data-lb="close">Close</button></div>`);
+      ${GH_ON ? `<span class="small mute">Goes to <b>${esc(c.owner)}/${esc(c.repo)}</b> → layouts/&lt;name&gt;/source.zip · the result comes back to layouts/&lt;name&gt;/result/</span>
+      <div class="row2"><button class="btn pri" data-lb="send">${c.token ? 'Send to GitHub' : 'Set up GitHub and send'}</button><button class="btn" data-lb="zip">Download zip instead</button></div>` :
+      `<span class="small mute">Download the zip, move it to your phone (LINE Keep, AirDrop, Drive, cable), then open it in Layout Studio with ☰ → Open. Nothing is uploaded.</span>
+      <div class="row2"><button class="btn pri" data-lb="zip">Download zip</button></div>`}
+      <div class="row2" style="justify-content:space-between">${GH_ON ? '<button class="btn sm ghost" data-lb="setup">GitHub settings</button>' : '<span></span>'}<button class="btn" data-lb="close">Close</button></div>`);
   }
   function setup(thenSend) {
     const c = cfg();
@@ -105,7 +108,7 @@
   }
   async function zipOnly() {
     const S = st(); cur.name = slug(document.getElementById('lbName')?.value || cur.name);
-    try { S.download(await buildZip(cur.p, cur.name), `${cur.name}-layout-source.zip`); S.toast('Open this zip in Layout Studio (☰ → Open), or put it at layouts/' + cur.name + '/source.zip', 6000) } catch (e) { S.toast(e.message, 6000) }
+    try { S.download(await buildZip(cur.p, cur.name), `${cur.name}-layout-source.zip`); S.toast('Move this zip to your phone and open it in Layout Studio (☰ → Open)', 6000) } catch (e) { S.toast(e.message, 6000) }
   }
 
   async function onClick(e) {
@@ -114,7 +117,7 @@
     if (a === 'close') dlg.close();
     else if (a === 'home') home();
     else if (a === 'setup') setup(false);
-    else if (a === 'send') send();
+    else if (a === 'send' && GH_ON) send();
     else if (a === 'zip') zipOnly();
     else if (a === 'copy') { try { await navigator.clipboard.writeText(b.dataset.t); st().toast('Copied') } catch (_) { st().toast('Could not copy') } }
     else if (a === 'savecfg') {

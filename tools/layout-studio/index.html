@@ -110,7 +110,6 @@ dialog::backdrop{background:rgba(5,3,10,.6)}
       <h2 style="margin:0">Layout Studio</h2>
       <p class="mute" style="margin:0">Arrange cut pieces by hand, add light, shadow and depth, then send the picture + positions back to the AI.</p>
       <button class="btn pri" data-act="openfile">Open pack zip / images</button>
-      <button class="btn" data-act="demo">Try the demo scene</button>
       <div id="recent" class="row"></div>
     </div></div>
   </div>
@@ -412,7 +411,8 @@ async function openFiles(files){if(!files.length)return;const f0=files[0];
 async function addImageFiles(files){for(const f of files){const c=await blobCanvas(f),tr=trimCanvas(c)||{c},id=addImg(freeId(f.name.replace(/\.\w+$/,'')),tr.c),s=Math.min(1,D.W*.5/tr.c.width,D.H*.5/tr.c.height);
   const p=newPiece(id,D.W/2,D.H/2,{name:f.name.replace(/\.\w+$/,''),s});p.orig={x:p.x,y:p.y,s,rot:0};D.items.push(p);U.sel=[p.uid]}commit();ui();req()}
 
-/* =========================================================== GitHub */
+/* =========================================================== GitHub (off: private zip-only use) */
+const GH_ON=false;
 function repoGuess(){const h=location.hostname,m=h.match(/^([\w-]+)\.github\.io$/i),seg=location.pathname.split('/').filter(Boolean)[0];return m?{owner:m[1],repo:seg||`${m[1]}.github.io`}:{owner:'nyummunjuri',repo:'1d-prototype'}}
 const GH=()=>({...repoGuess(),branch:'main',token:'',...LS.get('gh',{})});
 async function ghCommit(files,message){const cfg=GH();if(!cfg.token)throw new Error('No GitHub token');
@@ -454,7 +454,7 @@ async function sharePicture(){busy(true,'Preparing…');try{const fs=await expor
   busy(false);if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:`${D.name} layout`,text:'Layout guide + positions (layout.json)'});return}
   if(navigator.canShare&&navigator.canShare({files:[files[0]]})){await navigator.share({files:[files[0]],title:`${D.name} layout`});toast('Shared the picture. Use Download zip for the positions file.',4000);return}
   download(png.blob,`${D.name}-layout.png`);download(js.blob,`${D.name}-layout.json`)}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.message,4000)}finally{busy(false)}}
-async function saveGitHub(){const g=GH();if(!g.token){ghDialog(true);return}busy(true,'Saving to GitHub…');try{const fs=await exportFiles();
+async function saveGitHub(){if(!GH_ON)return;const g=GH();if(!g.token){ghDialog(true);return}busy(true,'Saving to GitHub…');try{const fs=await exportFiles();
   const sha=await ghCommit(fs.map(f=>({path:`layouts/${D.name}/result/${f.path}`,blob:f.blob})),`layout: ${D.name} result`);
   busy(false);const path=`layouts/${D.name}/result/`;dialog(`<h2>Saved to GitHub ✓</h2><p class="small mute" style="margin:0">Commit ${sha.slice(0,7)} · ${esc(g.owner)}/${esc(g.repo)}</p>
     <div class="code">${esc(path)}layout.json</div><p class="small" style="margin:0">Tell Claude or Codex: <b>“use the layout in ${esc(path)}”</b></p>
@@ -736,7 +736,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     case 'share':$('#dlg').close();sharePicture();break;
     case 'zip':$('#dlg').close();exportZip();break;
     case 'png':{$('#dlg').close();const c=mk(D.W,D.H);render(c,1,{});download(await cvBlob(c),`${D.name}-layout.png`);break}
-    case 'gh':$('#dlg').close();saveGitHub();break;
+    case 'gh':if(!GH_ON)break;$('#dlg').close();saveGitHub();break;
     case 'ghset':ghDialog(false);break;
     case 'ghsave':{const g={owner:$('#gO').value.trim(),repo:$('#gR').value.trim(),branch:$('#gB').value.trim()||'main',token:$('#gT').value.trim()};LS.set('gh',g);$('#dlg').close();toast('GitHub settings saved');if(t.dataset.then==='1'&&g.token)saveGitHub();break}
     case 'rename':{const n=prompt('Layout name (used for the folder on GitHub)',D.name);if(n){const o=D.name;D.name=slug(n);if(o!==D.name){for(const im of IMG.values())im.saved=false}autosave();ui()}break}
@@ -767,19 +767,19 @@ async function openDemo(){const base=new URL('../../layouts/demo/',location.href
 async function forgetLocal(n){const ks=await idb.keys();for(const k of ks)if(k===`work:${n}`||String(k).startsWith(`img:${n}:`))await idb.del(k)}
 $('#bMenu').onclick=async()=>{const ks=(await idb.keys()).filter(k=>String(k).startsWith('work:')).map(k=>String(k).slice(5));
   dialog(`<h2>Layouts</h2>${D?`<div class="row"><b style="flex:1">${esc(D.name)}</b><button class="btn sm" data-act="rename">Rename</button><button class="btn sm danger" data-act="forget">Remove from device</button></div>`:''}
-  <button class="btn pri" data-act="openfile">Open pack zip / images…</button><button class="btn" data-act="demo">Demo scene</button>
+  <button class="btn pri" data-act="openfile">Open pack zip / images…</button>
   ${ks.length?`<h3 class="mute small" style="margin:6px 0 0">On this device</h3><div class="row">${ks.map(n=>`<button class="btn sm" data-act="recent" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
   <p class="small mute" style="margin:0">Work is saved on this device automatically. Images you add from the phone become pieces.</p>
   <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Close</button></div>`)};
 $('#dlg').addEventListener('click',e=>{if(e.target.closest('[data-act=openfile],[data-act=demo],[data-act=recent]'))$('#dlg').close()});
 $('#bExport').onclick=()=>{if(!D)return;const g=GH();
   dialog(`<h2>Send layout</h2><div class="row"><span class="mute">Name</span><b style="flex:1">${esc(D.name)}</b><button class="btn sm" data-act="rename">Rename</button></div>
-  <button class="btn pri" data-act="gh">⬆ Save to GitHub${g.token?'':' (set up once)'}</button>
-  <span class="small mute" style="margin-top:-4px">→ layouts/${esc(D.name)}/result/ · Claude / Codex read it from the repo.</span>
-  <button class="btn" data-act="share">📤 Share picture + positions</button>
-  <div class="row"><button class="btn" data-act="png">Picture (.png)</button><button class="btn" data-act="zip">Everything (.zip)</button></div>
+  ${GH_ON?`<button class="btn pri" data-act="gh">⬆ Save to GitHub${g.token?'':' (set up once)'}</button>
+  <span class="small mute" style="margin-top:-4px">→ layouts/${esc(D.name)}/result/ · Claude / Codex read it from the repo.</span>`:''}
+  <button class="btn ${GH_ON?'':'pri'}" data-act="zip">📦 Everything (.zip) — give this to Codex / Claude</button>
+  <div class="row"><button class="btn" data-act="share">📤 Share</button><button class="btn" data-act="png">Picture (.png)</button></div>
   <p class="small mute" style="margin:0">You get: layout.png (with light &amp; depth), layout-flat.png, layout-labels.png (names on each piece), layout.json (positions, size, rotation, depth, parallax, every effect), pieces/, versions/.</p>
-  <div class="row" style="justify-content:space-between"><button class="btn sm" data-act="ghset">GitHub settings</button><button class="btn" data-act="close">Close</button></div>`)};
+  <div class="row" style="justify-content:space-between">${GH_ON?'<button class="btn sm" data-act="ghset">GitHub settings</button>':'<span class="small mute">Nothing is uploaded — files stay on this device until you send them.</span>'}<button class="btn" data-act="close">Close</button></div>`)};
 function ghDialog(then){const g=GH();dialog(`<h2>GitHub</h2><p class="small mute" style="margin:0">Make a <b>fine-grained token</b> on github.com → Settings → Developer settings, for this repository only, with <b>Contents: Read and write</b>. It is kept only on this device.</p>
   <div class="row"><input type="text" id="gO" value="${esc(g.owner)}" placeholder="owner" style="flex:1"><span>/</span><input type="text" id="gR" value="${esc(g.repo)}" placeholder="repo" style="flex:1"></div>
   <div class="row"><span class="mute small">Branch</span><input type="text" id="gB" value="${esc(g.branch)}" style="width:110px"></div>
@@ -802,6 +802,7 @@ async function boot(){
       const keep={...D};const c=mk(Math.min(480,D.W),Math.min(480,D.W)*D.H/D.W);render(c,c.width/D.W,{});const vers=[...(keep.versions||[]),{id:uid(),name:'before new source',t:Date.now(),state:JSON.parse(snapState()),png:c.toDataURL()}];
       if(await openDoc(async()=>loadSource(await zipGetter(await fetchBlob(rawBase(v)+`layouts/${n}/source.zip`)),n,v))){D.versions=vers;D.palette=keep.palette||[];autosave();ui()}return}
     // a saved result first, then the source
+    if(!GH_ON&&!v){showWelcome();return}
     const res=urlGetter(rawBase()+`layouts/${n}/result/`);const rj=await readJson({get:p=>res.get(p+`?t=${Date.now()}`)},'layout.json').catch(()=>null);
     if(rj&&rj.schema==='layout/1'&&!v){if(await openDoc(async()=>{await restoreLayout(rj,res,'');return true},'Loading saved layout…'))return}
     const srcUrl=v?rawBase(v)+`layouts/${n}/source.zip`:new URL(`../../layouts/${n}/source.zip`,location.href).href;

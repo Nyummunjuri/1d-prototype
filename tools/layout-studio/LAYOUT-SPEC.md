@@ -4,10 +4,9 @@ For Claude / Codex. A person places pieces by hand on a phone in Layout Studio
 (`tools/layout-studio/`). Use the result as the source of truth for **where things go and how the
 scene is lit** — do not guess positions from the picture when `layout.json` is there.
 
-## Folders
+## Files
+The person hands you a zip made with **Send → Everything (.zip)** (`<name>-layout.zip`). Unzip it; inside:
 ```
-layouts/<name>/source.zip        sent from Asset Studio (Pack export + _layout/whole.png + layout-source.json)
-layouts/<name>/result/           saved from the phone
   layout.json                    positions + effects (this file)
   layout.png                     final picture with light / shadow / depth (use as the visual guide)
   layout-flat.png                same placement, no effects
@@ -16,7 +15,8 @@ layouts/<name>/result/           saved from the phone
   ghost.png                      the original whole picture before re-arranging
   versions/<name>-<id>.png       other saved variants (same edit state is in layout.json → edit.versions)
 ```
-Open a result in the tool: `tools/layout-studio/?l=<name>` (loads result/ if present, otherwise source.zip).
+The zip can be opened again in the tool (☰ → Open) to keep editing. The input the phone received was
+Asset Studio's Pack zip (Pack export + `_layout/whole.png` + `layout-source.json`).
 
 ## layout.json (`schema: "layout/1"`)
 - `size: [W, H]` — canvas pixels. All coordinates below are in this space, origin top-left.
@@ -66,4 +66,4 @@ Also: `palette` (hex list the person picked), `versions` (names + pictures), `so
 - Placing art in a game: take each piece's `x, y, scale, rotation, flip`, map from canvas size to the game's coordinate space, keep the `z` order. Pieces with `background:true` are the plate.
 - Pieces named `<layer> 1`, `<layer> 2`… with `img` `<layer>-1`… were split out of one layer; `… copy` / numbered copies were duplicated or scattered — they reuse the same `img`.
 - Lighting/depth are a guide. Reproduce them in code only when asked; otherwise treat `layout.png` as the art target for the AI image step (send it as the layout reference together with `layout-labels.png`).
-- Never overwrite `layouts/<name>/result/` — it belongs to the person.
+- Keep the person's zip as-is; work from a copy. These pictures are private: do not commit them to the public repo unless the person asks.

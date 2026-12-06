@@ -11,7 +11,7 @@
    ขนาดการ์ดตั้งเองได้ทุกแพ็ก · นำเข้ารายการจาก `packs.json` (ดู `packs.example.json`)
 5. **Models** – เช็กไฟล์ `.glb` ก่อนส่งเข้าเกม (ชื่อชิ้นส่วน / clip / จำนวน triangle)
 
-**📱 Send to Layout** (Pack → Export) – ส่งเลเยอร์ที่ตัดแล้วไปจัดวางเองในมือถือด้วย [Layout Studio](../layout-studio/) · ต้องมี `layout-bridge.js` และ `vendor/qrcode.min.js` อยู่ข้าง HTML · ตั้ง GitHub token ครั้งแรกในปุ่ม GitHub settings ของหน้าต่างนั้น (ไม่มี token ก็ดาวน์โหลด zip ไปเปิดในมือถือได้)
+**📱 Send to Layout** (Pack → Export) – ส่งเลเยอร์ที่ตัดแล้วไปจัดวางเองในมือถือด้วย [Layout Studio](../layout-studio/) · ต้องมี `layout-bridge.js` และ `vendor/qrcode.min.js` อยู่ข้าง HTML · กด Download zip แล้วย้ายไปเปิดในมือถือ (☰ → Open) ไม่มีการอัปโหลด
 
 ## เปิดเกมยังไง
 - เกมไฟล์เดียว (.html ที่ทำตามกฎ asset-ready) → ลากไฟล์ใส่หน้า Open
