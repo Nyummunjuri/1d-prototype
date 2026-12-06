@@ -6,6 +6,7 @@ import { navigate, navigateBack, rc, w_, xs, y_ } from "./navigation.js";
 import { M, WT, _v, vn } from "../ui/components.js";
 import { createInitialState } from "../state/initial-state.js";
 import { createNewPlayer } from "../state/new-player.js";
+import { hasPlayedRanch } from "../state/playable-save.js";
 import {
   loadSave,
   restoreCoats,
@@ -17,6 +18,7 @@ import { gameDate } from "../platform/clock.js";
 import { createD3Session } from "../systems/d3-session.js";
 import { createJourneyScreen } from "../ui/screens/journey.js";
 import { createTitleScreen } from "../ui/screens/title.js";
+import { createRewardFeedback } from "../ui/reward-feedback.js";
 import { closeButton } from "../ui/journey-panel.js";
 import { P_, initCatalog } from "../data/catalog.js";
 import { FeatureStage, Vv } from "../scenes/feature-stage.js";
@@ -88,6 +90,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     };
   }
   const loaded = demo ? {} : loadSave(storage, saveKey);
+  const playable = hasPlayedRanch(loaded.state);
   if (!demo) restoreCoats(COAT_CATALOG, loaded.coats);
   await Promise.all([
     iw("./css/feature.css"),
@@ -95,9 +98,10 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     iw("./css/field.css"),
     ...(!demo ? [iw("./css/journey.css?v=d3-journey-7")] : []),
     ...(!demo ? [iw("./css/ranch-experience.css?v=d3-journey-8")] : []),
-    ...(!demo ? [iw("./css/ranch-learning.css?v=d3-journey-10")] : []),
-    ...(!demo ? [iw("./css/journey-art.css?v=d3-journey-10.1")] : []),
+    ...(!demo ? [iw("./css/ranch-learning.css?v=d3-journey-12")] : []),
+    ...(!demo ? [iw("./css/journey-art.css?v=d3-journey-12")] : []),
     ...(!demo ? [iw("./css/title.css?v=d3-journey-11")] : []),
+    ...(!demo ? [iw("./css/ui-language.css?v=d3-journey-12")] : []),
     iA(),
   ]);
   let r = M("div");
@@ -105,7 +109,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   let o = new FeatureStage(t, e),
     a = demo
       ? createInitialState()
-      : loaded.state || createNewPlayer(gameDate().getTime());
+      : (playable && loaded.state) || createNewPlayer(gameDate().getTime());
   (demo && seedDemoCareers(a),
     (n.addCoins = (x) => {
       ((a.coins += x), xs() ? setTimeout(() => _v(a), 420) : _v(a));
@@ -190,11 +194,17 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
   };
   (Object.assign(d, iC(l)), (l.has = (x) => x in d));
   if (!demo) {
-    l.hasRanch = () => !!(loaded.state || loaded.raw || l.session);
+    l.feedback = createRewardFeedback(l);
+    l.hasRanch = () => playable || (!!l.session && a.d3.entered === true);
+    l.needsRecovery = !!loaded.blocked;
     l.saveBlocked = !!loaded.blocked;
     l.startPlaying = () => {
       if (l.session) return l.session.resume();
-      l.session = createD3Session(l, storage, saveKey, loaded);
+      a.d3.entered = true;
+      l.session = createD3Session(l, storage, saveKey, {
+        ...loaded,
+        state: playable ? loaded.state : null,
+      });
       Object.assign(d, createJourneyScreen(l));
     };
     l.replaceRanch = () => {

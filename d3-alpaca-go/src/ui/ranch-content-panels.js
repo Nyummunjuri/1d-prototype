@@ -57,7 +57,7 @@ export function renderContentPanel(view, ui) {
             "ui:coin",
             "Deliver parcel",
             () => run(() => game.changeOrder(order.id, "deliver")),
-            { disabled: !orderReady(st, order) },
+            { intent: "claim", disabled: !orderReady(st, order) },
           ),
         );
         box.append(
@@ -86,8 +86,12 @@ export function renderContentPanel(view, ui) {
       panel.append(box);
     }
     footer.append(
-      button("orders-farm", "item-seeds", "Back to farm & wool trade", () =>
-        goView("farm"),
+      button(
+        "orders-farm",
+        "item-seeds",
+        "Open wool trade",
+        () => goView("farm"),
+        { intent: "action" },
       ),
     );
     return true;
@@ -121,7 +125,7 @@ export function renderContentPanel(view, ui) {
             done[item.id]
               ? run(() => game.claimMilestone(item.id))
               : goView(item.view),
-          { disabled: claimed },
+          { intent: done[item.id] ? "claim" : "action", disabled: claimed },
         ),
       );
       panel.append(box);
@@ -137,11 +141,6 @@ export function renderContentPanel(view, ui) {
       for (const letter of [...c.mail].reverse())
         panel.append(card(letter.title, letter.copy));
     }
-    footer.append(
-      button("journal-home", "ui:nav-home", "Back to my next plan", () =>
-        goView("home"),
-      ),
-    );
     return true;
   }
   if (view === "showcase") {
@@ -193,7 +192,7 @@ export function renderContentPanel(view, ui) {
           "club-cup",
           series ? "Start a new series" : "Start the Showcase",
           () => run(() => game.startShowcase()),
-          { disabled: !status.ready || !!st.training },
+          { intent: "action", disabled: !status.ready || !!st.training },
         ),
       );
     } else {
@@ -232,7 +231,10 @@ export function renderContentPanel(view, ui) {
           () => {
             if (game.target("showcase")) startRace();
           },
-          { disabled: !!st.training || !game.canEnterShowcase() },
+          {
+            intent: "action",
+            disabled: !!st.training || !game.canEnterShowcase(),
+          },
         ),
       );
       panel.append(

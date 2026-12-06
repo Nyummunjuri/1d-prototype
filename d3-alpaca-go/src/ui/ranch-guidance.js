@@ -69,7 +69,9 @@ export function renderObjective(ui) {
           ? followGoal()
           : goView(goal.view);
   card.append(
-    button("next-goal", goal.complete ? "ui:coin" : "arrow", goal.label, open),
+    button("next-goal", goal.complete ? "ui:coin" : "arrow", goal.label, open, {
+      intent: goal.claim ? "claim" : "action",
+    }),
   );
   root.append(card);
 }

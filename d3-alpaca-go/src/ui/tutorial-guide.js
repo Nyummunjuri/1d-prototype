@@ -47,11 +47,14 @@ export function createTutorialGuide(host) {
         : 110;
     const hidden = !target.getClientRects().length;
     const handHidden = !!target.disabled || mode === "wait";
-    const flip = mode === "tap" && start.y + size * 1.1 > host.clientHeight;
+    const side =
+      mode === "tap" && target.matches(".d3-world-action,.d3-world-marker");
+    const flip =
+      mode === "tap" && (side || start.y + size * 1.1 > host.clientHeight);
     const signature =
       [start.x, start.y, end.x, end.y, size]
         .map((n) => n.toFixed(2))
-        .join(",") + `:${hidden}:${handHidden}:${flip}`;
+        .join(",") + `:${hidden}:${handHidden}:${flip}:${side}`;
     if (signature === previous) return;
     previous = signature;
     hand.style.width = `${size}px`;

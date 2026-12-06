@@ -48,6 +48,7 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
   // Old saves beyond the first race have already learned the core. Their farm
   // remains intact and the next goal now teaches it without a forced sequence.
   if (["plant", "harvest", "choose"].includes(d.ftue)) d.ftue = "done";
+  if (d.ftue === "race") d.introAtRanch = true;
   d.ordersDelivered ??= d.events.filter(
     (e) => e.name === "order_delivered",
   ).length;
@@ -115,18 +116,31 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
   };
   const commit = (name, change, data = {}) => {
     if (blocked) return false;
+    const before = st.coins;
+    const milestonesBefore = completedMilestones(st);
     const value = change();
     if (value === false) return false;
     event(name, data);
     recordLearning(st, name, data);
     save();
     notify();
+    const milestonesAfter = completedMilestones(st);
+    ctx.feedback?.transaction({
+      name,
+      ...data,
+      before,
+      after: st.coins,
+      completed: Object.keys(milestonesAfter).filter(
+        (id) => milestonesAfter[id] && !milestonesBefore[id],
+      ),
+    });
     return value ?? true;
   };
   const advance = (from, to) => {
     if (d.ftue !== from) return;
     event("ftue_step_completed", { step: from });
     d.ftue = to;
+    if (["feed", "pet", "train"].includes(from)) d.introAtRanch = true;
     event("ftue_step_started", { step: to });
   };
   const reconcileIntro = () => {
@@ -311,12 +325,15 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
       return !!loadInfo.recovered;
     },
     get ftue() {
-      return d.ftue !== "done" && !d.introPaused;
+      return d.ftue !== "done" && !d.introPaused && !d.introAtRanch;
     },
     pauseIntro(paused = true) {
       return commit(paused ? "intro_paused" : "intro_resumed", () => {
         d.introPaused = paused;
-        if (!paused) reconcileIntro();
+        if (!paused) {
+          reconcileIntro();
+          d.introAtRanch = false;
+        }
       });
     },
     careRemaining(kind = "pet") {
@@ -600,6 +617,13 @@ export function createD3Session(ctx, storage, key, loadInfo = {}) {
       return d.target === "career"
         ? Os[a.career?.next || 0]
         : TRIALS.find((t) => t.id === d.target);
+    },
+    cancelRace() {
+      if (!d.pendingRace) return false;
+      return commit("race_cancelled", () => {
+        d.pendingRace = null;
+        if (d.ftue !== "done") d.introAtRanch = true;
+      });
     },
     prepareRace(profile) {
       const a = selected(),

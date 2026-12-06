@@ -57,16 +57,48 @@ export function ranchObjective(game, st) {
   const l = ensureLearning(st),
     a = game.selected(),
     progress = game.progression();
-  if (st.d3.ftue !== "done")
+  if (st.d3.ftue !== "done") {
+    const next = {
+      meet: [
+        "Meet Clover",
+        "Welcome your alpaca to the ranch.",
+        "Begin introduction",
+      ],
+      feed: [
+        "A first meal for Clover",
+        "Tap the feeding trough.",
+        "Visit the trough",
+      ],
+      pet: [
+        "Make Clover feel at home",
+        "Tap Clover, then rub the coat.",
+        "Care for Clover",
+      ],
+      train: [
+        "Try a lap together",
+        "Tap the training ring to begin.",
+        "Visit the training ring",
+      ],
+      race: [
+        "Ready for your first race",
+        "Open Career to meet the other runners.",
+        "Choose a race",
+      ],
+    }[st.d3.ftue] || [
+      "Your first race",
+      "Choose your next activity from the ranch.",
+      "Continue introduction",
+    ];
     return {
       id: "intro",
-      title: "Continue your introduction",
-      copy: "Your unfinished lesson is saved.",
-      progress: "Learn the ranch loop",
-      reward: "Feed · care · train · race",
+      title: next[0],
+      copy: next[1],
+      progress: "Feed → care → train → race",
+      reward: "",
       view: "intro",
-      label: "Continue introduction",
+      label: next[2],
     };
+  }
   const done = game.milestones(),
     claimed = st.d3.content.claimed;
   const reward = MILESTONES.find((m) => done[m.id] && claimed[m.id] == null);

@@ -41,6 +41,7 @@ export function createNewPlayer(now = Date.now()) {
         `player-${now}-${Math.random().toString(36).slice(2)}`,
       createdAt: now,
       started: false,
+      entered: false,
       lastNow: now,
       lastSeen: now,
       ftue: "meet",

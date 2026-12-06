@@ -1,4 +1,5 @@
 import { RANCH_VIEW } from "../../scenes/ranch-camera.js";
+import { setButtonIntent } from "../action-button.js";
 
 // Entry choices own no game state. Session/save work starts only after a choice.
 export function createTitleScreen(ctx) {
@@ -10,7 +11,7 @@ export function createTitleScreen(ctx) {
   const button = (id, label, action, primary = false) => {
     const el = document.createElement("button");
     el.id = id;
-    el.className = `d3-button${primary ? " d3-primary" : ""}`;
+    setButtonIntent(el, primary ? "action" : "secondary");
     el.textContent = label;
     el.disabled = busy;
     el.onclick = action;
@@ -67,7 +68,7 @@ export function createTitleScreen(ctx) {
         }),
       );
     } else {
-      if (ctx.hasRanch()) {
+      if (ctx.hasRanch() || ctx.needsRecovery) {
         const summary = document.createElement("p");
         summary.className = "d3-title-summary";
         const selected =
@@ -79,7 +80,12 @@ export function createTitleScreen(ctx) {
           : `${selected.name} · Generation ${selected.generation || 1}`;
         choices.append(
           summary,
-          button("d3-title-continue", "Continue", play, true),
+          button(
+            ctx.needsRecovery ? "d3-title-recover" : "d3-title-continue",
+            ctx.needsRecovery ? "Recover save" : "Continue",
+            play,
+            true,
+          ),
         );
       }
       choices.append(
@@ -88,7 +94,7 @@ export function createTitleScreen(ctx) {
           "New Game",
           () => {
             if (busy) return;
-            if (ctx.hasRanch()) {
+            if (ctx.hasRanch() || ctx.needsRecovery) {
               confirming = true;
               render();
             } else play();
@@ -120,6 +126,7 @@ export function createTitleScreen(ctx) {
       keepW: 4,
       enter() {
         ctx.session?.suspend();
+        ctx.feedback?.clear();
         document.body.classList.remove("d3-ftue");
         root.classList.remove("d3-alpaca-moving", "d3-caring");
         delete root.dataset.interaction;
