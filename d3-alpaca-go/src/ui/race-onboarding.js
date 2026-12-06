@@ -4,7 +4,7 @@ import { createTutorialGuide } from "./tutorial-guide.js";
 // Guides the original race UI. Full controls remain available through Details.
 export function createRaceLesson(ctx, game) {
   const host = document.getElementById("race"),
-    guide = createTutorialGuide(document.getElementById("ui"));
+    guide = createTutorialGuide(host);
   const lessons = ctx.st.d3.learning.lessons;
   const first = !lessons.raceStart,
     second = !first && !lessons.racePlan;
@@ -116,7 +116,7 @@ export function createRaceLesson(ctx, game) {
         const result = host.querySelector(".r-result .p-back");
         if (result)
           guide.show(result, {
-            text: "Take your prize home. Your next ranch task is waiting.",
+            text: "Back to the ranch",
           });
       } else {
         host.dataset.raceLesson = "running";

@@ -33,22 +33,34 @@ export function createTutorialGuide(host) {
     };
     const start = center(target),
       end = destination?.isConnected ? center(destination) : start;
+    // Keep contextual text above the actual tray height, including five-drill
+    // and narrow-phone layouts, rather than assuming one fixed panel size.
+    const tray = host.querySelector(":scope > .d3-tool-tray");
+    if (caption && tray) {
+      const top = (tray.getBoundingClientRect().top - box.top) / scale;
+      const bottom = `${host.clientHeight - top + 18}px`;
+      if (caption.style.bottom !== bottom) caption.style.bottom = bottom;
+    }
     const size =
       host.id === "ui"
         ? Math.max(48, Math.min(100, host.clientHeight * 0.13))
         : 110;
     const hidden = !target.getClientRects().length;
     const handHidden = !!target.disabled || mode === "wait";
+    const flip = mode === "tap" && start.y + size * 1.1 > host.clientHeight;
     const signature =
       [start.x, start.y, end.x, end.y, size]
         .map((n) => n.toFixed(2))
-        .join(",") + `:${hidden}:${handHidden}`;
+        .join(",") + `:${hidden}:${handHidden}:${flip}`;
     if (signature === previous) return;
     previous = signature;
     hand.style.width = `${size}px`;
     hand.style.height = `${size * 1.2}px`;
-    hand.style.left = `${start.x - size * 0.38}px`;
-    hand.style.top = `${start.y - size * 0.1}px`;
+    const edge = (target.getBoundingClientRect().left - box.left) / scale;
+    hand.style.left = `${flip ? edge + 24 - size * 1.05 : start.x - size * 0.38}px`;
+    hand.style.top = `${start.y - size * (flip ? 0.6 : 0.1)}px`;
+    hand.style.rotate = flip ? "90deg" : "0deg";
+    hand.style.transformOrigin = flip ? "50% 50%" : "38% 10%";
     hand.style.setProperty("--guide-dx", `${end.x - start.x}px`);
     hand.style.setProperty("--guide-dy", `${end.y - start.y}px`);
     if (route)

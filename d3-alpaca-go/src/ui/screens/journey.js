@@ -95,6 +95,12 @@ export function createJourneyScreen(ctx) {
     const el = document.createElement("button");
     el.id = `d3-${id}`;
     el.className = `d3-button ${options.className || ""}`;
+    if (
+      /^(enter$|next-goal$|claim-|milestone-|train-(speed|stamina|power|guts|wit)$|breed-\w+|retire$)/.test(
+        id,
+      )
+    )
+      el.classList.add("d3-primary");
     el.setAttribute("aria-label", label);
     el.disabled = !!options.disabled;
     el.innerHTML =
@@ -356,16 +362,16 @@ export function createJourneyScreen(ctx) {
     );
     const meter = area(
       "d3-care-strokes",
-      `<span>${tool === "brush" ? "Brush the coat" : "Rub to pet"}</span><div><i></i></div>`,
+      [0, 1, 2].map(() => `<span>${pic("heart")}</span>`).join(""),
     );
     root.append(meter);
     pin(
       meter,
       () => {
         const p = stage.mouth();
-        return { ...p, y: p.y + 170 };
+        return { ...p, y: p.y - 155 };
       },
-      360,
+      180,
       65,
     );
     foodBindings.push(
@@ -376,7 +382,13 @@ export function createJourneyScreen(ctx) {
           !feedback.busy && !stage.moving && game.careRemaining(tool) > 0,
         complete: () => care(tool),
         progress: (value) => {
-          meter.querySelector("i").style.width = `${value * 100}%`;
+          // pin() owns off-screen culling; gesture state must not share hidden.
+          meter.classList.toggle("active", value > 0 && value < 1 && !game.ftue);
+          meter
+            .querySelectorAll("span")
+            .forEach((heart, i) =>
+              heart.classList.toggle("lit", i < value * 3),
+            );
           root
             .querySelectorAll(".d3-hearts span")
             .forEach((heart, i) =>
@@ -1617,10 +1629,10 @@ export function createJourneyScreen(ctx) {
       const nav = area("d3-nav");
       for (const [id, icon, label, open] of [
         ["home", "ui:nav-home", "Ranch", true],
-        ["career", "flag", "Career", true],
+        ["career", "ui:nav-race", "Career", true],
         ["trials", "club-cup", "Trials", game.progression().trials],
-        ["lineage", "breed-heart", "Family", true],
-        ["settings", "padlock", "Save", true],
+        ["lineage", "ui:nav-breed", "Family", true],
+        ["settings", "ui:clipboard", "Save", true],
       ]) {
         if (open)
           nav.append(

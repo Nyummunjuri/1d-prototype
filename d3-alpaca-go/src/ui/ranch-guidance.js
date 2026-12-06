@@ -27,6 +27,27 @@ export function renderObjective(ui) {
   );
   card.dataset.objective = goal.id;
   card.append(
+    area("d3-objective-label", goal.complete ? "Task complete!" : "Ranch task"),
+  );
+  const artName = goal.complete
+    ? "ui/coin"
+    : {
+        farm: "feature/carrot-1",
+        care: "feature/care-brush",
+        train: "feature/train-speed",
+        feed: "feature/carrot-1",
+        career: "ui/nav-race",
+        lineage: "ui/nav-breed",
+        orders: "ui/clipboard",
+        "farm-details": "feature/item-seeds",
+        shear: "feature/scissors-open",
+      }[goal.view] || "ui/clipboard";
+  const art = document.createElement("img");
+  art.className = "d3-objective-art";
+  art.src = `./img/${artName}.webp`;
+  art.alt = "";
+  card.append(art);
+  card.append(
     area(
       "d3-objective-title",
       `${goal.complete ? "✓ " : ""}${escape(goal.title)}`,
@@ -36,7 +57,7 @@ export function renderObjective(ui) {
   card.append(
     area(
       "d3-objective-progress",
-      `${escape(goal.progress)} · ${escape(goal.reward)}`,
+      `<span>${escape(goal.progress)}</span><b>${escape(goal.reward)}</b>`,
     ),
   );
   const open = () =>
@@ -145,6 +166,12 @@ export function teachRanchContext({ view, st, root, guide, careTool }) {
         root.querySelector(entry[1])
       : root.querySelector(entry[1]);
   if (target)
-    guide.show(target, { text: entry[2], gesture: entry[3] || "tap" });
+    guide.show(
+      view === "train" ? target.querySelector("img") || target : target,
+      {
+        text: entry[2],
+        gesture: entry[3] || "tap",
+      },
+    );
 }
 const uiRetired = (st) => st.herd.find((a) => a.id === st.d3.selected)?.retired;

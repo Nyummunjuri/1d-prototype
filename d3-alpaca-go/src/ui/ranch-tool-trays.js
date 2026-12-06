@@ -7,6 +7,7 @@ export const TOOL_VIEWS = ["feed", "care", "farm", "train"];
 export function createToolTray(root, name, close) {
   const shell = document.createElement("section");
   shell.className = "d3-tool-tray";
+  shell.dataset.tool = name;
   shell.setAttribute("aria-label", name);
   const content = document.createElement("div"),
     footer = document.createElement("div");

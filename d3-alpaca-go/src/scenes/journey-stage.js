@@ -18,6 +18,8 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
   let arrival;
   let handoff;
   let previousDrift;
+  let originalJumpVisible;
+  let hurdle;
   const clearTraining = () => {
     if (!trainingEffects) return;
     trainingEffects.dust.drop();
@@ -172,6 +174,8 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
     },
     enter(callback) {
       previousDrift = S.drift;
+      hurdle = S.scene.getObjectByName("jump");
+      originalJumpVisible = hurdle?.visible;
       S.drift = 0;
       zone = selectedId = null;
       frame = callback;
@@ -207,6 +211,14 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
           }
         }
         const training = st.training;
+        // The original ring only shows a hurdle for Hurdle run (Guts).
+        // Other drills follow a flat path; a visible hurdle suggests a broken jump.
+        if (hurdle)
+          hurdle.visible = zone?.startsWith("ring:")
+            ? !!(
+                training?.who === game.selected().id && Uu(training.item)?.hops
+              )
+            : (originalJumpVisible ?? true);
         if (
           !handoff &&
           zone?.startsWith("ring:") &&
@@ -279,6 +291,8 @@ export function createJourneyStage(ctx, onArrived = () => {}) {
       frameOff = null;
       restoreRing?.();
       restoreRing = null;
+      if (hurdle) hurdle.visible = originalJumpVisible ?? true;
+      hurdle = null;
       resetActor();
       zone = selectedId = null;
     },

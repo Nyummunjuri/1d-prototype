@@ -138,20 +138,6 @@
   font: 27px/1.1 Signika;
   z-index: 7;
 }
-.d3-care-strokes > div {
-  height: 14px;
-  border: 3px solid white;
-  border-radius: 12px;
-  background: #6c773d66;
-  overflow: hidden;
-  margin-top: 5px;
-}
-.d3-care-strokes i {
-  display: block;
-  width: 0;
-  height: 100%;
-  background: #f1a1bb;
-}
 .d3-tool-items button.selected {
   outline: 3px solid #71964e;
   background: #e8f1d6;

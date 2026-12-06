@@ -5,7 +5,8 @@ export function bindCareGesture({ target, tool, allowed, complete, progress }) {
     distance = 0,
     finished = false,
     suppressClick = false,
-    taps = 0;
+    taps = 0,
+    tapTimer;
   const brush = document.createElement("img");
   brush.src = `./img/feature/${tool === "brush" ? "care-brush" : "hand"}.webp`;
   brush.className = "d3-held-care-tool";
@@ -15,11 +16,13 @@ export function bindCareGesture({ target, tool, allowed, complete, progress }) {
     previous = null;
     distance = 0;
     brush.remove();
+    target.closest("#feat")?.classList.remove("d3-caring");
     progress(0);
   };
   const finish = () => {
     if (finished || !allowed()) return;
     finished = true;
+    clearTimeout(tapTimer);
     brush.remove();
     progress(1);
     complete();
@@ -33,6 +36,7 @@ export function bindCareGesture({ target, tool, allowed, complete, progress }) {
     previous = { x: e.clientX, y: e.clientY };
     distance = 0;
     target.setPointerCapture(e.pointerId);
+    target.closest("#feat")?.classList.add("d3-caring");
     document.body.append(brush);
     brush.style.left = `${e.clientX}px`;
     brush.style.top = `${e.clientY}px`;
@@ -69,10 +73,18 @@ export function bindCareGesture({ target, tool, allowed, complete, progress }) {
       taps = 0;
       finished = false;
       finish();
-    } else if (tool === "pet") progress(taps / 3);
+    } else if (tool === "pet") {
+      progress(taps / 3);
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => {
+        taps = 0;
+        progress(0);
+      }, 1000);
+    }
   };
   const cancel = () => {
     suppressClick = true;
+    clearTimeout(tapTimer);
     taps = 0;
     reset();
   };

@@ -80,7 +80,8 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     iw("./css/field.css"),
     ...(!demo ? [iw("./css/journey.css?v=d3-journey-7")] : []),
     ...(!demo ? [iw("./css/ranch-experience.css?v=d3-journey-8")] : []),
-    ...(!demo ? [iw("./css/ranch-learning.css?v=d3-journey-9")] : []),
+    ...(!demo ? [iw("./css/ranch-learning.css?v=d3-journey-10")] : []),
+    ...(!demo ? [iw("./css/journey-art.css?v=d3-journey-10")] : []),
     iA(),
   ]);
   let r = M("div");
@@ -260,7 +261,12 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
         (l.hPx = b),
         o.setSize(x, b),
         l.hub.layout(y, w));
-      if (!demo) r.style.setProperty("--d3-tap", `${Math.max(96, 44 / w)}px`);
+      if (!demo) {
+        r.style.setProperty("--d3-tap", `${Math.max(96, 44 / w)}px`);
+        document
+          .getElementById("race")
+          ?.style.setProperty("--d3-race-tap", `${Math.max(104, 46 / w)}px`);
+      }
     },
   };
 }
