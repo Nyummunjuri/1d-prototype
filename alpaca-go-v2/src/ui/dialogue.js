@@ -88,7 +88,9 @@ export function showDialogue(lines, done) {
   }
   const leaf = () => por?.querySelector('[data-layer="leaf"]');
   function setMouth(m) {
-    mouth.src = BASE + who + "/mouth-" + m + ".webp";
+    const src = BASE + who + "/mouth-" + m + ".webp";
+    if (mouth.getAttribute("src") === src) return;
+    mouth.src = src;
     const l = leaf();
     if (l) l.style.display = m === "closed" ? "" : "none"; // George's leaf only with a closed mouth
   }
@@ -109,14 +111,23 @@ export function showDialogue(lines, done) {
     shown = 0;
     typing = true;
     nx.classList.remove("on");
-    let flap = false;
+    let flap = false, flapAt = 0;
     clearInterval(timer);
-    // Type the text out; the mouth flaps while it types.
+    // Type the text out; the mouth flaps while it types, about 4 times a second
+    // (talking speed), and rests closed for a moment after , . ! ?
     const plain = full.replace(/<[^>]+>/g, "");
     timer = setInterval(() => {
       shown += 1;
-      flap = !flap;
-      setMouth(flap ? "open" : "closed");
+      const now = performance.now();
+      if (/[,.!?]/.test(plain[shown - 1] || "")) {
+        flap = false;
+        setMouth("closed");
+        flapAt = now + 160;
+      } else if (now >= flapAt) {
+        flap = !flap;
+        setMouth(flap ? "open" : "closed");
+        flapAt = now + 125;
+      }
       txt.innerHTML = cut(full, shown);
       if (shown >= plain.length) finish(line);
     }, 34);
