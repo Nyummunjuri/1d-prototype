@@ -21,7 +21,7 @@ import { Ns, bs } from "../../data/equipment.js";
 import { SKILL_CATALOG, initCatalog } from "../../data/catalog.js";
 import { Gi, Rv, initRaceSimulation } from "../../race/simulation.js";
 import { dayKey, initClock } from "../../platform/clock.js";
-import { TIERS, tierFor } from "../../data/balance-v2.js";
+import { TIERS, tierFor, firstMedalPlace } from "../../data/balance-v2.js";
 import { $p, initBreedingAndRank } from "../../systems/breeding-rank.js";
 import { findRaceSeed, initCareerRules } from "../../systems/career.js";
 import { Pu, a0, na, s0 } from "./care.js";
@@ -213,7 +213,7 @@ export function initialize() {
                     }),
                     fix: (G) => {
                       let O = Rv(),
-                        $ = findRaceSeed(O, G, ZR(B, H, G));
+                        $ = findRaceSeed(O, G, firstMedalPlace(e, ZR(B, H, G)));
                       return (
                         (O.formK = $?.formK ?? 1),
                         Gi(O),

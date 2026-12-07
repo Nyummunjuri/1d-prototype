@@ -72,6 +72,8 @@ export function createOriginalOnboarding(ctx) {
     if (st.missions.breed) lessons.bred = true;
   }
   const reason = (to) => {
+    // v2: once Rosa gives Starry, the FTUE is over and the Headline Cup is open.
+    if (to === "headline" && st.original.ftueGift) return null;
     if (["home", "title", "herd", "feed"].includes(to)) return null;
     if (to === "care") return lessons.fed ? null : "Feed Clover first.";
     if (to === "train") return lessons.cared ? null : "Care for Clover first.";
@@ -378,7 +380,11 @@ export function createOriginalOnboarding(ctx) {
                   ? "race"
                   : !lessons.shorn
                     ? "shear"
-                    : !lessons.ordersSeen
+                    : st.original.ftueGift && !st.original.hlMedal && !Object.keys(st.medals || {}).length
+                      ? "headline"
+                      : st.original.ftueGift
+                        ? "done" // the FTUE ends with the Headline Cup medal
+                        : !lessons.ordersSeen
                       ? "orders"
                       : !lessons.missionsSeen
                         ? "missions"
@@ -488,6 +494,14 @@ export function createOriginalOnboarding(ctx) {
           "Open Clover's Career.",
         );
       else back("Return to the ranch and open Clover's career goal.");
+    } else if (step === "headline") {
+      if (route === "home")
+        point(on('#bar [data-to="races"]'), "Tap Race. Today's Headline Cup is open!");
+      else if (route === "races")
+        point(on("#feat .rh-row,#feat .rc-row,#feat .rc-card", "Headline"), "Open the Headline Cup.");
+      else if (route === "headline")
+        point(on("#feat .fx-dock", "ENTER") || on("#feat .fx-dock"), "Pick a runner, then press ENTER. Top 3 wins a medal.");
+      else back("Go back to the ranch.");
     } else if (step === "shear") {
       if (route === "home")
         place(

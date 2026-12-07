@@ -184,3 +184,9 @@ export function takeWhistle(state) {
   state.hop.whistles--;
   return HOP.whistleBoost;
 }
+
+// FTUE (7 Dec): the first Headline Cup race after Starry always lands in the top 3,
+// so the demo ends with a medal in the Medal Book. Real odds after that.
+export function firstMedalPlace(state, place) {
+  return state?.original?.ftueGift && !state.original.hlMedal && medalCount(state) === 0 ? Math.min(place, 3) : place;
+}

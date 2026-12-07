@@ -77,6 +77,8 @@ export function startV2Ui(ctx) {
   const st = ctx.st;
   document.head.append(el("style", "", CSS));
   const dock = el("div", "v2-dock");
+  // Hurdle Hop is switched off for now (7 Dec): the FTUE ends at Starry + Headline Cup.
+  const HOP_ON = false;
   const hopB = el("button", "hopb", `<i>H</i><span>Hurdle Hop<small></small></span>`);
   const medB = el("button", "medb", `<i>★</i><span>Medal Book<small></small></span>`);
   dock.append(hopB, medB);
@@ -90,10 +92,11 @@ export function startV2Ui(ctx) {
     const o = st.original || {};
     const route = ctx.originalRoute;
     const quiet = !document.querySelector(".dlg8, .hop, .mbk, .qte, #shield.on") && !ctx.hopLive;
-    const raceOff = !["run", "result", "prep"].includes(ctx.race?.state);
+    // The Headline screen keeps the race stage in "prep" as its preview, so judge by route too.
+    const raceOff = route !== "race" && (route === "headline" || !["run", "result", "prep"].includes(ctx.race?.state));
     const ready = o.ftueGift && o.v2Intro;
     dock.classList.toggle("on", !!ready && quiet && raceOff && (route === "home" || route === "headline"));
-    const hopShow = route === "home" ? "" : "none";
+    const hopShow = HOP_ON && route === "home" ? "" : "none";
     if (hopB.style.display !== hopShow) hopB.style.display = hopShow;
     if (ready) {
       const hop = hopState(st);
@@ -102,7 +105,7 @@ export function startV2Ui(ctx) {
       hopB.classList.toggle("pulse", !o.hopSeen);
     }
     // George's challenge, once, on the ranch
-    if (ready && !o.hopIntro && !busy && quiet && route === "home") {
+    if (HOP_ON && ready && !o.hopIntro && !busy && quiet && route === "home") {
       busy = true;
       o.hopIntro = true;
       showDialogue(
@@ -121,6 +124,19 @@ export function startV2Ui(ctx) {
       const pop = el("div", "v2-news", `<div class="mbk-md p${news.place}" style="width:9vh;height:9vh;background-image:url(${medalArt(news.courseIndex, news.place)})"></div>New medal! ${Px[news.courseIndex]?.name || ""} · +${news.gems} gems`);
       document.body.append(pop);
       setTimeout(() => pop.remove(), 3800);
+    }
+    // FTUE end (7 Dec): the first medal opens the Medal Book. That is the end of the demo.
+    if (ready && !o.hlMedal && !busy && medalCount(st) > 0 && quiet && raceOff && (route === "home" || route === "headline") && !document.querySelector(".v2-news")) {
+      busy = true;
+      o.hlMedal = true;
+      try { ctx.original?.save(true); } catch {}
+      showDialogue(
+        [
+          { who: "rosa", face: "smile", text: "Your first <b>medal</b>! Well done!" },
+          { who: "rosa", face: "open", text: "Collect all <b>21</b> in your <b>Medal Book</b>." },
+        ],
+        () => { busy = false; openMedalBook(ctx); },
+      );
     }
   }, 500);
 }

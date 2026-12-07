@@ -45,7 +45,8 @@ export function startFtueGift(ctx) {
       showDialogue(
         [
           { who: "rosa", face: "smile", text: "Lovely wool! A gift for you: meet <b>Starry</b>." },
-          { who: "rosa", face: "open", text: "And <b>20 carrots</b>. Train her well!" },
+          { who: "george", face: "closed", text: "Hmph. Bring your best to the <b>Headline Cup</b>." },
+          { who: "rosa", face: "open", text: "Win a <b>medal</b> there for your <b>Medal Book</b>!" },
         ],
         () => {
           if (!st.herd.some((a) => a.id === "starry"))
@@ -56,8 +57,9 @@ export function startFtueGift(ctx) {
           st.career.who = "starry";
           st.career.energy = 1;
           st.career.mood = 80;
-          st.original.lessons.planted = false;
+          // 7 Dec: the FTUE now ends with the Headline Cup + Medal Book (no planting step).
           st.original.ftueGift = true;
+          st.original.v2Intro = true;
           save();
           busy = false;
         },
