@@ -163,6 +163,9 @@ function createCareerRace(i, t, e) {
     style: n.style,
     pay: (s) => n.prize[s - 1] ?? 0,
     win: (s) => {
+      // FTUE: Clover's Mud Run is a scripted win, so the odds say so too.
+      if (globalThis.__ALPACA_FTUE && i?.name === "Clover" && t === 3)
+        return { pct: 100, label: "Win" };
       let r = Q3(i, t, s);
       return r.sure
         ? {

@@ -244,17 +244,24 @@ export function initialize() {
               let w = M("div", "fx-panel rc-panel cg-panel"),
                 S = M("div", "cg-list");
               (w.append(S), n.append(w));
+              // FTUE career screen C (cup tiles): the selected tile decides the button.
+              let ccSel = null,
+                ccMode = "enter";
               let E = Je(n, "ENTER", () =>
-                careerStatus(s).state === "done"
-                  ? T()
-                  : i.careReady
-                    ? i.careReady(s, A, {
-                        from: "route",
-                        back: {
-                          id: s.id,
-                        },
-                      })
-                    : A(),
+                ccMode === "train"
+                  ? i.go("train", { id: s.id, from: "route" }, { lean: "ring" })
+                  : ccMode === "retire" || careerStatus(s).state === "done"
+                    ? T()
+                    : ccMode !== "enter"
+                      ? null
+                      : i.careReady
+                        ? i.careReady(s, A, {
+                            from: "route",
+                            back: {
+                              id: s.id,
+                            },
+                          })
+                        : A(),
               );
               tn(n, {
                 fn: () =>
@@ -269,135 +276,106 @@ export function initialize() {
                   I = C.cup || Os[vi];
                 ((x.textContent = s.name),
                   x.append(rn(s)),
-                  b.replaceChildren(
-                    qA(I.ground),
-                    M("i"),
-                    qA(`${I.m}m`),
-                    M("i"),
-                    y,
-                  ),
+                  b.replaceChildren(y),
                   y.paint(s),
-                  S.replaceChildren(),
-                  Os.forEach((B, H) => {
-                    let q = Jv(s, H),
-                      z = s.career.next > H,
-                      G = C.i === H,
-                      O = M(
-                        "div",
-                        "cg-row" +
-                          (z ? " done" : G ? " now " + C.state : " later"),
-                      );
-                    O.dataset.cup = H;
-                    let $ = M("div", "cg-step");
-                    z
-                      ? $.append(M("i", "cg-tick big"))
-                      : G
-                        ? $.append(
-                            M(
-                              "b",
-                              "",
-                              C.state === "wait"
-                                ? wc(C.opens) <= 0
-                                  ? "Today"
-                                  : wc(C.opens) === 1
-                                    ? "Tmrw"
-                                    : wu[new Date(C.opens).getDay()].slice(0, 3)
-                                : "Today",
-                            ),
-                          )
-                        : $.append(M("b", "", H === C.i + 1 ? "Next" : "Then"));
-                    let K = M("div", "cg-what"),
-                      it = M("div", "cg-nm");
-                    if (
-                      (it.append(M("b", "", B.name)),
-                      G && C.state === "ready"
-                        ? it.append(M("i", "cg-tag ready", "Ready"))
-                        : G && C.state === "wait"
-                          ? it.append(M("i", "cg-tag wait", Su(C.opens)))
-                          : H === vi &&
-                            !z &&
-                            it.append(M("i", "cg-tag last", "Last race")),
-                      K.append(it, M("span", "", `${B.ground} ${B.m}m`)),
-                      O.append($, K),
-                      !z)
-                    ) {
-                      let st = M("div", "cg-needs"),
-                        W = es(s.coat, s.st);
-                      for (let [Y, j] of B.need)
-                        st.append(
-                          eB({
-                            name: STAT_NAMES[Y],
-                            have: W[Y],
-                            want: j,
-                            ok: W[Y] >= j,
-                          }),
-                        );
-                      O.append(st);
-                    }
-                    let et = z ? q.place : 1;
-                    (O.append(
-                      M(
-                        "div",
-                        "rc-pay cg-pay",
-                        `<span>${Qv(et)}</span><span class="p"><img class="fx-img" src="${He}coin.webp" draggable="false"><b>${pe(B.prize[et - 1] ?? 0)}</b></span>`,
-                      ),
-                    ),
-                      G &&
-                        C.state === "train" &&
-                        O.append(
-                          Qt(
-                            M("div", "cg-train", `Train<br>${C.worst.name}`),
-                            () =>
-                              i.go(
-                                "train",
-                                {
-                                  id: s.id,
-                                  from: "route",
-                                },
-                                {
-                                  lean: "ring",
-                                },
-                              ),
-                          ),
-                        ),
-                      S.append(O));
-                  }));
-                let L = careerStatus(s),
-                  k = M(
+                  ccRender(C));
+              };
+              const ccRender = (C) => {
+                S.replaceChildren();
+                w.classList.add("cc-on");
+                const done = C.state === "done";
+                if (ccSel == null || ccSel > vi + 1) ccSel = done ? vi + 1 : C.i;
+                const have = es(s.coat, s.st);
+                const ICON = [
+                  "./img/feature/stat-speed.webp",
+                  He + "mountain-icon.webp",
+                  "./img/feature/stat-stamina.webp",
+                  "./img/feature/stat-power.webp",
+                ];
+                const GND = { Grass: "grass", Snow: "snow", Mud: "mud" };
+                const img = (src, c = "") => `<img class="${c}" src="${src}" draggable="false">`;
+                const cup = img("./img/feature/club-cup.webp");
+                const row = M("div", "cc-row");
+                Os.forEach((B, H) => {
+                  const won = s.career.next > H,
+                    cur = C.i === H && !done,
+                    q = won ? Jv(s, H) : null,
+                    pl = q?.place || 1;
+                  const t = M(
                     "div",
-                    "cg-row cg-retire" + (L.state === "done" ? " now" : ""),
+                    "cc-tile " + (won ? "won" : "g-" + GND[B.ground]) + (cur ? " cur" : "") + (ccSel === H ? " sel" : ""),
                   );
-                (k.append(
-                  M(
-                    "div",
-                    "cg-step",
-                    '<img class="fx-img" src="./img/feature/breed-heart.webp" draggable="false">',
-                  ),
-                  M(
-                    "div",
-                    "cg-what",
-                    '<div class="cg-nm"><b>Retires as a parent</b></div><span>Stays on your ranch: wool, training partner</span>',
-                  ),
-                  M(
-                    "div",
-                    "cg-when",
-                    L.state === "done"
-                      ? "Now"
-                      : (Zv(s) || "")
-                          .replace("Retires as a parent ", "")
-                          .replace(/^on /, "")
-                          .replace(/^./, (B) => B.toUpperCase()),
-                  ),
-                ),
-                  S.append(k),
-                  C.state === "done"
-                    ? ((E.textContent = "RETIRE"), E.off())
-                    : ((E.textContent = "ENTER"),
-                      E.off(
-                        C.state === "wait"
-                          ? `${C.cup.name} opens ${Su(C.opens)}`
-                          : null,
-                      )));
+                  t.innerHTML = won
+                    ? `<span class="cc-badge">${img(ICON[H])}</span><div class="cc-em p${pl}">${cup}</div><b>${B.name}</b><span class="cc-pl">${Qv(pl)} · ${pe(B.prize[pl - 1] ?? 0)}</span>`
+                    : `<div class="cc-em">${img(ICON[H])}</div><b>${B.name}</b>` +
+                      (cur
+                        ? `<i class="cc-tag ${C.state}">${C.state === "wait" ? "Opens " + Su(C.opens) : C.state === "train" ? "Train first" : "TODAY"}</i>`
+                        : "");
+                  Qt(t, () => ((ccSel = H), _()));
+                  row.append(t);
+                });
+                const rt = M("div", "cc-tile ret" + (done ? " on" : " lock") + (ccSel === vi + 1 ? " sel" : ""));
+                rt.innerHTML = (done ? "" : img("./img/feature/padlock.webp", "cc-lk")) + `<div class="cc-em">${img("./img/feature/breed-heart.webp")}</div><b>Retire</b>`;
+                Qt(rt, () => ((ccSel = vi + 1), _()));
+                row.append(rt);
+                const card = M("div", "cc-card");
+                let mode = "none";
+                const head = `./img/feature/head-${s.coat}.webp`;
+                if (ccSel === vi + 1) {
+                  const perks = [
+                    ["./img/feature/sack.webp", "Wool", "every 6 hours"],
+                    ["./img/feature/tr-bolt.webp", "Partner +10%", "trains with young racers"],
+                    ["./img/feature/heart.webp", "Mother", "of your next foal"],
+                    [He + "rank-badge.webp", "Stable Rank +100", "Grade locks for good"],
+                  ];
+                  const wonN = Math.min(s.career.next, Os.length);
+                  card.classList.add("ret", done ? "on" : "lk");
+                  card.innerHTML =
+                    `<div class="cc-por">${img(head, "ph")}` +
+                    (done
+                      ? `<span class="rib">Champion · ${wonN} / ${Os.length}</span>`
+                      : `${img("./img/feature/padlock.webp", "pad")}<div class="pips">${Os.map((_, k) => (k < wonN ? cup : "<i></i>")).join("")}</div>`) +
+                    `</div><div class="cc-info"><div class="cc-h">${done ? "Ready to retire!" : "Retire as a parent"}</div>` +
+                    `<div class="cc-sub">${done ? s.name + " stays on your ranch and gets:" : "Unlocks after the <b>" + Os[vi].name + "</b> · career " + wonN + " / " + Os.length}</div>` +
+                    `<div class="cc-perks">${perks.map(([ic, t2, d]) => `<div class="cc-pk"><span>${img(ic)}</span><div><b>${t2}</b><em>${d}</em></div></div>`).join("")}</div></div>`;
+                  mode = done ? "retire" : "none";
+                } else {
+                  const B = Os[ccSel],
+                    won = s.career.next > ccSel,
+                    g = GND[B.ground];
+                  const top = `<div class="cc-top"><b class="cc-name">${B.name}</b><i class="cc-gnd ${g}">${B.ground}</i><i class="cc-gnd d">${B.m} m</i></div>`;
+                  const thumb = `<div class="cc-thumb ${g}"><svg viewBox="0 0 420 300"><path d="M60 230 C 30 140, 130 60, 220 70 S 400 110, 370 200 S 190 270, 60 230" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/><path d="M60 230 C 30 140, 130 60, 220 70 S 400 110, 370 200 S 190 270, 60 230" fill="none" stroke="#6a4522" stroke-width="7" stroke-dasharray="14 10"/><circle cx="60" cy="230" r="15" fill="#e02f3f" stroke="#fff" stroke-width="5"/></svg></div>`;
+                  if (won) {
+                    const q = Jv(s, ccSel),
+                      pl = q?.place || 1,
+                      days = q?.at ? Math.max(0, Math.round((Date.now() - q.at) / 864e5)) : 0;
+                    card.innerHTML = `${thumb}<div class="cc-info">${top}<div class="cc-res"><span class="p${pl}">${cup}</span><div><b>${Qv(pl)}</b><em>${s.name} · ${days ? days + (days > 1 ? " days ago" : " day ago") : "today"}</em></div></div><div class="cc-ln"><span>Prize</span><span>${img(He + "coin.webp")} ${pe(B.prize[pl - 1] ?? 0)}</span></div></div>`;
+                  } else {
+                    const needs = B.need
+                      .map(([k, want]) => {
+                        const h2 = have[k], max = want * 1.15, ok = h2 >= want;
+                        return `<div class="cc-need${ok ? "" : " bad"}">${img("./img/feature/stat-" + STAT_NAMES[k].toLowerCase() + ".webp")}<span>${STAT_NAMES[k]}</span><div class="bar"><i style="width:${Math.min(100, (h2 / max) * 100).toFixed(0)}%"></i><u style="left:${((want / max) * 100).toFixed(0)}%"></u></div><span class="v">${h2}/${want} ${ok ? '<i class="ok">✓</i>' : "−" + (want - h2)}</span></div>`;
+                      })
+                      .join("");
+                    const isCur = ccSel === C.i;
+                    const note = !isCur
+                      ? "Unlocks after the races before it."
+                      : C.state === "wait"
+                        ? `Opens ${Su(C.opens)}. Train or care in the meantime.`
+                        : C.state === "train"
+                          ? `${C.worst.name} is short: top 3 not sure.`
+                          : "Targets met: sure top 3. Top 3 passes.";
+                    card.innerHTML = `${thumb}<div class="cc-info">${top}${needs}<div class="cc-prize">${img(He + "coin.webp")} ${B.prize.map((v, k) => Qv(k + 1) + " " + pe(v)).join(" · ")}</div><div class="cc-note">${note}</div></div>`;
+                    mode = !isCur ? "none" : C.state === "train" ? "train" : C.state === "wait" ? "wait" : "enter";
+                  }
+                }
+                S.append(row, card);
+                ccMode = mode;
+                E.style.display = mode === "none" ? "none" : "";
+                E.classList.toggle("cc-pink", mode === "retire");
+                E.classList.toggle("cc-blue", mode === "train");
+                E.textContent = mode === "retire" ? "RETIRE" : mode === "train" ? "TRAIN " + (C.worst?.name || "").toUpperCase() : "ENTER";
+                E.off(mode === "wait" ? `${C.cup.name} opens ${Su(C.opens)}` : null);
               };
               _();
               let A = () => {

@@ -1,5 +1,6 @@
 import { createStarry } from "../state/ftue-player.js";
 import { retireAlpaca } from "../systems/breeding-rank.js";
+import { showDialogue } from "./dialogue.js";
 
 // FTUE beats 3–4 (agreed 6 Dec 2026):
 //  - after the Mud Run win Clover retires right away (Rosa congratulates);
@@ -13,7 +14,7 @@ export function startFtueGift(ctx) {
   const clover = () => st.herd.find((a) => a.id === "clover" || a.name === "Clover");
   const save = () => { try { ctx.original?.save(true); } catch {} };
   setInterval(() => {
-    if (busy || document.querySelector(".ftue-pop")) return;
+    if (busy || document.querySelector(".ftue-pop, .dlg8")) return;
     const c = clover();
     if (!c) return;
     const raceOff = !["run", "result"].includes(ctx.race?.state) && ctx.originalRoute !== "race";
@@ -21,14 +22,16 @@ export function startFtueGift(ctx) {
       busy = true;
       setTimeout(() => {
         let grade = "";
-        try { retireAlpaca(st, c); grade = c.grade ? ` Final Grade ${c.grade}.` : ""; } catch { c.retired = true; }
+        try { retireAlpaca(st, c); grade = c.grade ? ` Her final Grade is ${c.grade}.` : ""; } catch { c.retired = true; }
         st.original.ftueRetired = true;
         save();
-        pop(
-          "Clover is a champion!",
-          `Four cups out of four, and she beat George in the mud!${grade} Clover retires today. She stays on your ranch: she gives wool, trains with the young ones, and can be a mother.`,
-          "./img/feature/head-2.webp",
-          "Next: shear Clover's wool",
+        showDialogue(
+          [
+            { who: "rosa", face: "smile", text: "Clover did it! Four cups out of four, and she beat <b>George</b> in the mud!" },
+            { who: "george", face: "closed", text: "Hmph. Beginner's luck. Next time my alpacas will leave yours in the dust." },
+            { who: "rosa", face: "open", text: `Don't mind him.${grade} Clover retires today: she still gives wool, trains the young ones, and can be a mother.` },
+            { who: "rosa", face: "smile", text: "First, let's <b>shear</b> her lovely wool!" },
+          ],
           () => (busy = false),
         );
       }, 800);
@@ -36,11 +39,12 @@ export function startFtueGift(ctx) {
     }
     if (c.retired && st.original.lessons?.shorn && !st.original.ftueGift) {
       busy = true;
-      pop(
-        "A gift from Rosa",
-        "Lovely wool! I have a gift for you: meet Starry, a young racer from my farm. Train her, and one day breed a champion line.",
-        "./img/feature/head-4.webp",
-        "Welcome, Starry!",
+      showDialogue(
+        [
+          { who: "rosa", face: "smile", text: "Lovely wool! Clover will be a wonderful mother one day." },
+          { who: "rosa", face: "open", text: "And I have a gift for you: meet <b>Starry</b>, a young racer from my farm." },
+          { who: "rosa", face: "smile", text: "Train her well, and together you'll grow a champion line!" },
+        ],
         () => {
           if (!st.herd.some((a) => a.id === "starry"))
             st.herd.push(createStarry(ctx.now ? ctx.now() : Date.now()));

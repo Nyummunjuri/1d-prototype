@@ -33,3 +33,11 @@ main game (`src/`, original mode, Codex's d3 mode) was changed.
   - `systems/career.js` — Mud Run win scripted for Clover
   - `race/simulation.js` — 2 runner names
 When the FTUE is approved, these changes can be merged back into `src/` file by file.
+
+## Update 7 Dec (morning)
+- Title: text logo (the loading art is no longer reused), no white panel behind New Game.
+- Training: stat icons fly from the alpaca into the stat cell, +1 per landing, stamp at the end.
+- Tutorial: purple tooltip with a tail next to its target + spotlight ring.
+- Story beats: Rosa / George dialogue (layered portraits blink and talk), movie bars.
+- Career screen: cup tiles (won = cream + trophy), detail card, Train / Wait / Past / Retire states.
+- Race prep shows 100% Win for the scripted Mud Run.

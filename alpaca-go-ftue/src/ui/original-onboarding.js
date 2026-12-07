@@ -21,7 +21,10 @@ export function createOriginalOnboarding(ctx) {
   next.type = "button";
   next.textContent = "Got it";
   copy.append(text, next);
-  layer.append(hand, copy);
+  // FTUE style 7: a purple spotlight ring around the target, dim elsewhere.
+  const spot = document.createElement("div");
+  spot.className = "og-spot";
+  layer.append(spot, hand, copy);
   host.append(layer);
   const world = document.createElement("button");
   world.className = "og-world-target";
@@ -204,7 +207,14 @@ export function createOriginalOnboarding(ctx) {
       route === "train" ? Math.min(260, w * 0.25) : Math.min(300, w * 0.43);
     copy.style.maxWidth = `${cw}px`;
     const cb = copy.getBoundingClientRect();
-    const candidates =
+    const gap = 18;
+    const near = [
+      [x - cb.width / 2, b.y - root.y - cb.height - gap, "down"],
+      [x - cb.width / 2, b.y - root.y + b.height + gap, "up"],
+      [b.x - root.x - cb.width - gap, y - cb.height / 2, "right"],
+      [b.x - root.x + b.width + gap, y - cb.height / 2, "left"],
+    ];
+    const far =
       route === "home"
         ? [
             [w / 2 - cb.width / 2, h - Math.max(66, 120 * ctx.k) - cb.height],
@@ -216,16 +226,19 @@ export function createOriginalOnboarding(ctx) {
             [16, 68],
             [w / 2 - cb.width / 2, h - cb.height - 84],
           ];
+    const candidates = [...near, ...far.map((c) => [c[0], c[1], ""])];
     const blockers = [
       ...document.querySelectorAll(
-        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head",
+        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head,#feat .cc-card,#feat .cc-row,#feat .rc-side",
       ),
     ]
       .filter(visible)
       .map((e) => e.getBoundingClientRect());
+    blockers.push(b); // never cover what the guide points at
     let best = candidates[0],
       score = Infinity;
-    for (const c of candidates) {
+    for (const [ci, c] of candidates.entries()) {
+      const pref = ci < 4 ? ci * 12 : 4000; // next to the target first
       c[0] = Math.max(8, Math.min(w - cb.width - 8, c[0]));
       c[1] = Math.max(8, Math.min(h - cb.height - 8, c[1]));
       const overlaps = blockers.reduce(
@@ -243,13 +256,25 @@ export function createOriginalOnboarding(ctx) {
             ),
         0,
       );
-      if (overlaps < score) {
+      if (overlaps + pref < score) {
         best = c;
-        score = overlaps;
+        score = overlaps + pref;
       }
     }
     copy.style.left = `${best[0]}px`;
     copy.style.top = `${best[1]}px`;
+    copy.dataset.tail = best[2] || "";
+    copy.style.setProperty("--tx", `${Math.max(22, Math.min(cb.width - 22, x - best[0]))}px`);
+    copy.style.setProperty("--ty", `${Math.max(18, Math.min(cb.height - 18, y - best[1]))}px`);
+    const focused = target.classList.contains("og-focus");
+    spot.hidden = !focused;
+    if (focused) {
+      const pad = 8;
+      spot.style.left = `${b.x - root.x - pad}px`;
+      spot.style.top = `${b.y - root.y - pad}px`;
+      spot.style.width = `${b.width + pad * 2}px`;
+      spot.style.height = `${b.height + pad * 2}px`;
+    }
   }
   const place = (id, message) => {
     worldId = id;

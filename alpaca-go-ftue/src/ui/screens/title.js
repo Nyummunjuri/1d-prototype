@@ -43,11 +43,11 @@ export function createTitleScreen(ctx) {
     const screen = document.createElement("section");
     screen.className = "d3-title";
     screen.setAttribute("aria-label", "Alpaca Go main menu");
-    const logo = document.createElement("img");
-    logo.className = "d3-title-logo";
-    logo.src = "./img/banner/alpaca-go.webp";
-    logo.alt = "Alpaca Go!";
-    logo.draggable = false;
+    // FTUE: the loading key art is not reused as a logo; a text logo until art exists.
+    const logo = document.createElement("div");
+    logo.className = "ftue-logo";
+    logo.innerHTML = "Alpaca <b>Go!</b>";
+    logo.setAttribute("aria-label", "Alpaca Go!");
     const choices = document.createElement("div");
     choices.className = "d3-title-choices";
     if (confirming) {

@@ -50,6 +50,7 @@ import {
 } from "../components.js";
 import { bs, es } from "../../data/equipment.js";
 import { STAT_NAMES, Va, initCatalog } from "../../data/catalog.js";
+import { startGainFx } from "../ftue-gainfx.js";
 import { hc, initRaceSimulation, kp } from "../../race/simulation.js";
 var xR,
   Du,
@@ -928,11 +929,13 @@ export function initialize() {
             }));
           let Y = E(C),
             j = M("div", "tr-gems"),
-            Mt = M("b");
+            Mt = M("b"),
+            FX;
           (j.append(Dt("gem", "", He), Mt),
             Y.append(j),
             fn(Mt, e.gems),
-            _(C, "run").preview(UM(L, I.k ?? 1)));
+            // FTUE: gains fly in during the session (style B).
+            (FX = startGainFx(_(C, "run"), UM(L, I.k ?? 1), dt)));
           let Pt = M("div", "tr-clock tr-rays"),
             Xt = Dt("tr-clock", "tr-watch"),
             rt = M("b", "tr-left"),
@@ -1019,6 +1022,7 @@ export function initialize() {
                   V = I.ms - J,
                   Q = Math.ceil(V / 1e3);
                 (St.set(J / I.ms),
+                  FX?.step(J / I.ms),
                   Q !== pt &&
                     ((pt = Q),
                     (rt.textContent = yR(V)),
@@ -1026,7 +1030,7 @@ export function initialize() {
                     Xt.offsetWidth,
                     Xt.classList.add("fx-bump"),
                     Q > 0 && Q <= 3 && dt.tick?.()),
-                  V <= 0 && !Ut && gt());
+                  V <= 0 && !Ut && (!FX || FX.done()) && gt());
               }),
             ),
             (st.onLand = () => {

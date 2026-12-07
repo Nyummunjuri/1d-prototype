@@ -21,6 +21,7 @@ import { createTitleScreen } from "../ui/screens/title.js";
 import { createOriginalPlayer } from "../state/original-player.js";
 import { createFtuePlayer } from "../state/ftue-player.js";
 import { startFtueGift } from "../ui/ftue-gift.js";
+import "../ui/ftue-style.js";
 import {
   ORIGINAL_SAVE_KEY,
   loadOriginalSave,
