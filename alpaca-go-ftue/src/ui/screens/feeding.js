@@ -496,6 +496,8 @@ export function initialize() {
                     fn(N, bt),
                     (K.style.width = m.e + "%"),
                     ($.style.width = bt + "%"),
+                    // FTUE: the green preview part says how much it adds.
+                    ($.dataset.add = bt > m.e ? `+${Math.round(bt - m.e)}` : ""),
                     _.classList.toggle("still", !!Q || bt === m.e),
                     (k.textContent =
                       Q || (bt === m.e && !Pt ? "Already full" : "")),

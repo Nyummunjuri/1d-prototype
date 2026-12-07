@@ -98,6 +98,12 @@ s.textContent = `
 .cc-pink{background:linear-gradient(#ff9cc4,#ef4b8e)!important;box-shadow:0 6px #a8245a!important}
 .cc-blue{background:linear-gradient(#5fc8ff,#2b78d8)!important;box-shadow:0 6px #1b5fb0!important}
 .rc-side{gap:14px}
+/* feed gauge: the green part is a preview (striped, pulsing, "+20" at its end) */
+.tg-bar i.n{background:repeating-linear-gradient(-45deg,#8fe43a 0 14px,#5fcf20 14px 28px)!important;background-size:40px 40px!important;
+  animation:ftStripe 1s linear infinite,tgglow 1.5s ease-in-out infinite!important;opacity:.95}
+@keyframes ftStripe{to{background-position:40px 0}}
+.tg-bar i.n::after{content:attr(data-add);position:absolute;right:1.2cqw;top:50%;transform:translateY(-50%);color:#fff;font:3.6cqw/1 Lilita,sans-serif;-webkit-text-stroke:.7cqw #23820d;paint-order:stroke fill;white-space:nowrap}
+.tg-bar i.n[data-add=""]::after{display:none}
 
 `;
 document.head.append(s);
