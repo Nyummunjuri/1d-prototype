@@ -504,8 +504,12 @@ export function initialize() {
       (a_ = {}),
       (Ga = {}),
       (Ei = {}));
+    // v2: race music and race commentary (vo) are only used in races, so they
+    // download a few seconds later and don't slow the first load.
     for (let i of ["ranch", "race", "beds", "cues", "vo"])
-      a_[i] = fetch(`./audio/${i}.mp3`).then((t) => t.arrayBuffer());
+      a_[i] = (i === "race" || i === "vo" ? new Promise((r) => setTimeout(r, 6000)) : Promise.resolve())
+        .then(() => fetch(`./audio/${i}.mp3`))
+        .then((t) => t.arrayBuffer());
     ((JF = fetch("./audio/vo.json").then((i) => i.json())),
       (AT = {
         pop: [0, 0.18231],
