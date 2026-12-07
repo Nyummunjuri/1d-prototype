@@ -12,6 +12,19 @@ export const V2_TRAINING_MS = 108000;
 export const trainMainGain = (state) => (inFtue(state) ? 18 : 10);
 export const trainSideGain = (state) => (inFtue(state) ? 7 : 4);
 
+// Training slots (FTUE v2 beat 10): the ring upgrade adds a 2nd slot, so two racers train together.
+export const TRAIN_SLOT2_COST = 1500;
+export const trainSlots = (state) => state?.trainSlots || 1;
+// The racer that trains in slot 2 next to alpacaId (another active racer), or null.
+export function pairMate(state, alpacaId) {
+  if (trainSlots(state) < 2) return null;
+  return (state.herd || []).find((a) => !a.retired && a.id !== alpacaId && a.career) || null;
+}
+// Mother & foal: a racer whose mother is retired on the ranch trains +10% with her.
+export function motherOf(state, alpaca) {
+  return (state.herd || []).find((a) => a.retired && alpaca?.parents?.includes(a.id)) || null;
+}
+
 // Stat cap from stars (1-3). Golden Horseshoes add +5 each on one stat.
 export const STAR_CAPS = [350, 500, 650];
 export const HORSESHOE_CAP = 5;

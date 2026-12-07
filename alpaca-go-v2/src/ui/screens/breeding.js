@@ -182,7 +182,7 @@ export function initialize() {
         b: 16756838,
         core: 16773324,
       }),
-      (pR = ["Bibi", "Puff", "Nimbus", "Tofu", "Pip", "Dumpling"]),
+      (pR = ["Pip", "Bibi", "Puff", "Nimbus", "Tofu", "Dumpling"]), // FTUE v2: the first foal is Pip
       (DM = (i) => {
         let t = M("img", "br-bust");
         return (
@@ -280,7 +280,7 @@ export function initialize() {
                 M(
                   "b",
                   "",
-                  `Rosa's Stud Board<br>${e.breeds ? pe(T.price) : "Free this time"}`,
+                  `Rosa's Stud Board · ${T.tier || "Mid"}<br>${e.breeds || T.tier === "Strong" ? pe(T.price) : "Free this time"}`,
                 ),
               ),
                 L.append(B));
@@ -504,9 +504,9 @@ export function initialize() {
                     j = st
                       ? st[0]
                       : et.stud
-                        ? e.breeds
-                          ? `<img src="${He}coin.webp">${pe(et.price)}`
-                          : "Free"
+                        ? e.breeds || et.tier === "Strong"
+                          ? `<img src="${He}coin.webp">${pe(et.price)}${et.tier === "Strong" ? " · Strong" : ""}`
+                          : "Free · Mid"
                         : T
                           ? "Free"
                           : h(et);

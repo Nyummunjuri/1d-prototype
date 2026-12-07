@@ -74,6 +74,8 @@ export function createOriginalOnboarding(ctx) {
   const reason = (to) => {
     // v2: once Rosa gives Starry, the FTUE is over and the Headline Cup is open.
     if (to === "headline" && st.original.ftueGift) return null;
+    // FTUE v2: breeding is taught right after Starry arrives
+    if (["parents", "breed", "born"].includes(to) && st.original.ftueGift) return null;
     if (["home", "title", "herd", "feed"].includes(to)) return null;
     if (to === "care") return lessons.fed ? null : "Feed Clover first.";
     if (to === "train") return lessons.cared ? null : "Care for Clover first.";
@@ -286,7 +288,9 @@ export function createOriginalOnboarding(ctx) {
     point(world, message);
   };
   const back = (message) =>
-    point(on("#feat .fx-back") || on('#bar [data-to="home"]'), message);
+    on("#feat .fx-dock", "DONE")
+      ? point(on("#feat .fx-dock", "DONE"), "Press DONE.")
+      : point(on("#feat .fx-back") || on('#bar [data-to="home"]'), message);
   function teachTraining(first) {
     const feed = on("#feat .tr-tired .fx-mini", "FEED");
     if (feed) {
@@ -380,15 +384,28 @@ export function createOriginalOnboarding(ctx) {
                   ? "race"
                   : !lessons.shorn
                     ? "shear"
-                    : st.original.ftueGift && !st.original.hlMedal && !Object.keys(st.medals || {}).length
+                    : (() => {
+                        // FTUE v2 beats 9–11 run before the Headline Cup (only on saves that have not reached it)
+                        const o = st.original, pre = o.ftueGift && !o.hlMedal && !Object.keys(st.medals || {}).length;
+                        if (!pre) return null;
+                        if (!st.herd.some((a) => a.foal)) return "breed";
+                        if ((st.trainSlots || 1) < 2) return "ring";
+                        if (!o.pairDone) return "pair";
+                        return null;
+                      })() ||
+                      (st.original.ftueGift && !st.original.hlMedal && !Object.keys(st.medals || {}).length
                       ? "headline"
+                      : st.original.ftueGift && st.original.hopIntro && !st.original.ftueDone && !(st.hop?.whistles > 0) && !Object.keys(st.hop?.runs || {}).length
+                        ? "hop" // FTUE v2 beat 13: George's Hurdle Hop
+                        : st.original.ftueGift && st.original.hopIntro && !st.original.ftueDone && st.hop?.whistles > 0
+                          ? "whistle" // beat 14: the next training uses the Coach Whistle
                       : st.original.ftueGift
-                        ? "done" // the FTUE ends with the Headline Cup medal
+                        ? "done" // FTUE v2 ends after the whistle training (ftueDone)
                         : !lessons.ordersSeen
                       ? "orders"
                       : !lessons.missionsSeen
                         ? "missions"
-                        : "done";
+                        : "done");
     layer.dataset.step = step;
     if (step === "feed") {
       if (route === "home")
@@ -428,7 +445,7 @@ export function createOriginalOnboarding(ctx) {
           step === "plant"
             ? st.original?.ftueGift
               ? "Starry needs food. Visit the Carrot Patch."
-              : "Grow Clover's next meal. Visit the Carrot Patch."
+              : "While Clover trains, grow her next meal. Visit the Carrot Patch."
             : "Your carrots are growing. Visit the patch.",
         );
       else if (route === "farm") {
@@ -476,7 +493,7 @@ export function createOriginalOnboarding(ctx) {
       if (route === "train")
         point(
           on("#feat .fx-dock"),
-          "Training complete. Press DONE to keep playing.",
+          "Training complete! The bar under each stat shows how close Clover is to her limit. Press DONE.",
         );
       else if (route === "home")
         point(
@@ -494,6 +511,39 @@ export function createOriginalOnboarding(ctx) {
           "Open Clover's Career.",
         );
       else back("Return to the ranch and open Clover's career goal.");
+    } else if (step === "breed") {
+      if (route === "home")
+        point(on('#bar [data-to="parents"]'), "Clover can be a mother now. Tap Breed.");
+      else if (route === "parents")
+        point(on("#feat .fx-dock", "BREED") || on("#feat .fx-dock"), "Pick a Mid sire: your first foal is free. Check the baby estimate, then press BREED.");
+      else if (route === "born") clear();
+      else back("Go back to the ranch.");
+    } else if (step === "ring") {
+      if (route === "home") clear(); // Rosa's ring upgrade pop-up handles this beat
+      else back("Go back to the ranch.");
+    } else if (step === "pair") {
+      if (route === "home")
+        point(on('#bar [data-to="herd"]'), "Train Starry and Pip together. Tap Alpacas.");
+      else if (route === "herd")
+        point(on("#feat .ah-act", "TRAIN") || on("#feat .ah-act"), "Open training. Slot 2 lets both train at once.");
+      else if (route === "train")
+        point(on("#feat .fx-dock", "TRAIN") || on("#feat .fx-dock"), "Pick a stat and press TRAIN. Both racers train together.");
+      else back("Go back to the ranch.");
+    } else if (step === "hop") {
+      if (route === "home")
+        point(on('#bar [data-to="races"]'), "Tap Race. George is waiting at the Hurdle Hop!");
+      else if (route === "races")
+        point(on("#feat .rb-card", "Hurdle"), "Play the Hurdle Hop. Top 3 wins Coach Whistles.");
+      else back("Go back to the ranch.");
+    } else if (step === "whistle") {
+      const racer = st.herd.find((a) => /starry/i.test(a.name)) || st.herd.find((a) => !a.retired);
+      if (route === "home")
+        point(on('#bar [data-to="herd"]') || on('#bar [data-to="alpacas"]'), `Use your Coach Whistle: train ${racer?.name || "your alpaca"}.`);
+      else if (route === "herd")
+        point(on("#feat .ah-act", "TRAIN") || on("#feat .ah-act"), `Open training for ${racer?.name || "your alpaca"}.`);
+      else if (route === "train")
+        point(on("#feat .fx-dock", "TRAIN") || on("#feat .fx-dock"), "The Coach Whistle makes this session x3. Press TRAIN.");
+      else back("Go back to the ranch.");
     } else if (step === "headline") {
       if (route === "home")
         point(on('#bar [data-to="races"]'), "Tap Race. Today's Headline Cup is open!");

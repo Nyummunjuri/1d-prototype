@@ -32,8 +32,8 @@ export function createFtuePlayer(now = Date.now()) {
   state.herd = [clover];
   state.coins = 300;
   state.career.who = clover.id;
-  // Farming is not part of the first 30 minutes; skip those lessons.
-  state.original.lessons = { planted: true, harvested: true };
+  // 8 Dec (FTUE v2): planting is taught while Clover's first training runs.
+  state.original.lessons = {};
   state.original.ftue = true;
   return state;
 }

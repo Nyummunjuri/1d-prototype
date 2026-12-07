@@ -254,61 +254,15 @@ export function initialize() {
                 (i.retired ? fU : ACTIVE_WOOL_MS) -
                 (t instanceof Date ? t.getTime() : t),
             )),
+      // Stud Board v2 (agreed 6 Dec, built 8 Dec): Mid sires always on the board, the first foal is free
+      // with a Mid sire only; Strong sires are shown but cost a lot (a saving goal).
       (Yv = [
-        {
-          id: "stud-captain",
-          name: "Captain",
-          wool: "cocoa",
-          sex: "m",
-          coat: 7,
-          grade: "C",
-          stars: 1,
-          sparks: [
-            {
-              stat: 2,
-              stars: 1,
-            },
-          ],
-          skills: ["gate"],
-          price: 1500,
-          stud: !0,
-        },
-        {
-          id: "stud-biscuit",
-          name: "Biscuit",
-          wool: "cream",
-          sex: "m",
-          coat: 12,
-          grade: "D",
-          stars: 1,
-          sparks: [
-            {
-              stat: 1,
-              stars: 1,
-            },
-          ],
-          skills: [],
-          price: 3e3,
-          stud: !0,
-        },
-        {
-          id: "stud-sirfluff",
-          name: "Sir Fluff",
-          wool: "cream",
-          sex: "m",
-          coat: 1,
-          grade: "B",
-          stars: 2,
-          sparks: [
-            {
-              stat: 0,
-              stars: 2,
-            },
-          ],
-          skills: ["snow"],
-          price: 6e3,
-          stud: !0,
-        },
+        { id: "stud-captain", name: "Captain", tier: "Mid", wool: "cocoa", sex: "m", coat: 7, grade: "C", stars: 1, sparks: [{ stat: 2, stars: 1 }], skills: ["gate"], price: 1500, stud: !0 },
+        { id: "stud-biscuit", name: "Biscuit", tier: "Mid", wool: "cream", sex: "m", coat: 12, grade: "D", stars: 1, sparks: [{ stat: 1, stars: 1 }], skills: [], price: 2000, stud: !0 },
+        { id: "stud-pebble", name: "Pebble", tier: "Mid", wool: "lilac", sex: "m", coat: 5, grade: "C", stars: 1, sparks: [{ stat: 3, stars: 1 }], skills: [], price: 2500, stud: !0 },
+        { id: "stud-sirfluff", name: "Sir Fluff", tier: "Strong", wool: "cream", sex: "m", coat: 1, grade: "B", stars: 2, sparks: [{ stat: 0, stars: 2 }], skills: ["snow"], price: 6000, stud: !0 },
+        { id: "stud-duke", name: "Duke Velvet", tier: "Strong", wool: "cocoa", sex: "m", coat: 9, grade: "A", stars: 2, sparks: [{ stat: 0, stars: 2 }, { stat: 2, stars: 1 }], skills: ["gate"], price: 10000, stud: !0 },
+        { id: "stud-thunder", name: "Thunder Bloom", tier: "Strong", wool: "lilac", sex: "m", coat: 10, grade: "S", stars: 3, sparks: [{ stat: 0, stars: 3 }, { stat: 4, stars: 2 }], skills: ["snow", "gate"], price: 15000, stud: !0 },
       ]),
       (pU = 55),
       (mU = 10),
@@ -355,8 +309,9 @@ export function initialize() {
           e.some((s) => n.includes(s))
         );
       }),
+      // first foal: a Mid sire is free; a Strong sire always costs its price
       (K3 = (i, t, e) =>
-        i.breeds ? (t.stud ? t.price : 0) + (e.stud ? e.price : 0) : 0),
+        [t, e].reduce((c, s) => c + (s?.stud && (i.breeds || s.tier === "Strong") ? s.price : 0), 0)),
       (Xp = (i) => {
         let t = Us(i);
         for (let e of t.filter((n) => n.sex === "f"))
