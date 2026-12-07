@@ -1,7 +1,6 @@
 // Hurdle Hop (v2, 7 Dec 2026): the Alpaca Breeders' Association's practice race.
-// It uses the normal race and track. During the run the player gets JUMP and
-// DUCK prompts; a good tap gives a burst of speed, a miss slows the alpaca.
-// Every runner starts level, so the place comes from the player's timing.
+// Lobby, tickets and rewards live here; the run itself is the standalone
+// Hurdle Hop track (lane switch, jump, duck) from src/hop/hurdle-hop-race.js.
 import {
   HOP,
   hopCanEnter,
@@ -12,19 +11,15 @@ import {
   useHorseshoe,
   statCap,
 } from "../data/balance-v2.js";
-import { Ns } from "../data/equipment.js";
-import { Gi, Rv } from "../race/simulation.js";
-import { findRaceSeed } from "../systems/career.js";
+import { startHurdleHop } from "../hop/hurdle-hop-race.js";
 
 const STATS = ["Speed", "Stamina", "Power", "Guts", "Wit"];
 const ord = (n) => ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"][n - 1] || n + "th";
-// GOOD also gives back a little stamina, so a burst never makes the alpaca fade at the end.
-const GOOD = { burst: 0.12, t: 2.2, hp: 0.06 };
-const BAD = { burst: -0.1, t: 1.6 };
 
 const CSS = `
 .hop{position:fixed;inset:0;z-index:80;background:#0a1946a6;font-family:Lilita,sans-serif;color:#4a2f1a;user-select:none;-webkit-user-select:none;touch-action:none}
 .hop canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#8fd0f7}
+.hop.hh-play{background:#10223f;z-index:85}
 .hop-pad{position:absolute;bottom:3vh;display:flex;gap:2vw;z-index:2}
 .hop-pad.l{left:2.5vw;flex-direction:column;gap:1.5vh}.hop-pad.r{right:2.5vw}
 .hop-pad button{width:17vh;height:17vh;min-width:56px;min-height:56px;border:0;border-radius:50%;font:5.2vh Lilita,sans-serif;color:#fff;box-shadow:0 .9vh #0005;opacity:.92}
@@ -82,6 +77,10 @@ function style() {
 }
 
 // ---------- lobby ----------
+// The game ctx (st, save, sfx) set by startV2Ui, so the Race tab card can open Hurdle Hop.
+let hopCtx = null;
+export const setHopCtx = (c) => (hopCtx = c);
+export const getHopCtx = () => hopCtx;
 export function openHurdleHop(ctx) {
   const st = ctx.st;
   if (document.querySelector(".hop")) return;
@@ -102,7 +101,7 @@ export function openHurdleHop(ctx) {
       <p>The Breeders' Association practice race. Everyone starts level: your timing decides the place, not the stats.</p>
       <div class="hop-george"><img src="./img/characters/george/body-blank.webp" alt=""><span>"Beat me at the Hurdle Hop, if you can!"<br><b>Uncle George</b></span></div>
       <div class="hop-who"></div>
-      <div class="hop-how"><span>Watch for the call</span><span>Tap JUMP or DUCK in time</span><span>Good tap = burst of speed</span><span>Miss = stumble</span></div>
+      <div class="hop-how"><span>▲▼ change lane</span><span>JUMP hurdles and holes</span><span>DUCK under bars</span><span>Blue pads = boost</span></div>
       <div class="hop-row">
         <span class="hop-chip${hop.tickets ? "" : " bad"}">Hop Tickets <b>${hop.tickets} / ${HOP.ticketHold}</b></span>
         <span class="hop-chip${(st.carrots[0] || 0) >= HOP.carrots ? "" : " bad"}">Entry <b>1 ticket + ${HOP.carrots} carrots</b> (you have ${st.carrots[0] || 0})</span>
@@ -133,108 +132,30 @@ export function openHurdleHop(ctx) {
   lobby();
 }
 
-// ---------- the race: the normal race with JUMP / DUCK calls ----------
-function startRace(ctx, who) {
+// ---------- the race: the standalone Hurdle Hop track (src/hop/hurdle-hop-race.js) ----------
+// Lane switch, jump and duck; the place comes from the player's hands, not stats.
+async function startRace(ctx, who) {
   const st = ctx.st;
   st.career.who = who.id;
-  let reward = null, place = 0;
-  const live = { on: true, who, good: 0, miss: 0 };
-  ctx.hopLive = live;
-  Ns({
-    title: "Hurdle Hop",
-    ground: "Grass",
-    m: 1400,
-    once: true,
-    headline: true,
-    style: "Pace",
-    pay: (p) => {
-      place = p;
-      reward = hopReward(st, p);
-      live.result = { place: p, reward };
-      return 0;
-    },
-    win: () => ({ pct: 50, label: "Your timing" }),
-    // Start from a mid-pack run so stats do not decide it.
-    fix: (style) => {
-      const o = Rv(), found = findRaceSeed(o, style, 4);
-      o.formK = found?.formK ?? 1;
-      Gi(o);
-      return found?.seed ?? null;
-    },
-    note: (p) =>
-      p == null
-        ? { img: "./img/feature/carrot-1.webp", small: "Tap JUMP and DUCK in time", big: "Win Coach Whistles" }
-        : reward?.whistles
-          ? { img: "./img/feature/carrot-1.webp", small: reward.shoe ? "Plus a Golden Horseshoe!" : "Next training x3", big: `Coach Whistle x${reward.whistles}`, got: true }
-          : { img: "./img/feature/carrot-1.webp", small: "Top 3 wins whistles", big: "Try again" },
-  });
-  ctx.race.stand({ name: who.name, coat: who.coat, st: [...who.st], skill: null });
-  ctx.race.way = "Hurdle Hop";
-  ctx.afterRace = () => ((ctx.afterRace = null), "home");
-  ctx.go("race");
-  runCalls(ctx, live);
-}
-
-function runCalls(ctx, live) {
   style();
-  const layer = el("div", "qte");
-  const call = el("div", "qte-call"), say = el("div", "qte-say"), score = el("div", "qte-score");
-  const pad = el("div", "qte-pad");
-  const jb = el("button", "j", "JUMP"), db = el("button", "d", "DUCK");
-  pad.append(db, jb);
-  layer.append(score, call, say, pad);
-  let want = null, until = 0, next = 0, sayT = 0, started = 0, shown = false;
-  const player = () => ctx.race?.sim?.player;
-  const apply = (k) => { const p = player(); if (p) { p.burst = k.burst; p.burstT = k.t; if (k.hp) p.hp = Math.min(1, p.hp + k.hp); } };
-  const tell = (text, bad) => { say.textContent = text; say.className = "qte-say on" + (bad ? " bad" : ""); sayT = performance.now() + 700; };
-  // Calls are placed by distance (race track is 0..1200), not by clock: same number of calls at x1 or x2 speed, on fast or slow phones.
-  const gap = (d) => { const p = player(); next = (p ? p.pos : 0) + (d ?? 100 + Math.random() * 40); };
-  const clearCall = () => { want = null; call.className = "qte-call"; jb.classList.remove("want"); db.classList.remove("want"); };
-  const press = (kind) => {
-    if (!shown || !want) { if (shown) { apply(BAD); live.miss++; tell("Too early!", true); gap(60); } return; }
-    if (kind === want) { apply(GOOD); live.good++; tell(["Nice!", "Great!", "Perfect!"][live.good % 3]); try { ctx.sfx?.pick?.(); } catch {} }
-    else { apply(BAD); live.miss++; tell("Wrong one!", true); }
-    clearCall();
-    gap();
-  };
-  jb.addEventListener("pointerdown", (e) => { e.preventDefault(); press("j"); });
-  db.addEventListener("pointerdown", (e) => { e.preventDefault(); press("d"); });
-  const key = (e) => { if (e.key === " " || e.key === "ArrowUp") press("j"); else if (e.key === "ArrowDown") press("d"); };
-  addEventListener("keydown", key);
-  live.press = press;
-  const stop = () => { clearInterval(iv); removeEventListener("keydown", key); layer.remove(); document.body.classList.remove("hop-live"); };
-  const iv = setInterval(() => {
-    const state = ctx.race?.state, now = performance.now(), p = player();
-    const running = state === "run" && p && p.finishT == null && p.moved !== false;
-    if (running && !shown) { shown = true; started = now; next = 90; document.body.append(layer); document.body.classList.add("hop-live"); }
-    if (shown && !running) { layer.style.display = "none"; }
-    if (shown && running) {
-      layer.style.display = "";
-      score.textContent = `Good ${live.good} · Miss ${live.miss}`;
-      if (sayT && now > sayT) { say.className = "qte-say"; sayT = 0; }
-      if (!want && p.pos >= next && p.pos < 1120) {
-        want = Math.random() < 0.5 ? "j" : "d";
-        until = now + 1350;
-        call.className = "qte-call " + want;
-        call.innerHTML = (want === "j" ? "JUMP!" : "DUCK!") + "<u></u>";
-        (want === "j" ? jb : db).classList.add("want");
-      }
-      if (want) {
-        const left = Math.max(0, (until - now) / 1350);
-        const bar = call.querySelector("u");
-        if (bar) bar.style.width = left * 84 + "%";
-        if (now > until) { apply(BAD); live.miss++; tell("Miss!", true); clearCall(); gap(); }
-      }
-    }
-    // Race is over and the player is back on the ranch: show the rewards.
-    if (live.result && ctx.originalRoute === "home" && !["run", "result", "prep"].includes(state)) {
-      stop();
-      ctx.hopLive = null;
-      showResult(ctx, live);
-    }
-    // The player backed out before racing.
-    if (!live.result && !shown && ctx.originalRoute === "home" && state !== "prep" && now - (live.t0 ||= now) > 4000) { stop(); ctx.hopLive = null; }
-  }, 60);
+  const root = el("div", "hop hh-play");
+  document.body.append(root);
+  document.body.classList.add("hop-live");
+  ctx.hopLive = { on: true, who };
+  let res = { place: 5, hits: 0, time: 0 };
+  try {
+    res = await startHurdleHop(root, {
+      runner: { name: who.name, coat: ((who.coat - 1) % 12) + 1 },
+      assets: "./img/hop/",
+      onSound: (n) => { try { (n === "hit" ? ctx.sfx?.no : ctx.sfx?.pick)?.(); } catch {} },
+    });
+  } finally {
+    root.remove();
+    document.body.classList.remove("hop-live");
+    ctx.hopLive = null;
+  }
+  const reward = hopReward(st, res.place);
+  showResult(ctx, { result: { place: res.place, reward }, who, hits: res.hits, time: res.time });
 }
 
 // ---------- rewards ----------
@@ -246,8 +167,8 @@ function showResult(ctx, live) {
   const card = el("div", "hop-card");
   card.innerHTML = `
     <div class="hop-place">${ord(place)}</div>
-    <h2>${place === 1 ? "You beat George!" : place <= 3 ? "On the podium!" : "Good try!"}</h2>
-    <p>Good taps ${live.good} · Misses ${live.miss}</p>
+    <h2>${place === 1 ? "You won!" : place <= 3 ? "On the podium!" : "Good try!"}</h2>
+    <p>Time ${live.time}s · Hits ${live.hits}</p>
     <div class="hop-row">
       ${reward.whistles ? `<span class="hop-chip">Coach Whistle <b>x${reward.whistles}</b><br><small style="font:600 3vh Signika,sans-serif;color:#8e7a62">your next training sessions give x3 (you hold ${hop.whistles})</small></span>` : `<span class="hop-chip">No reward below 3rd. Try again!</span>`}
       ${reward.shoe ? `<span class="hop-chip">Golden Horseshoe <b>x1</b><br><small style="font:600 3vh Signika,sans-serif;color:#8e7a62">raises one stat's cap by +5</small></span>` : ""}

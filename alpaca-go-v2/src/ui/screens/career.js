@@ -286,7 +286,7 @@ export function initialize() {
                 const done = C.state === "done";
                 if (ccSel == null || ccSel > vi + 1) ccSel = done ? vi + 1 : C.i;
                 // scenery behind the screen matches the selected race's ground
-                Os[ccSel] && i.race?.s?.setSurface?.(Os[ccSel].ground);
+                if (Os[ccSel] && i.race) { i.race.surfaceHint = Os[ccSel].ground; i.race.s?.setSurface?.(Os[ccSel].ground); }
                 const have = es(s.coat, s.st);
                 const ICON = ["debut", "snow-peak", "meadow-mile", "mud-run"].map((n) => `./img/ui/course-${n}.webp`);
                 const GND = { Grass: "grass", Snow: "snow", Mud: "mud" };
@@ -452,6 +452,7 @@ export function initialize() {
                 }, 420)));
             },
             leave() {
+              i.race && (i.race.surfaceHint = null);
               ((t.guest = null), h(), r || Gi(null));
             },
           },

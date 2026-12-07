@@ -2,7 +2,7 @@
 // home buttons for the Hurdle Hop and the Medal Book, George's challenge,
 // the Medal Book page and the "new medal" pop. Art is placeholder.
 import { showDialogue } from "./dialogue.js";
-import { openHurdleHop } from "./hurdle-hop.js";
+import { openHurdleHop, setHopCtx } from "./hurdle-hop.js";
 import { MEDAL_BANDS, hopState, medalCount } from "../data/balance-v2.js";
 import { Px, Tc } from "../systems/headline-cup.js";
 
@@ -75,6 +75,7 @@ export function openMedalBook(ctx) {
 
 export function startV2Ui(ctx) {
   const st = ctx.st;
+  setHopCtx(ctx);
   document.head.append(el("style", "", CSS));
   const dock = el("div", "v2-dock");
   // Hurdle Hop is switched off for now (7 Dec): the FTUE ends at Starry + Headline Cup.

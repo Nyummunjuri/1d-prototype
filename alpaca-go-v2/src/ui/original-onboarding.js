@@ -231,7 +231,7 @@ export function createOriginalOnboarding(ctx) {
     const candidates = [...near, ...far.map((c) => [c[0], c[1], ""])];
     const blockers = [
       ...document.querySelectorAll(
-        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head,#feat .cc-card,#feat .cc-row,#feat .rc-side",
+        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head,#feat .cc-card,#feat .cc-row,#feat .rc-side,#feat .rb-grid",
       ),
     ]
       .filter(visible)
@@ -490,7 +490,7 @@ export function createOriginalOnboarding(ctx) {
         );
       else if (route === "races")
         point(
-          on("#feat .rc-row,#feat .rc-card", "Career"),
+          on("#feat .rb-card,#feat .rc-row,#feat .rc-card", "Career"),
           "Open Clover's Career.",
         );
       else back("Return to the ranch and open Clover's career goal.");
@@ -498,7 +498,7 @@ export function createOriginalOnboarding(ctx) {
       if (route === "home")
         point(on('#bar [data-to="races"]'), "Tap Race. Today's Headline Cup is open!");
       else if (route === "races")
-        point(on("#feat .rh-row,#feat .rc-row,#feat .rc-card", "Headline"), "Open the Headline Cup.");
+        point(on("#feat .rb-card,#feat .rh-row,#feat .rc-row,#feat .rc-card", "Headline"), "Open the Headline Cup.");
       else if (route === "headline")
         point(on("#feat .fx-dock", "ENTER") || on("#feat .fx-dock"), "Pick a runner, then press ENTER. Top 3 wins a medal.");
       else back("Go back to the ranch.");

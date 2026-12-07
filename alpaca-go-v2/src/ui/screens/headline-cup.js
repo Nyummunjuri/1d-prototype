@@ -112,7 +112,7 @@ export function initialize() {
               s = L.find((k) => !k.retired) ?? L[0];
             }
             // scenery behind the screen matches today's course ground
-            i.race.s?.setSurface?.(d?.ground || "Snow");
+            i.race.surfaceHint = ["Grass", "Mud", "Snow"].includes(d?.ground) ? d.ground : null;
             ((t.guest = i.race),
               i.race.stand(c(s)),
               Ae(n, "Headline Cup", {
@@ -294,6 +294,7 @@ export function initialize() {
                 }, 420))));
           },
           leave() {
+            i.race.surfaceHint = null;
             (clearInterval(l),
               (i.headlinePaint = null),
               (t.guest = null),

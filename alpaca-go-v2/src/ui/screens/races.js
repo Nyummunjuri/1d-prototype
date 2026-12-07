@@ -27,6 +27,8 @@ import {
   jp,
 } from "../../systems/career.js";
 import { OA, a0, o0, s0 } from "./care.js";
+import { HOP, hopState } from "../../data/balance-v2.js";
+import { getHopCtx, openHurdleHop } from "../hurdle-hop.js";
 var nB, jA, iB, KA, ZA, TM;
 export { nB, jA, iB, KA, ZA, TM };
 export function initialize() {
@@ -95,10 +97,8 @@ export function initialize() {
                   }),
                   cls: "rc-moodc",
                 });
-              (u.append(d, f),
-                n.append(u),
-                jo(e).length > 1 &&
-                  u.append(Qt(M("div", "rc-change", "Change"), () => b())));
+              // A3 hub (8 Dec): the who/mood side panel is gone; "Change" lives on the Career card.
+              u.append(d, f);
               let m = (y) => {
                 ((d.textContent = s.name), d.append(rn(s)));
                 let w = careerStatus(s).cup;
@@ -116,48 +116,63 @@ export function initialize() {
                       S.classList.add("fx-bump"));
               };
               m();
-              let g = M("div", "fx-panel rc-panel rh-panel"),
-                v = M("div", "rh-list");
-              (g.append(v), n.append(g));
+              let g = M("div", "rb-grid");
+              n.append(g);
+              // Race hub A3: four equal cards, Career → Headline Cup → Hurdle Hop → Championship.
               let x = () => {
-                v.replaceChildren();
-                for (let y of OA()) {
-                  let w = y.lock?.(e) ?? null,
-                    S = !w && !!y.ready?.(e),
-                    E = y.side?.(e) ?? null,
-                    _ = M("div", "rh-row" + (w ? " lock" : S ? " on" : ""));
-                  _.dataset.mode = y.id;
-                  let A = M("div", "rh-ic");
-                  A.append(
-                    w
-                      ? Dt("padlock")
-                      : Dt(y.icon, "", y.icon.startsWith("nav-") ? He : On),
+                g.replaceChildren();
+                const txt = (html) => { const t = document.createElement("div"); t.innerHTML = html || ""; return t; };
+                const modes = OA().filter((y) => ["career", "headline", "champ"].includes(y.id));
+                const byId = Object.fromEntries(modes.map((y) => [y.id, y]));
+                const hop = hopState(e), hopOpen = !!e.original?.hlMedal || !!Object.keys(e.medals || {}).length;
+                const cs = careerStatus(s), left = Math.max(0, 4 - (s?.career?.next ?? 0));
+                const cards = [
+                  byId.career && {
+                    id: "career", y: byId.career, tag: "YOUR NEXT RACE", act: "Enter",
+                    sub: `${s.name} · ${cs.cup ? cs.cup.name : "Career done"}`,
+                    status: cs.state === "done" ? "Career done" : `${left} ${left === 1 ? "cup" : "cups"} left`,
+                    change: jo(e).length > 1,
+                  },
+                  byId.headline && {
+                    id: "headline", y: byId.headline, tag: "TODAY", act: "Enter",
+                    sub: String(byId.headline.sub?.(e) || "").split(",")[0],
+                    status: txt(byId.headline.side?.(e)).querySelector("span")?.textContent || "",
+                  },
+                  {
+                    id: "hurdle", tag: "JUMP & DUCK", act: "Play",
+                    lockText: hopOpen ? null : "Opens after your first medal",
+                    sub: "Jump, duck & switch lanes",
+                    status: hop.tickets > 0 ? `1 ticket + ${HOP.carrots} carrots` : "No tickets left",
+                    open: () => openHurdleHop(getHopCtx() || i),
+                  },
+                  byId.champ && {
+                    id: "champ", art: "championship", y: byId.champ, tag: "BIG FINAL", act: "Enter",
+                    sub: byId.champ.lock?.(e) ? "Earn fame to unlock" : String(byId.champ.sub?.(e) || ""),
+                    status: txt(byId.champ.side?.(e)).textContent.trim() || "",
+                  },
+                ].filter(Boolean);
+                for (const c of cards) {
+                  const w = c.lockText ?? c.y?.lock?.(e) ?? null;
+                  const card = M("div", "rb-card" + (w ? " lock" : ""));
+                  card.dataset.mode = c.id;
+                  const m = /([\d,]+)\s*\/\s*([\d,]+)/.exec(c.status || ""), pct = m ? Math.min(100, (100 * +m[1].replace(/,/g, "")) / +m[2].replace(/,/g, "")) : null;
+                  card.innerHTML = `<div class="rb-art"><img src="./img/race-hub/${c.art || c.id}.webp" draggable="false"><span class="rb-tag">${w ? "LOCKED" : c.tag}</span></div>
+                    <div class="rb-info"><h2>${c.y?.name || "Hurdle Hop"}</h2><p class="rb-sub${c.change ? " tap" : ""}">${c.sub}${c.change ? ' <u>⇄</u>' : ""}</p></div>
+                    <div class="rb-bottom"><div class="rb-status">${w && pct != null ? '<div class="rb-meter"><i style="width:' + pct + '%"></i></div>' : ""}${w && c.id === "hurdle" ? "After the Headline Cup" : c.status}</div>
+                    ${w ? '<div class="rb-lock"><img src="./img/feature/padlock.webp" draggable="false">Locked</div>' : `<div class="fx-cta rb-cta">${c.act}</div>`}</div>`;
+                  if (c.change) Qt(card.querySelector(".rb-sub"), (ev) => { ev?.stopPropagation?.(); b(); }, !1);
+                  Qt(
+                    card,
+                    () => {
+                      if (w) {
+                        (i.toast(w), ae(10), dt.no(), card.classList.remove("no"), card.offsetWidth, card.classList.add("no"));
+                        return;
+                      }
+                      c.open ? c.open() : i.go(c.y.go);
+                    },
+                    !w,
                   );
-                  let T = M("div", "rh-what");
-                  (T.append(
-                    M("b", "", y.name),
-                    M("span", "", w || y.sub?.(e) || ""),
-                  ),
-                    _.append(A, T),
-                    E && _.append(M("div", "rh-side", E)),
-                    w || _.append(M("i", "rh-go", iB)),
-                    Qt(
-                      _,
-                      () => {
-                        if (w) {
-                          (i.toast(w),
-                            ae(10),
-                            dt.no(),
-                            _.classList.remove("no"),
-                            _.offsetWidth,
-                            _.classList.add("no"));
-                          return;
-                        }
-                        i.go(y.go);
-                      },
-                      !w,
-                    ),
-                    v.append(_));
+                  g.append(card);
                 }
               };
               x();
