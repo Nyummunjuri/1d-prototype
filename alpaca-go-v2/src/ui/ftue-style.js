@@ -5,7 +5,9 @@ s.textContent = `
 .ftue-logo{font:150px/1 Lilita,sans-serif;color:#b48cff;-webkit-text-stroke:20px #3b1f7a;paint-order:stroke fill;
   text-shadow:0 10px 0 #3b1f7a,0 18px 22px #0006;letter-spacing:.02em;transform:rotate(-3deg);margin-top:10px}
 .ftue-logo b{font-weight:400;color:#ffc234;-webkit-text-stroke-color:#8a3d06;text-shadow:0 10px 0 #8a3d06,0 18px 22px #0006}
-.d3-title-choices:not([role]){background:none;border:0;box-shadow:none;padding:0}
+/* v2 title: no logo, no dark tint (it only covered the stage, not the full screen), same cream card on both pages */
+.ftue-logo{display:none!important}
+.original-play #feat > .d3-title,.d3-play #feat > .d3-title{background:none!important;justify-content:center!important}
 #loading.gone{display:none!important}
 /* 3 · tutorial style 7: purple tooltip with a tail + spotlight ring */
 .og-copy{background:linear-gradient(#b06cff99,#7b3fe099)!important;color:#fff!important;border:0!important;border-radius:16px!important;text-shadow:0 1px 3px #2a0a66,0 0 2px #2a0a66!important;
