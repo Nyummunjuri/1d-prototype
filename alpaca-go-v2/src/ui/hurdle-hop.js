@@ -18,7 +18,8 @@ import { findRaceSeed } from "../systems/career.js";
 
 const STATS = ["Speed", "Stamina", "Power", "Guts", "Wit"];
 const ord = (n) => ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"][n - 1] || n + "th";
-const GOOD = { burst: 0.1, t: 2.2 };
+// GOOD also gives back a little stamina, so a burst never makes the alpaca fade at the end.
+const GOOD = { burst: 0.12, t: 2.2, hp: 0.06 };
 const BAD = { burst: -0.1, t: 1.6 };
 
 const CSS = `
@@ -184,15 +185,17 @@ function runCalls(ctx, live) {
   layer.append(score, call, say, pad);
   let want = null, until = 0, next = 0, sayT = 0, started = 0, shown = false;
   const player = () => ctx.race?.sim?.player;
-  const apply = (k) => { const p = player(); if (p) { p.burst = k.burst; p.burstT = k.t; } };
+  const apply = (k) => { const p = player(); if (p) { p.burst = k.burst; p.burstT = k.t; if (k.hp) p.hp = Math.min(1, p.hp + k.hp); } };
   const tell = (text, bad) => { say.textContent = text; say.className = "qte-say on" + (bad ? " bad" : ""); sayT = performance.now() + 700; };
+  // Calls are placed by distance (race track is 0..1200), not by clock: same number of calls at x1 or x2 speed, on fast or slow phones.
+  const gap = (d) => { const p = player(); next = (p ? p.pos : 0) + (d ?? 100 + Math.random() * 40); };
   const clearCall = () => { want = null; call.className = "qte-call"; jb.classList.remove("want"); db.classList.remove("want"); };
   const press = (kind) => {
-    if (!shown || !want) { if (shown) { apply(BAD); live.miss++; tell("Too early!", true); next = performance.now() + 1800; } return; }
+    if (!shown || !want) { if (shown) { apply(BAD); live.miss++; tell("Too early!", true); gap(60); } return; }
     if (kind === want) { apply(GOOD); live.good++; tell(["Nice!", "Great!", "Perfect!"][live.good % 3]); try { ctx.sfx?.pick?.(); } catch {} }
     else { apply(BAD); live.miss++; tell("Wrong one!", true); }
     clearCall();
-    next = performance.now() + 2400 + Math.random() * 1600;
+    gap();
   };
   jb.addEventListener("pointerdown", (e) => { e.preventDefault(); press("j"); });
   db.addEventListener("pointerdown", (e) => { e.preventDefault(); press("d"); });
@@ -203,13 +206,13 @@ function runCalls(ctx, live) {
   const iv = setInterval(() => {
     const state = ctx.race?.state, now = performance.now(), p = player();
     const running = state === "run" && p && p.finishT == null && p.moved !== false;
-    if (running && !shown) { shown = true; started = now; next = now + 2200; document.body.append(layer); document.body.classList.add("hop-live"); }
+    if (running && !shown) { shown = true; started = now; next = 90; document.body.append(layer); document.body.classList.add("hop-live"); }
     if (shown && !running) { layer.style.display = "none"; }
     if (shown && running) {
       layer.style.display = "";
       score.textContent = `Good ${live.good} · Miss ${live.miss}`;
       if (sayT && now > sayT) { say.className = "qte-say"; sayT = 0; }
-      if (!want && now >= next) {
+      if (!want && p.pos >= next && p.pos < 1120) {
         want = Math.random() < 0.5 ? "j" : "d";
         until = now + 1350;
         call.className = "qte-call " + want;
@@ -220,7 +223,7 @@ function runCalls(ctx, live) {
         const left = Math.max(0, (until - now) / 1350);
         const bar = call.querySelector("u");
         if (bar) bar.style.width = left * 84 + "%";
-        if (now > until) { apply(BAD); live.miss++; tell("Miss!", true); clearCall(); next = now + 2400 + Math.random() * 1600; }
+        if (now > until) { apply(BAD); live.miss++; tell("Miss!", true); clearCall(); gap(); }
       }
     }
     // Race is over and the player is back on the ranch: show the rewards.

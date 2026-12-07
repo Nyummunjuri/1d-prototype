@@ -83,6 +83,8 @@ export function startV2Ui(ctx) {
   document.body.append(dock);
   hopB.onclick = () => { st.original.hopSeen = true; openHurdleHop(ctx); };
   medB.onclick = () => openMedalBook(ctx);
+  // Only touch the DOM when a value changes (this runs twice a second).
+  const setText = (n, t) => { if (n && n.textContent !== t) n.textContent = t; };
   let busy = false;
   setInterval(() => {
     const o = st.original || {};
@@ -91,11 +93,12 @@ export function startV2Ui(ctx) {
     const raceOff = !["run", "result", "prep"].includes(ctx.race?.state);
     const ready = o.ftueGift && o.v2Intro;
     dock.classList.toggle("on", !!ready && quiet && raceOff && (route === "home" || route === "headline"));
-    hopB.style.display = route === "home" ? "" : "none";
+    const hopShow = route === "home" ? "" : "none";
+    if (hopB.style.display !== hopShow) hopB.style.display = hopShow;
     if (ready) {
       const hop = hopState(st);
-      hopB.querySelector("small").textContent = `${hop.tickets} ticket${hop.tickets === 1 ? "" : "s"} · ${hop.whistles} whistle${hop.whistles === 1 ? "" : "s"}`;
-      medB.querySelector("small").textContent = `${medalCount(st)} / 21`;
+      setText(hopB.querySelector("small"), `${hop.tickets} ticket${hop.tickets === 1 ? "" : "s"} · ${hop.whistles} whistle${hop.whistles === 1 ? "" : "s"}`);
+      setText(medB.querySelector("small"), `${medalCount(st)} / 21`);
       hopB.classList.toggle("pulse", !o.hopSeen);
     }
     // George's challenge, once, on the ranch
