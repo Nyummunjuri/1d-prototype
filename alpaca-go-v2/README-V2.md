@@ -22,7 +22,7 @@ All numbers live in `src/data/balance-v2.js`. Rule: the FTUE is scripted for fun
 
 ## After the FTUE (new in v2)
 - Rosa gives Starry + 20 carrots, the guide teaches planting (60 min), then Rosa explains the real pace.
-- **Hurdle Hop** (`src/ui/hurdle-hop.js`): George challenges the player; a home button opens it. 3-lane runner: lane up/down, JUMP, DUCK; hurdles, bars, holes, mud, boost pads, item boxes; 4 bot rivals incl. George. Entry 1 Hop Ticket + 3 carrots; tickets +1 per 4 h, hold 3; 3 runs per alpaca a day. Rewards: Coach Whistles 3 / 2 / 1 (next training x3), Golden Horseshoe for 1st (+5 cap on a chosen stat). All art is placeholder shapes.
+- **Hurdle Hop** (`src/ui/hurdle-hop.js`): George challenges the player; a home button opens it. It runs the normal race on the normal track. Every runner starts level (mid-pack seed); during the run the player gets JUMP and DUCK calls: a good tap is a burst of speed, a miss or a wrong tap slows the alpaca. Entry 1 Hop Ticket + 3 carrots; tickets +1 per 4 h, hold 3; 3 runs per alpaca a day. Rewards: Coach Whistles 3 / 2 / 1 (next training x3), Golden Horseshoe for 1st (+5 cap on a chosen stat). A custom track with real obstacles comes later.
 - **Headline Cup**: each alpaca shows a tier for today's course (Star / Sprout / Fluff / Nappy) from the bands 680/560, 480/400, 330/280; the finishing place follows the tier. First-time medals pay gems (5 / 3 / 2, +10 for a full course).
 - **Medal Book** (`src/ui/v2-ui.js`): home button; 7 courses x 3 medals, season 1.
 

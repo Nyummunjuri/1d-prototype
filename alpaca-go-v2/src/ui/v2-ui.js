@@ -87,7 +87,7 @@ export function startV2Ui(ctx) {
   setInterval(() => {
     const o = st.original || {};
     const route = ctx.originalRoute;
-    const quiet = !document.querySelector(".dlg8, .hop, .mbk, #shield.on");
+    const quiet = !document.querySelector(".dlg8, .hop, .mbk, .qte, #shield.on") && !ctx.hopLive;
     const raceOff = !["run", "result", "prep"].includes(ctx.race?.state);
     const ready = o.ftueGift && o.v2Intro;
     dock.classList.toggle("on", !!ready && quiet && raceOff && (route === "home" || route === "headline"));
