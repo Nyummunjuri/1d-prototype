@@ -413,13 +413,20 @@ export function initialize() {
     lC();
     xC();
     MC();
-    iw = (i) =>
+    // FTUE: a stylesheet that fails on a weak phone connection is retried
+    // twice (cache-busted) instead of stopping the whole game.
+    iw = (i, tries = 0) =>
       new Promise((t, e) => {
         let n = M("link");
         ((n.rel = "stylesheet"),
-          (n.href = i),
+          (n.href = tries ? i + (i.includes("?") ? "&" : "?") + "r=" + tries + Date.now() : i),
           (n.onload = t),
-          (n.onerror = () => e(new Error("could not load " + i))),
+          (n.onerror = () => {
+            n.remove();
+            tries < 2
+              ? setTimeout(() => iw(i, tries + 1).then(t, e), 600 * (tries + 1))
+              : (console.warn("could not load " + i), t());
+          }),
           document.head.append(n));
       });
   });
