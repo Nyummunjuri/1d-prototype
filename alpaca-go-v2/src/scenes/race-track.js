@@ -568,14 +568,27 @@ export function initialize() {
               },
             ),
           );
-          ((y.frustumCulled = !1), (y.renderOrder = x), this.scene.add(y), (this.pineMats = this.pineMats || []).push(y.material));
+          ((y.frustumCulled = !1), (y.renderOrder = x), this.scene.add(y));
+          return y;
         },
         h = (p) => (p() < 0.3 ? 5.4 + p() * 1.8 : 3.4 + p() * 2),
         u = (p) => 2 + Math.pow(p(), 1.9) * 30,
         d = l(860, 6e3, u, h),
         f = l(520, 6e3, u, (p) => h(p) * 0.62);
-      (c(d, t, 0.61, 0.2, 0),
-        c(f, e, 1.19, 0.2, 0),
+      this.pineMats = [c(d, t, 0.61, 0.2, 0).material, c(f, e, 1.19, 0.2, 0).material];
+      // meadow-only props (Grass / Mud courses): hidden until setMeadow swaps their art in
+      const near = (p) => 0.6 + Math.pow(p(), 1.6) * 22;
+      this.meadowProps = [
+        ["tree-round", 1, 0.2, l(320, 6e3, u, (p) => 3.6 + p() * 2.2)],
+        ["bush-pink", 1.333, 0.12, l(240, 6e3, near, (p) => 1.3 + p() * 0.7)],
+        ["bush-yellow", 1.333, 0.12, l(240, 6e3, near, (p) => 1.2 + p() * 0.6)],
+        ["haybale", 1.2, 0.08, l(110, 6e3, (p) => 1 + Math.pow(p(), 1.4) * 16, (p) => 1.05 + p() * 0.3)],
+      ].map(([file, aspect, lean, pts]) => {
+        const mesh = c(pts, t, aspect, lean, 0);
+        mesh.visible = !1;
+        return { file, mesh };
+      });
+      (
         this.buildMounds(
           n,
           a,
@@ -929,7 +942,7 @@ export function initialize() {
     async setMeadow(on) {
       this.meadowOn = on;
       if (on && !this.meadowSet) {
-        this.meadowSet = this.meadowSet || Promise.all(["./img/ranch/sky.webp", "./img/scene/tree-a.webp", "./img/scene/tree-b.webp"].map((u) => ID(u)));
+        this.meadowSet = this.meadowSet || Promise.all(["./img/scene/meadow-backdrop.webp", "./img/scene/tree-a.webp", "./img/scene/tree-b.webp", ...(this.meadowProps || []).map((m) => `./img/scene/${m.file}.webp`)].map((u) => ID(u)));
       }
       const set = on ? await this.meadowSet : this.snowSet;
       if (!set || !this.cyl || !this.snowSet || this.meadowOn !== on) return;
@@ -937,6 +950,10 @@ export function initialize() {
       sky.wrapS = this.snowSet.sky.wrapS;
       this.cyl.material.uniforms.uMap.value = sky;
       (this.pineMats || []).forEach((m, i) => (m.uniforms.uMap.value = trees[i]));
+      (this.meadowProps || []).forEach((m, i) => {
+        if (on) m.mesh.material.uniforms.uMap.value = trees[2 + i];
+        m.mesh.visible = on;
+      });
       Ug.value = on ? 1 : 0;
       if (this.fx) this.fx.tint = on ? (this.meadowDust || [0.86, 0.8, 0.62]) : null;
     }

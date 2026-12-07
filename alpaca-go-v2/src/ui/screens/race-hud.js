@@ -5,6 +5,7 @@ import { Ev, bs, co, nr } from "../../data/equipment.js";
 import { Av, _s, initRaceSimulation, uc } from "../../race/simulation.js";
 import { fc, rr } from "../../platform/image-loading.js";
 var h3,
+  courseIcon,
   FD,
   u3,
   he,
@@ -66,6 +67,15 @@ export function initialize() {
     s != null && (i.style.height = s + "px"),
     i
   );
+  // course icon for the race name pill: by course name, else by ground
+  courseIcon = (l) => {
+    const t = `${l?.title || ""} ${l?.name || ""}`;
+    if (/Debut/.test(t)) return "course-debut";
+    if (/Snow Peak/.test(t)) return "course-snow-peak";
+    if (/Meadow/.test(t)) return "course-meadow-mile";
+    if (/Mud/.test(t)) return "course-mud-run";
+    return { Snow: "course-snow-peak", Mud: "course-mud-run", Grass: "course-meadow-mile" }[l?.ground] || "course-snow-peak";
+  };
   Xa = (i, t = "") => {
     let e = he("img", t);
     return (
@@ -162,7 +172,7 @@ export function initialize() {
           (u.style.top = "56px"));
       }
       n(or(he("div", "r-info"), 22, 18, 592, 56), s).append(
-        or(Xa("mountain-icon", "r-mt"), 12, -5, 84),
+        (this.mtEl = or(Xa("course-snow-peak", "r-mt"), 12, -5, 84)),
         (this.itEl = or(he("div", "r-it", ""), 104, 11)),
         (this.rankEl = or(he("div", "r-rank", "4th"), 482, 7, 102, 42)),
       );
@@ -471,8 +481,9 @@ export function initialize() {
         c = Ev(),
         h = l.d3 ? `${l.ground} · ${l.m}m` : l === co[0] ? "1200m" : "";
       ((this.itEl.innerHTML = `${l.title}&ensp;${h}`),
+        this.mtEl && (this.mtEl.src = h3 + courseIcon(l) + ".webp"),
         a.append(
-          Xa("mountain-icon", "p-mt"),
+          Xa(courseIcon(l), "p-mt"),
           he("div", "p-t", `${l.title}&ensp;&ensp;${h}`),
         ));
       let u = he("div", "p-field");

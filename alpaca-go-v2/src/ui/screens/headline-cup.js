@@ -111,6 +111,8 @@ export function initialize() {
               let L = jM(e.herd, d);
               s = L.find((k) => !k.retired) ?? L[0];
             }
+            // scenery behind the screen matches today's course ground
+            i.race.s?.setSurface?.(d?.ground || "Snow");
             ((t.guest = i.race),
               i.race.stand(c(s)),
               Ae(n, "Headline Cup", {
