@@ -18,9 +18,9 @@ s.textContent = `
 .og-copy[data-tail=""]::after{display:none}
 .og-copy button{background:#ffffff33!important;box-shadow:none!important;border:2px solid #fff!important}
 .og-focus{outline:none!important}
-.og-spot{position:absolute;border-radius:16px;border:4px solid #9b5cf6;box-shadow:0 0 0 4000px #0a194652,0 0 18px 5px #b06cffaa;pointer-events:none;animation:ogSpot 1.2s ease-in-out infinite}
+.og-spot{position:absolute;border-radius:16px;border:4px solid #9b5cf6;box-shadow:0 0 18px 5px #b06cffaa;pointer-events:none;animation:ogSpot 1.2s ease-in-out infinite}
 .og-spot[hidden]{display:none}
-@keyframes ogSpot{50%{box-shadow:0 0 0 4000px #0a194652,0 0 30px 10px #b06cffdd}}
+@keyframes ogSpot{50%{box-shadow:0 0 30px 10px #b06cffdd}}
 /* 4 · career screen C: cup tiles + detail card */
 .fx-panel.rc-panel.cc-on{top:112px;height:620px;padding:0;background:none;border:0;box-shadow:none;overflow:visible;pointer-events:none}
 .cc-on .cg-list{display:block;height:100%;overflow:visible;padding:0;margin:0}
