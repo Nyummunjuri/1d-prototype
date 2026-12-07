@@ -66,6 +66,8 @@ export function initialize() {
         (this.size[m] = a),
         (this.grav[m] = f),
         (this.drag[m] = p),
+        // on grass and mud the white kick-up puffs read as dust, not snow (tint only touches the near-white ones)
+        this.tint && c > 0.9 && h > 0.9 && u > 0.9 && ((c *= this.tint[0]), (h *= this.tint[1]), (u *= this.tint[2])),
         (this.col[v] = c),
         (this.col[v + 1] = h),
         (this.col[v + 2] = u),

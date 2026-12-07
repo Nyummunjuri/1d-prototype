@@ -42,6 +42,7 @@ import { Yn, initAlpacaModels } from "./alpaca/model.js";
 import { Ho, du, gi, initRaceSimulation, pn } from "../race/simulation.js";
 import { U_, a3 } from "./race-portraits.js";
 var s3,
+  Ug,
   Np,
   CD,
   Up,
@@ -254,7 +255,9 @@ export function initialize() {
   float ign_(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void fadeOut(vec3 p, float a, float b){ if (smoothstep(a, b, length(p.xz - cameraPosition.xz)) > ign_(gl_FragCoord.xy)) discard; }
   // untouched snow off the course: the groomed texture only as a faint grain, so the shape of the ground does the talking
-  vec3 wildSnow(sampler2D t, vec2 p){ return vec3(0.73, 0.79, 0.95) + (texture2D(t, p / 34.0).rgb - vec3(0.565, 0.645, 0.92)) * 0.2; }`;
+  uniform float uGreen;
+  vec3 wildSnow(sampler2D t, vec2 p){ vec3 g = (texture2D(t, p / 34.0).rgb - vec3(0.565, 0.645, 0.92)); return mix(vec3(0.73, 0.79, 0.95) + g * 0.2, vec3(0.36, 0.6, 0.2) + g.bbb * 0.35, uGreen); }`;
+  Ug = { value: 0 };
   D_ =
     "varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";
   ND =
@@ -330,6 +333,7 @@ export function initialize() {
           uSnow: {
             value: e,
           },
+          uGreen: Ug,
         },
         v = new Wt(
           new Be(1400, 1400),
@@ -462,6 +466,7 @@ export function initialize() {
         o.add(L),
         this.buildSigns(r, C + 0.75),
         this.buildPines(n, s, e),
+        (this.snowSet = { sky: t, trees: [n, s] }),
         this.buildGate(),
         this.buildFinish(),
         this.buildShadows(),
@@ -563,7 +568,7 @@ export function initialize() {
               },
             ),
           );
-          ((y.frustumCulled = !1), (y.renderOrder = x), this.scene.add(y));
+          ((y.frustumCulled = !1), (y.renderOrder = x), this.scene.add(y), (this.pineMats = this.pineMats || []).push(y.material));
         },
         h = (p) => (p() < 0.3 ? 5.4 + p() * 1.8 : 3.4 + p() * 2),
         u = (p) => 2 + Math.pow(p(), 1.9) * 30,
@@ -630,6 +635,7 @@ export function initialize() {
               value: t,
             },
             uNear: e,
+            uGreen: Ug,
           },
           `
       varying vec3 vP, vN; varying float vH; uniform sampler2D uSnow; uniform float uNear; ${fu}
@@ -638,9 +644,9 @@ export function initialize() {
         if (1.0 - smoothstep(uNear - 3.0, uNear + 1.0, length(vP.xz - cameraPosition.xz)) > ign_(gl_FragCoord.xy)) discard;
         vec3 c = wildSnow(uSnow, vP.xz), L = vec3(0.35, 0.8, 0.45);
         float l = dot(normalize(vN), L) / L.y;
-        c = l < 1.0 ? c * mix(vec3(0.66, 0.74, 1.0), vec3(1.0), smoothstep(0.2, 1.0, l)) : mix(c, vec3(0.9, 0.93, 1.0), smoothstep(1.0, 1.36, l));
+        c = l < 1.0 ? c * mix(mix(vec3(0.66, 0.74, 1.0), vec3(0.62, 0.74, 0.5), uGreen), vec3(1.0), smoothstep(0.2, 1.0, l)) : mix(c, mix(vec3(0.9, 0.93, 1.0), vec3(0.52, 0.78, 0.3), uGreen), smoothstep(1.0, 1.36, l));
         // the crown catches the most light; the foot has no height, so it stays the field
-        c = mix(c, max(c, vec3(0.86, 0.9, 0.99)), smoothstep(0.3, 0.95, vH));
+        c = mix(c, max(c, mix(vec3(0.86, 0.9, 0.99), vec3(0.46, 0.72, 0.27), uGreen)), smoothstep(0.3, 0.95, vH));
         gl_FragColor = vec4(invGrade(min(c, vec3(0.9))), 1.0);
       }`,
           `
@@ -819,8 +825,10 @@ export function initialize() {
           depthWrite: !1,
           vertexShader:
             "varying vec2 vU; void main(){ vU = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+          uniforms: { uGreen: Ug },
+          // blue shadow on snow, warm brown on grass and mud
           fragmentShader:
-            "varying vec2 vU; void main(){ float d = dot(vU, vU); float k = 1.0 - smoothstep(0.0, 1.0, d); gl_FragColor = vec4(0.13, 0.2, 0.62, 0.86 * k * k); }",
+            "varying vec2 vU; uniform float uGreen; void main(){ float d = dot(vU, vU); float k = 1.0 - smoothstep(0.0, 1.0, d); gl_FragColor = vec4(mix(vec3(0.13, 0.2, 0.62), vec3(0.2, 0.14, 0.06), uGreen), mix(0.86, 0.6, uGreen) * k * k); }",
         });
       ((this.shadows = new Ws(t, e, 9)),
         (this.shadows.frustumCulled = !1),
@@ -909,11 +917,28 @@ export function initialize() {
           _E(e.a),
           Jg(e.a));
     }
+    // Grass and Mud courses run through a green meadow: ranch sky backdrop, green ground and banks, leafy trees.
     setSurface(ground) {
+      this.meadowDust = ground === "Mud" ? [0.6, 0.44, 0.3] : [0.86, 0.8, 0.62];
+      this.setMeadow(ground !== "Snow");
       if (!this.groundU) return;
       const tint = ground === "Mud" ? [0.47, 0.29, 0.15] : [0.38, 0.55, 0.26];
       this.groundU.uSurface.value.set(...tint);
       this.groundU.uSurfaceMix.value = ground === "Snow" ? 0 : 1;
+    }
+    async setMeadow(on) {
+      this.meadowOn = on;
+      if (on && !this.meadowSet) {
+        this.meadowSet = this.meadowSet || Promise.all(["./img/ranch/sky.webp", "./img/scene/tree-a.webp", "./img/scene/tree-b.webp"].map((u) => ID(u)));
+      }
+      const set = on ? await this.meadowSet : this.snowSet;
+      if (!set || !this.cyl || !this.snowSet || this.meadowOn !== on) return;
+      const [sky, ...trees] = Array.isArray(set) ? set : [set.sky, ...set.trees];
+      sky.wrapS = this.snowSet.sky.wrapS;
+      this.cyl.material.uniforms.uMap.value = sky;
+      (this.pineMats || []).forEach((m, i) => (m.uniforms.uMap.value = trees[i]));
+      Ug.value = on ? 1 : 0;
+      if (this.fx) this.fx.tint = on ? (this.meadowDust || [0.86, 0.8, 0.62]) : null;
     }
     place(t, e) {
       let n = new Yt(),

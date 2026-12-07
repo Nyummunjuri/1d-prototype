@@ -567,7 +567,7 @@ export function initialize() {
         this.say(
           nr().d3
             ? `And they are off! ${nr().title}`
-            : "And they are off at Snow Peak!",
+            : nr().ground === "Snow" || !nr().ground ? "And they are off at Snow Peak!" : "And they are off!",
         ),
         (this.sayUntil = 2.4),
         (this.nextCom = 3.2),
