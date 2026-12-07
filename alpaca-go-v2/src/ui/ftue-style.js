@@ -59,6 +59,8 @@ s.textContent = `
 .cc-thumb{width:416px;height:298px;flex:none;border-radius:24px;background:url(./img/ftue/course-grass.webp) center/cover;box-shadow:inset 0 0 0 5px #fff;position:relative;overflow:hidden}
 .cc-thumb.mud{background-image:url(./img/ftue/course-mud.webp)}.cc-thumb.snow{background-image:url(./img/ftue/course-snow.webp)}
 .cc-thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.cc-dist{position:absolute;left:52%;top:46%;transform:translate(-50%,-50%) rotate(-12deg);display:flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border-radius:20px;background:#ffffffa6;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:inset 0 0 0 2px #ffffffd0,0 3px 8px #2d3f7a33;font:24px/1 Lilita,sans-serif;color:#2d3f7a;white-space:nowrap}
+.cc-dist img{width:28px;height:28px}
 .cc-info{flex:1;min-width:0}
 .cc-top{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .cc-name{font:46px/52px Lilita;color:#2d3f7a}

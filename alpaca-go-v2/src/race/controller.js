@@ -388,7 +388,8 @@ export function initialize() {
       ((this.card = !0), Gi(t), this.ready(), this.applyFocus());
     }
     ready() {
-      this.s.setSurface?.(nr().d3 ? nr().ground : "Snow");
+      // v2: every race with a known ground (Grass / Mud / Snow) shows it; the Mud Run was on snow.
+      this.s.setSurface?.(["Grass", "Mud", "Snow"].includes(nr().ground) ? nr().ground : "Snow");
       ((this.sim = new RaceSimulation(this.style)),
         this.rebind(),
         (this.state = "prep"),

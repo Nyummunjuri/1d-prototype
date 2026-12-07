@@ -355,8 +355,8 @@ export function createOriginalOnboarding(ctx) {
         );
       else
         point(
-          on("#race .p-style"),
-          "Choose a running style, then press START.",
+          on("#race .p-style", "Late") || on("#race .p-style"),
+          "Each style changes the odds. Late suits the Mud Run!",
         );
       return;
     }

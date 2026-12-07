@@ -344,7 +344,7 @@ export function initialize() {
                     won = s.career.next > ccSel,
                     g = GND[B.ground];
                   const top = `<div class="cc-top"><b class="cc-name">${B.name}</b><i class="cc-gnd ${g}">${B.ground}</i><i class="cc-gnd d">${B.m} m</i></div>`;
-                  const thumb = `<div class="cc-thumb ${g}"><svg viewBox="0 0 420 300"><path d="M60 230 C 30 140, 130 60, 220 70 S 400 110, 370 200 S 190 270, 60 230" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/><path d="M60 230 C 30 140, 130 60, 220 70 S 400 110, 370 200 S 190 270, 60 230" fill="none" stroke="#6a4522" stroke-width="7" stroke-dasharray="14 10"/><circle cx="60" cy="230" r="15" fill="#e02f3f" stroke="#fff" stroke-width="5"/></svg></div>`;
+                  const thumb = `<div class="cc-thumb ${g}"><span class="cc-dist">${img("./img/feature/team-flag.webp")}${B.m.toLocaleString("en-US")} m</span></div>`; // course art has the track in it; a clear bubble in the infield shows the distance
                   if (won) {
                     const q = Jv(s, ccSel),
                       pl = q?.place || 1,

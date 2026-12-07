@@ -164,8 +164,10 @@ function createCareerRace(i, t, e) {
     pay: (s) => n.prize[s - 1] ?? 0,
     win: (s) => {
       // FTUE: Clover's Mud Run is a scripted win, so the odds say so too.
+      // The style still matters on screen (Late = the course's style = 100%), so the
+      // player learns that the style changes the odds; the result stays a scripted win.
       if (globalThis.__ALPACA_FTUE && i?.name === "Clover" && t === 3)
-        return { pct: 100, label: "Win" };
+        return { pct: { Late: 100, Pace: 75, End: 65, Front: 45 }[s] ?? 100, label: "Win" };
       let r = Q3(i, t, s);
       return r.sure
         ? {
@@ -186,6 +188,8 @@ function createCareerRace(i, t, e) {
     },
     after: (s) => recordCareerResult(i, t, s),
     note(s) {
+      // FTUE Mud Run: the win box already says it all; no second badge.
+      if (s == null && globalThis.__ALPACA_FTUE && i?.name === "Clover" && t === 3) return null;
       if (s == null) {
         let a = careerStatus(i);
         return a.ready
