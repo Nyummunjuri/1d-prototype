@@ -323,7 +323,9 @@ void sightCut(){
             },
             uCut: this.cut,
             uFloor: {
-              value: r.name === "dark" ? 0.75 : r.name === "bark" ? 0.5 : 0.1,
+              // v2: brown wood (the water trough) also gets a 0.5 floor, like bark: its black light-map
+              // spots shimmered in close-ups.
+              value: r.name === "dark" ? 0.75 : r.name === "bark" || r.name === "wood-brown" ? 0.5 : 0.1,
             },
             uTime: this.time,
           },
