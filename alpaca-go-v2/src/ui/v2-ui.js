@@ -104,9 +104,9 @@ export function startV2Ui(ctx) {
       o.hopIntro = true;
       showDialogue(
         [
-          { who: "george", face: "closed", text: "So this is Rosa's new neighbour. You think that fluffball is quick?" },
-          { who: "george", face: "open", text: "Then come to the Association's <b>Hurdle Hop</b> and beat me. If you can!" },
-          { who: "rosa", face: "smile", text: "Go on! You steer Starry yourself there. Win and you get <b>Coach Whistles</b>: they make training three times stronger." },
+          { who: "george", face: "closed", text: "Think that fluffball is quick?" },
+          { who: "george", face: "open", text: "Beat me at the <b>Hurdle Hop</b>!" },
+          { who: "rosa", face: "smile", text: "Win <b>Coach Whistles</b> there: training x3!" },
         ],
         () => (busy = false),
       );

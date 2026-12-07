@@ -26,15 +26,14 @@ export function startFtueGift(ctx) {
       busy = true;
       setTimeout(() => {
         let grade = "";
-        try { retireAlpaca(st, c); grade = c.grade ? ` Her final Grade is ${c.grade}.` : ""; } catch { c.retired = true; }
+        try { retireAlpaca(st, c); grade = c.grade ? ` Grade ${c.grade}!` : ""; } catch { c.retired = true; }
         st.original.ftueRetired = true;
         save();
         showDialogue(
           [
-            { who: "rosa", face: "smile", text: "Clover did it! Four cups out of four, and she beat <b>George</b> in the mud!" },
-            { who: "george", face: "closed", text: "Hmph. Beginner's luck. Next time my alpacas will leave yours in the dust." },
-            { who: "rosa", face: "open", text: `Don't mind him.${grade} Clover retires today: she still gives wool, trains the young ones, and can be a mother.` },
-            { who: "rosa", face: "smile", text: "First, let's <b>shear</b> her lovely wool!" },
+            { who: "rosa", face: "smile", text: "Clover did it! She beat <b>George</b>!" },
+            { who: "george", face: "closed", text: "Hmph. Beginner's luck." },
+            { who: "rosa", face: "open", text: `Clover retires today.${grade} Let's <b>shear</b> her wool!` },
           ],
           () => (busy = false),
         );
@@ -45,9 +44,8 @@ export function startFtueGift(ctx) {
       busy = true;
       showDialogue(
         [
-          { who: "rosa", face: "smile", text: "Lovely wool! Clover will be a wonderful mother one day." },
-          { who: "rosa", face: "open", text: "And I have a gift for you: meet <b>Starry</b>, a young racer from my farm." },
-          { who: "rosa", face: "smile", text: "Here are <b>20 carrots</b> to get her started. Train her well, and together you'll grow a champion line!" },
+          { who: "rosa", face: "smile", text: "Lovely wool! A gift for you: meet <b>Starry</b>." },
+          { who: "rosa", face: "open", text: "And <b>20 carrots</b>. Train her well!" },
         ],
         () => {
           if (!st.herd.some((a) => a.id === "starry"))
@@ -72,10 +70,9 @@ export function startFtueGift(ctx) {
       save();
       showDialogue(
         [
-          { who: "rosa", face: "smile", text: "Well planted! From now on the ranch runs at its real pace: carrots take <b>one hour</b> to grow." },
-          { who: "rosa", face: "open", text: "Feed Starry your 20 carrots and train her. Each session takes <b>1:48</b>, so you can do other things meanwhile." },
-          { who: "george", face: "closed", text: "Train all you like. My runners will be waiting for you at the <b>Headline Cup</b>." },
-          { who: "rosa", face: "smile", text: "Starry's first career race is the <b>Debut</b>. One cup a day, and a new one opens every morning at 7. Good luck!" },
+          { who: "rosa", face: "smile", text: "From now on, carrots take <b>1 hour</b> to grow." },
+          { who: "rosa", face: "open", text: "Training takes <b>1:48</b>. Feed Starry and train!" },
+          { who: "george", face: "closed", text: "See you at the <b>Headline Cup</b>." },
         ],
         () => (busy = false),
       );

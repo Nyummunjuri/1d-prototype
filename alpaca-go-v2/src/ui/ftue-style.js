@@ -17,7 +17,7 @@ s.textContent = `
 .og-copy[data-tail="left"]::after{right:100%;top:var(--ty);margin-top:-11px;border-right-color:#9452ef;border-left:0}
 .og-copy[data-tail=""]::after{display:none}
 .og-copy button{background:#ffffff33!important;box-shadow:none!important;border:2px solid #fff!important}
-.og-focus{outline:none!important}
+.og-focus.og-focus,.og-guide .og-focus,.og-world-target.og-world-target{outline:none!important;box-shadow:none!important}
 .og-spot{position:absolute;border-radius:16px;border:4px solid #9b5cf6;box-shadow:0 0 18px 5px #b06cffaa;pointer-events:none;animation:ogSpot 1.2s ease-in-out infinite}
 .og-spot[hidden]{display:none}
 @keyframes ogSpot{50%{box-shadow:0 0 30px 10px #b06cffdd}}
