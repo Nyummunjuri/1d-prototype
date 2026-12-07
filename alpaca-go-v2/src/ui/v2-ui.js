@@ -32,11 +32,8 @@ const CSS = `
 .today .mbk-hd i{background:#f5a51c;color:#fff}
 .mbk-card p{margin:.6vh 0 0;font:600 2.9vh/1.2 Signika,sans-serif;color:#8e7a62}.mbk-card p b{color:#2d3f7a}
 .mbk-row{display:flex;justify-content:space-around;margin-top:1.6vh}
-.mbk-md{width:11vh;height:11vh;border-radius:50%;font:5vh/11vh Lilita,sans-serif;color:#fff;text-align:center;text-shadow:0 .3vh #0005}
-.mbk-md.p1{background:radial-gradient(circle at 35% 30%,#fff7c2,#ffcf3a 45%,#d98f0c);box-shadow:inset 0 0 0 .8vh #ffe37a}
-.mbk-md.p2{background:radial-gradient(circle at 35% 30%,#fff,#dfe6ef 45%,#9aa7ba);box-shadow:inset 0 0 0 .8vh #f2f5fa}
-.mbk-md.p3{background:radial-gradient(circle at 35% 30%,#ffe0c4,#e99a5c 45%,#a9592a);box-shadow:inset 0 0 0 .8vh #f6c39a}
-.mbk-md.no{background:#f4efe4;box-shadow:inset 0 0 0 .5vh #e2d8c4;color:#d8ccb4;text-shadow:none}
+.mbk-md{width:11vh;height:11vh;position:relative;background:center/contain no-repeat;filter:drop-shadow(0 .4vh .3vh #0003)}
+.mbk-md.no{filter:grayscale(1) brightness(1.15) opacity(.28)}
 .mbk-need{margin-top:1vh;font:600 2.5vh/1.3 Signika,sans-serif;color:#a99c88;text-align:center}
 .mbk-grand{border-radius:4vh;padding:2vh 2.4vh;background:linear-gradient(#5f4bb6,#3a2c86);color:#fff;box-shadow:0 1.4vh 3vh #0a194659,inset 0 0 0 .7vh #8f7be0}
 .mbk-grand b{font-weight:400;font-size:4.4vh}.mbk-grand p{color:#d9d0ff}
@@ -50,6 +47,9 @@ const CSS = `
 `;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
+// Medal art: img/medals/<course-slug>-<1|2|3>.webp (gold, silver, bronze). Not yet won = faded grey.
+const medalArt = (i, p) => `./img/medals/${(Px[i]?.name || "").toLowerCase().replace(/[^a-z]+/g, "-")}-${p}.webp`;
+
 export function openMedalBook(ctx) {
   if (document.querySelector(".mbk")) return;
   const st = ctx.st, book = st.medals || {}, today = Px.indexOf(Tc());
@@ -62,7 +62,7 @@ export function openMedalBook(ctx) {
     const card = el("div", "mbk-card" + (i === today ? " today" : ""));
     card.innerHTML = `<div class="mbk-hd"><b>${c.name}</b><i>${i === today ? "TODAY" : DAYS[i]}</i></div>
       <p>${c.ground} ${c.m} m · <b>${c.keys.map(([s]) => STATS[s]).join(", ")}</b></p>
-      <div class="mbk-row">${[1, 2, 3].map((p) => `<div class="mbk-md ${row[p] ? "p" + p : "no"}">${p}</div>`).join("")}</div>
+      <div class="mbk-row">${[1, 2, 3].map((p) => `<div class="mbk-md ${row[p] ? "p" + p : "no"}" data-p="${p}" style="background-image:url(${medalArt(i, p)})"></div>`).join("")}</div>
       <div class="mbk-need">${[1, 2, 3].map((p) => MEDAL_BANDS[p].join(" / ")).join(" · ")}</div>`;
     grid.append(card);
   });
@@ -118,7 +118,7 @@ export function startV2Ui(ctx) {
     const news = st.medalNews;
     if (news && quiet && raceOff && !document.querySelector(".v2-news")) {
       st.medalNews = null;
-      const pop = el("div", "v2-news", `<div class="mbk-md p${news.place}" style="width:9vh;height:9vh;line-height:9vh;font-size:4.4vh">${news.place}</div>New medal! ${Px[news.courseIndex]?.name || ""} · +${news.gems} gems`);
+      const pop = el("div", "v2-news", `<div class="mbk-md p${news.place}" style="width:9vh;height:9vh;background-image:url(${medalArt(news.courseIndex, news.place)})"></div>New medal! ${Px[news.courseIndex]?.name || ""} · +${news.gems} gems`);
       document.body.append(pop);
       setTimeout(() => pop.remove(), 3800);
     }
