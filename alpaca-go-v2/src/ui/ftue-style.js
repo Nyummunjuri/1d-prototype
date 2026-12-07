@@ -8,13 +8,13 @@ s.textContent = `
 .d3-title-choices:not([role]){background:none;border:0;box-shadow:none;padding:0}
 #loading.gone{display:none!important}
 /* 3 · tutorial style 7: purple tooltip with a tail + spotlight ring */
-.og-copy{background:linear-gradient(#b06cff,#7b3fe0)!important;color:#fff!important;border:0!important;border-radius:16px!important;
-  font:700 15px/1.25 Signika,sans-serif!important;padding:9px 14px!important;box-shadow:0 5px 14px #3a1a7a66!important}
+.og-copy{background:linear-gradient(#b06cff99,#7b3fe099)!important;color:#fff!important;border:0!important;border-radius:16px!important;text-shadow:0 1px 3px #2a0a66,0 0 2px #2a0a66!important;
+  font:700 15px/1.25 Signika,sans-serif!important;padding:9px 14px!important;box-shadow:none!important}
 .og-copy::after{content:"";position:absolute;width:0;height:0;border:11px solid transparent}
-.og-copy[data-tail="down"]::after{top:100%;left:var(--tx);margin-left:-11px;border-top-color:#7b3fe0;border-bottom:0}
-.og-copy[data-tail="up"]::after{bottom:100%;left:var(--tx);margin-left:-11px;border-bottom-color:#b06cff;border-top:0}
-.og-copy[data-tail="right"]::after{left:100%;top:var(--ty);margin-top:-11px;border-left-color:#9452ef;border-right:0}
-.og-copy[data-tail="left"]::after{right:100%;top:var(--ty);margin-top:-11px;border-right-color:#9452ef;border-left:0}
+.og-copy[data-tail="down"]::after{top:100%;left:var(--tx);margin-left:-11px;border-top-color:#7b3fe099;border-bottom:0}
+.og-copy[data-tail="up"]::after{bottom:100%;left:var(--tx);margin-left:-11px;border-bottom-color:#b06cff99;border-top:0}
+.og-copy[data-tail="right"]::after{left:100%;top:var(--ty);margin-top:-11px;border-left-color:#9452ef99;border-right:0}
+.og-copy[data-tail="left"]::after{right:100%;top:var(--ty);margin-top:-11px;border-right-color:#9452ef99;border-left:0}
 .og-copy[data-tail=""]::after{display:none}
 .og-copy button{background:#ffffff33!important;box-shadow:none!important;border:2px solid #fff!important}
 .og-focus.og-focus,.og-guide .og-focus,.og-world-target.og-world-target{outline:none!important;box-shadow:none!important}
