@@ -2,6 +2,7 @@
 
 Small playable game prototypes, one folder per game. Each game has its own `index.html`; Picky Farm v5 loads its modular source from `src/`.
 
+- `alpaca-go-v2/` — Alpaca Go v2: the FTUE build plus the 7 Dec 2026 balance, the Hurdle Hop mini-game, Headline tiers and the Medal Book (placeholder art). New work happens here
 - `alpaca-go-ftue/` — Alpaca Go FTUE (first part): veteran Clover → train Power → Mud Run win → retire → shearing → Rosa gives Starry. Built on Alpaca Go 0.9.3; the full game stays in `d3-alpaca-go/`
 - `zoo-tram-v2/` — Zoo Tram v2 (3D, v2.7.0): Three.js tram kitchen with prep phase, 4 trays, Monday–Sunday week, LiveOps events (Chef Rat, school trip, Zoo Race, Keeper Goals), food boxes and shared costumes
 - `zoo-tram/` — Zoo Tram: cook on a tram that rotates between enclosures and feed the animals; grill, chop, blend, poop cleanup, upgrades and automation, new zones and herds

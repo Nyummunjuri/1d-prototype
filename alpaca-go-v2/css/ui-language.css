@@ -1,0 +1,265 @@
+/* Semantic colours: reward green, action blue, spend gold. Original art/tokens. */
+.d3-play .d3-button[data-intent="action"],
+.d3-play .d3-button[data-intent="claim"],
+.d3-play .d3-button[data-intent="purchase"] {
+  min-height: max(96px, var(--d3-tap, 96px));
+}
+.d3-play .d3-button[data-intent="action"],
+.d3-play #race .r-prep .p-start {
+  background: var(--c-tab);
+  color: white;
+  border-color: white;
+  box-shadow:
+    0 5px 0 var(--c-tab-edge),
+    0 7px 12px #203e6b40;
+  text-shadow: 0 2px 1px #155193;
+  -webkit-text-stroke: 0;
+}
+.d3-play .d3-button[data-intent="claim"] {
+  background: linear-gradient(var(--c-go-lite), #28b506);
+  color: white;
+  border-color: #f4ffdc;
+  text-shadow: 0 2px 1px #23670c;
+  box-shadow:
+    0 5px 0 var(--c-go-edge),
+    0 7px 12px #203e6b40;
+}
+.d3-play .d3-button[data-intent="purchase"] {
+  background: linear-gradient(#ffe584, #ffbc31);
+  color: #613807;
+  border-color: #fff5ce;
+  box-shadow:
+    0 5px 0 var(--c-gold-edge),
+    0 7px 12px #203e6b40;
+}
+.d3-play .d3-button:disabled {
+  background: var(--c-disabled);
+  border-color: #eeeae2;
+  color: #746d60;
+  text-shadow: none;
+  box-shadow: 0 3px 0 var(--c-disabled-edge);
+  opacity: 1;
+  filter: none;
+  cursor: default;
+}
+.d3-play .d3-button:disabled img {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+.d3-play .d3-button[data-intent]:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: 0 1px 0 #9c9a94;
+}
+.d3-play .d3-button:focus-visible {
+  outline: 5px solid var(--c-gold);
+  outline-offset: 4px;
+}
+.d3-play .d3-world-action,
+.d3-play .d3-world-plot,
+.d3-play .d3-world-place {
+  color: var(--c-ink);
+  cursor: pointer;
+  appearance: none;
+  pointer-events: auto;
+}
+.d3-play .d3-world-action {
+  min-height: 0;
+  background: #ffe88816;
+  border: 5px dashed #ffeb94;
+  border-radius: 50%;
+  box-shadow: 0 0 24px #ffde7555;
+}
+.d3-play .d3-world-plot,
+.d3-play .d3-world-place {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.d3-play .d3-world-action:active {
+  background: #ffe88830;
+}
+.d3-play .d3-practice-exit {
+  position: absolute;
+  left: 24px;
+  bottom: 26px;
+  min-height: var(--d3-tap);
+  font-size: 26px;
+  z-index: 18;
+}
+.d3-play .d3-world-plot:disabled {
+  background: transparent;
+  opacity: 1;
+  cursor: default;
+}
+.d3-play #race .r-prep .p-back,
+.d3-play #race .r-result .p-back {
+  display: none;
+}
+/* Reserve the same close target on short phones without dropping native choices. */
+.d3-play #race .r-prep .p-row {
+  top: max(106px, calc(var(--d3-race-tap, 104px) + 8px));
+  gap: 8px;
+}
+.d3-play #race > .d3-race-close {
+  position: absolute;
+  right: 32px;
+  top: 4px;
+  z-index: 75;
+  width: max(96px, var(--d3-race-tap));
+  height: max(96px, var(--d3-race-tap));
+  min-width: 0;
+  min-height: 0;
+  font: 62px/1 Lilita;
+}
+.d3-play #race .d3-race-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: #122039aa;
+  pointer-events: auto;
+}
+.d3-play #race .d3-focus-target {
+  z-index: 42;
+  outline: 5px solid var(--c-gold);
+  outline-offset: 6px;
+}
+.d3-play #race .d3-focus-detail {
+  outline: 4px solid var(--c-gold);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+.d3-play #race .p-stat.d3-required-stat i {
+  background: linear-gradient(#ffe584, #ffbc31);
+  color: #613807;
+}
+.d3-play #race .p-stat.d3-required-stat svg {
+  fill: #613807;
+}
+.d3-play #race .d3-race-lesson {
+  position: absolute;
+  left: 48px;
+  top: 180px;
+  right: auto;
+  bottom: auto;
+  width: 600px;
+  box-sizing: border-box;
+  padding: 22px 26px;
+  border-radius: 28px;
+  border: 4px solid white;
+  background: var(--c-panel);
+  color: var(--c-ink);
+  box-shadow: var(--sh-panel);
+  z-index: 60;
+  pointer-events: auto;
+}
+.d3-play #race .d3-race-lesson strong {
+  font: 36px/1.1 Lilita;
+  color: var(--c-ink-cool);
+}
+.d3-play #race .d3-race-lesson p {
+  font: 29px/1.25 Signika;
+  margin: 12px 0 18px;
+}
+.d3-play #race[data-race-lesson="2"] .d3-race-lesson {
+  top: 330px;
+}
+.d3-play #race .d3-race-lesson .d3-button {
+  font: 32px/1.1 Lilita;
+  min-height: var(--d3-race-tap, 104px);
+  padding: 12px 28px;
+  border-radius: 50px;
+}
+.d3-play #race .d3-guide {
+  z-index: 65;
+}
+.d3-reward-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  font-family: Lilita;
+}
+.d3-flying-coin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #70451a66);
+}
+.d3-money-change {
+  position: absolute;
+  font: 32px/1 Lilita;
+  color: #f2ab11;
+  -webkit-text-stroke: 4px white;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #6e421a;
+  transform: translate(-50%, -50%);
+  animation: d3-money-pop 0.3s ease-out;
+}
+.d3-money-change.spend {
+  color: #b34d20;
+}
+.d3-reward-wallet {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: #fffdf4;
+  border: 2px solid white;
+  border-radius: 25px;
+  box-shadow: 0 3px 8px #1b355a55;
+  color: #6a4522;
+  font-size: 22px;
+}
+.d3-reward-wallet img {
+  position: static;
+  width: 28px;
+  height: 28px;
+}
+.d3-reward-notice {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  max-width: 55vw;
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: 2px solid #fff;
+  box-shadow:
+    0 3px 0 #dc971b,
+    0 6px 12px #3c280a40;
+  background: linear-gradient(#fff8d8, #ffe58e);
+  text-align: center;
+  color: #6a4522;
+  animation: d3-money-pop 0.3s ease-out;
+}
+.d3-reward-notice strong {
+  display: block;
+  font-size: 21px;
+}
+.d3-reward-notice span {
+  display: block;
+  font: 16px/1.2 Signika;
+}
+@keyframes d3-money-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d3-money-change,
+  .d3-reward-notice {
+    animation: none;
+  }
+  .d3-flying-coin {
+    display: none;
+  }
+}

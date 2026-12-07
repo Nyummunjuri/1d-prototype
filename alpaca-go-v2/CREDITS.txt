@@ -1,0 +1,51 @@
+Alpaca Go! sound credits
+
+Crowd (cut and mixed into a loop)
+  "WWS FootballAustriavs.Sweden" by Work With Sounds / Torsten Nilsson
+  https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg
+  Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Home music
+  "Upbeat City" from Ultimate Game Music Collection by John Leonard French
+  Used under the pack licence, not free to reuse.
+
+Race music (cut and looped)
+  William Tell Overture, Gioachino Rossini, transcribed by Wenzel Sedlak,
+  performed by the United States Marine Corps Band, director Timothy Foley
+  https://commons.wikimedia.org/wiki/File:Gioachino_Rossini,_William_Tell_Overture_(military_band_version,_2000).ogg
+  Public domain
+
+Bugle call
+  "First Call" by Sgt. Codie Lynn Williams, U.S. Marine Corps
+  https://commons.wikimedia.org/wiki/File:First_Call.ogg
+  Public domain
+
+Applause
+  "Applause i" by thore
+  https://commons.wikimedia.org/wiki/File:Applause_i.ogg
+  Public domain
+
+Hooves (cut and looped)
+  "Six Horses Galloping By" by Bruno Auzet, Freesound Community
+  https://commons.wikimedia.org/wiki/File:Six_Horses_Galloping_By.ogg
+  CC0
+
+Commentary voice
+  Generated with Chatterbox and Qwen3, no real caller was recorded.
+
+Ranch sounds: carrot crunches, gulp, alpaca hum, water splash, hand in the fleece,
+scissors, wool puff, carrot pulled from the soil, seed sown (audio/feel.mp3)
+  Generated on our own machine with Stable Audio 3 (Stability AI) through
+  audio-studio-mcp; no recording of anyone else was used.
+  Licence: Stability AI Community License (free for commercial use under
+  US$1M total annual revenue).
+  Prompts and seeds: tools/feel_src/*.wav.json; cut by tools/make_feel_audio.py
+
+Button press (audio/click.wav)
+  Click (14) from the "Interface And Item Sounds" pack, as our Bug World plays it.
+  Used under the pack licence, not free to reuse. Pack author not recorded on this machine.
+
+Interface sounds: window open and close, hearts, no (audio/feel.mp3)
+  Special & Powerup (43, first 190 ms), Pop (5), Buzz Error (6) from the same pack,
+  the same cues our Bug World and Loot & Sail use.
+  Used under the pack licence, not free to reuse. Pack author not recorded on this machine.

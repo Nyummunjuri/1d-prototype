@@ -1,0 +1,74 @@
+{
+  "resources": [
+    {
+      "path": "models/alpaca.glb",
+      "bytes": 1585120,
+      "editor": "3D/source tools; outside Asset Studio v2"
+    },
+    {
+      "path": "models/alpaca_lite.glb",
+      "bytes": 368524,
+      "editor": "3D/source tools; outside Asset Studio v2"
+    },
+    {
+      "path": "models/alpaca_lod.glb",
+      "bytes": 1077324,
+      "editor": "3D/source tools; outside Asset Studio v2"
+    },
+    {
+      "path": "models/fleece.json",
+      "bytes": 4105,
+      "editor": "3D/source tools; outside Asset Studio v2"
+    },
+    {
+      "path": "models/ranch-head.json",
+      "bytes": 1243,
+      "editor": "3D/source tools; outside Asset Studio v2"
+    },
+    {
+      "path": "models/ranch-mesh.glb",
+      "bytes": 1409520,
+      "editor": "3D/source tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/beds.mp3",
+      "bytes": 408181,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/click.wav",
+      "bytes": 42360,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/cues.mp3",
+      "bytes": 205679,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/feel.mp3",
+      "bytes": 173078,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/race.mp3",
+      "bytes": 1345035,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/ranch.mp3",
+      "bytes": 418838,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/vo.json",
+      "bytes": 9377,
+      "editor": "Audio tools; outside Asset Studio v2"
+    },
+    {
+      "path": "audio/vo.mp3",
+      "bytes": 2945444,
+      "editor": "Audio tools; outside Asset Studio v2"
+    }
+  ]
+}
