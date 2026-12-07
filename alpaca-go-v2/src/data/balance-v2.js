@@ -3,6 +3,7 @@
 // fast, generous values so the first minutes stay snappy.
 let bound = null;
 export const bindBalanceState = (state) => (bound = state);
+export const boundState = () => bound;
 export const inFtue = (state = bound) =>
   !!(state?.original && !state.original.ftueGift);
 

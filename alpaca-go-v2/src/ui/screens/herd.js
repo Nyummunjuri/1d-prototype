@@ -1,5 +1,28 @@
 // ui/screens/herd — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
+import { gradeOf, STAT_NAMES5 } from "../stat-cell.js";
+// gold cell + pink need line + label under the bar (shared stat language)
+function paintNeed(cell, head, need) {
+  if (!cell) return;
+  const v = +cell.dataset.v || 0, cap = +cell.dataset.cap || 500;
+  const bar = cell.querySelector(".sc-bar");
+  let tick = bar?.querySelector("s"), lab = cell.querySelector(".sc-l");
+  if (!lab) { lab = document.createElement("span"); lab.className = "sc-l ah-l"; cell.append(lab); }
+  cell.classList.toggle("key", need != null);
+  head?.classList.toggle("key", need != null);
+  cell.classList.toggle("met", need != null && v >= need);
+  if (need != null) {
+    if (bar && !tick) { tick = document.createElement("s"); bar.append(tick); }
+    if (tick) tick.style.left = Math.min(100, (100 * need) / cap) + "%";
+    lab.className = "sc-l ah-l need";
+    lab.textContent = (v >= need ? "✓ " : "") + "need " + need;
+  } else {
+    tick?.remove();
+    lab.className = "sc-l ah-l";
+    lab.textContent = "/ " + cap;
+  }
+}
+import { statCap } from "../../data/balance-v2.js";
 import { oe } from "../../platform/bundle-helpers.js";
 import { Be, P, Ue, Wt, ue } from "../../vendor/three-runtime.js";
 import { Rs, un } from "../../scenes/postprocessing.js";
@@ -712,8 +735,11 @@ export function initialize() {
                   pt.append(X),
                   (Ut.innerHTML = `<span>${Zv(Z) || `${Z.name} ran all four cups: ready to retire`}</span>`),
                   tt.replaceChildren(),
-                  (tt.style.display = ht.needs ? "" : "none"),
-                  ht.needs)
+                  // v2 stat language: race needs live on the stat row (gold cell + pink need line), not as a text line
+                  (tt.style.display = "none"),
+                  (Nt.needs = new Map((ht.needs || []).map((l) => [STAT_NAMES5.indexOf(l.name), l.want]))),
+                  Et.forEach((c, i) => paintNeed(c, D.children[i], Nt.needs.get(i))),
+                  !1)
                 ) {
                   tt.append(M("b", "ah-nl", `${ht.cup.name} needs`));
                   for (let lt of ht.needs)
@@ -860,8 +886,16 @@ export function initialize() {
                   Rt(),
                   bt(ht),
                   Et.forEach((Ht, mt) => {
-                    let Bt = Va(xt[mt]),
+                    // v2 stat language: grade from % of this alpaca's cap, thin bar to the cap
+                    let Bt = gradeOf(xt[mt], statCap(ht, mt)),
                       jt = Ht.firstChild;
+                    {
+                      let br = Ht.querySelector(".sc-bar") || (Ht.append(Object.assign(document.createElement("span"), { className: "sc-bar ah-bar", innerHTML: "<u></u>" })), Ht.querySelector(".sc-bar"));
+                      br.firstChild.style.width = Math.min(100, (100 * xt[mt]) / statCap(ht, mt)) + "%";
+                      Ht.dataset.v = xt[mt];
+                      Ht.dataset.cap = statCap(ht, mt);
+                      paintNeed(Ht, D.children[mt], Nt.needs?.get(mt));
+                    }
                     (jt.textContent !== Bt &&
                       ((jt.textContent = Bt),
                       (jt.dataset.g = Bt),

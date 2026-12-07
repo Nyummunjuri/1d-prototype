@@ -157,6 +157,7 @@ function createCareerRace(i, t, e) {
   return {
     title: n.title || n.name,
     ground: n.ground,
+    need: n.need,
     m: n.m,
     career: !0,
     once: !0,

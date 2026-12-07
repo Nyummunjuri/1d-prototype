@@ -40,7 +40,7 @@ s.textContent = `
 .cc-tile.won.sel{box-shadow:0 6px #d9c9a6,0 0 0 6px #2b92ea,0 0 18px 4px #5fc8ff99}
 .cc-tile.ret.sel{box-shadow:0 6px #a8245a,0 0 0 6px #fff,0 0 18px 6px #ff9cc4}
 .cc-em{width:104px;height:104px;margin:6px auto 0;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -6px #0001,0 4px 8px #0003}
-.cc-em img{width:74px;height:74px;object-fit:contain}.cc-em img[src*=course-]{width:96px;height:64px}.cc-badge img[src*=course-]{width:42px;height:30px}
+.cc-em img{width:74px;height:74px;object-fit:contain}.cc-sc{margin:4px 0 6px}.cc-sc .sc-h{height:34px;font-size:20px;line-height:34px}.cc-sc .sc-h img{height:22px}.cc-sc .sc-v{height:44px;font-size:32px}.cc-sc .sc-g{width:28px;height:28px;font-size:19px;line-height:28px}.cc-em img[src*=course-]{width:96px;height:64px}.cc-badge img[src*=course-]{width:42px;height:30px}
 .cc-tile.won .cc-em{background:radial-gradient(#fff8d8,#ffe9a8)}
 .cc-tile.won .cc-em img{width:92px;height:92px}
 .cc-em.p2 img,.cc-res .p2 img{filter:grayscale(1) brightness(1.2)}

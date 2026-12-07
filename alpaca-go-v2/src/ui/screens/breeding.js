@@ -1,3 +1,5 @@
+import { gradeOf } from "../stat-cell.js";
+import { statCap } from "../../data/balance-v2.js";
 import { foalStars } from "../../data/balance-v2.js";
 // ui/screens/breeding — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
@@ -1165,7 +1167,7 @@ export function initialize() {
                     dt.tick?.(1);
                   }),
                     xt(Kt + 0.6 + mt * 0.07, () => {
-                      ((Ht.textContent = Va(I.st[mt])),
+                      ((Ht.textContent = gradeOf(I.st[mt], statCap(I, mt))), (Ht.dataset.g = Ht.textContent), Ht.classList.add("sc-gb"),
                         Ht.classList.add("fx-bump"),
                         dt.pick?.());
                     }));

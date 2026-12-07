@@ -1,5 +1,6 @@
 // ui/screens/headline-cup — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
+import { STAT_NAMES5 } from "../stat-cell.js";
 import { oe } from "../../platform/bundle-helpers.js";
 import { dn, dt } from "../../audio/engine.js";
 import {
@@ -112,7 +113,7 @@ export function initialize() {
               s = L.find((k) => !k.retired) ?? L[0];
             }
             // scenery behind the screen matches today's course ground
-            i.race.surfaceHint = ["Grass", "Mud", "Snow"].includes(d?.ground) ? d.ground : null;
+            i.race.surfaceHint = ["Grass", "Mud", "Snow"].includes(d?.ground) ? { ground: d.ground, course: d.name } : null;
             ((t.guest = i.race),
               i.race.stand(c(s)),
               Ae(n, "Headline Cup", {
@@ -154,7 +155,7 @@ export function initialize() {
                   H = B
                     ? `<small>First top 3:</small><span>${Fx}<b>${pe(m0)}</b>${nC}</span>`
                     : `<small>${s.retired ? "Retired runners:" : "Big prize won today"}</small><span><em>Top 3</em>${Fx}<b>${Ou}</b></span>`;
-                y.innerHTML = `<div class="hl-day">Today</div><div class="hl-what"><b>${L.name}</b><span>${L.ground} ${L.m}m</span><small>Key stats: ${jR(L)}</small></div><div class="hl-prize${B ? "" : " small"}">${H}</div><div class="hl-left${k ? "" : " out"}">${k ? `<b>${k}</b>${k === 1 ? "entry" : "entries"} left` : `New race in<b>${kx()}</b>`}</div>`;
+                y.innerHTML = `<div class="hl-day">Today</div><div class="hl-what"><b>${L.name}</b><span>${L.ground} ${L.m}m</span><small class="hl-keys">${L.keys.map(([k, v]) => `<i class="sc-chip"><img src="./img/feature/stat-${STAT_NAMES5[k].toLowerCase()}.webp">${STAT_NAMES5[k]} ${v}</i>`).join("")}</small></div><div class="hl-prize${B ? "" : " small"}">${H}</div><div class="hl-left${k ? "" : " out"}">${k ? `<b>${k}</b>${k === 1 ? "entry" : "entries"} left` : `New race in<b>${kx()}</b>`}</div>`;
               },
               E = new Map(),
               _ = () => {
@@ -204,6 +205,7 @@ export function initialize() {
                   Ns({
                     title: H.name,
                     ground: H.ground,
+                    keys: H.keys,
                     m: H.m,
                     once: !0,
                     headline: !0,

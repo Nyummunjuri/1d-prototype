@@ -1,5 +1,7 @@
 // ui/screens/race-hud — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
+import { statRowHTML, capsOf } from "../stat-cell.js";
+import { boundState } from "../../data/balance-v2.js";
 import { ae, dn, dt } from "../../audio/engine.js";
 import { Ev, bs, co, nr } from "../../data/equipment.js";
 import { Av, _s, initRaceSimulation, uc } from "../../race/simulation.js";
@@ -529,11 +531,13 @@ export function initialize() {
             E && Vo(g, "bump"));
         };
       v(e);
-      let x = he("div", "p-stats"),
+      let x = he("div", "p-stats sc-row"),
         b = t.player;
-      UD.forEach(([S, E], _) =>
-        x.appendChild(he("div", "p-stat", `<i>${E}${S}</i><b>${b.st[_]}</b>`)),
-      );
+      {
+        // shared stat cell (stat-cell.js): grade from % of cap, bar to cap, pink need line for the race's key stats
+        const al = boundState()?.herd?.find((a) => a.name === b.name);
+        x.innerHTML = statRowHTML(b.st, al ? capsOf(al) : [500, 500, 500, 500, 500], { cellCls: "p-stat", needs: l.need || l.keys || [] });
+      }
       let y = he("div", "p-back tap", "Back"),
         w = he("div", "p-start tap", "START");
       if (

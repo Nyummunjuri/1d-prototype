@@ -12,6 +12,7 @@ import {
   statCap,
 } from "../data/balance-v2.js";
 import { startHurdleHop } from "../hop/hurdle-hop-race.js";
+import { statCellHTML } from "./stat-cell.js";
 
 const STATS = ["Speed", "Stamina", "Power", "Guts", "Wit"];
 const ord = (n) => ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"][n - 1] || n + "th";
@@ -46,6 +47,7 @@ const CSS = `
 .hop-place{font-size:15vh;line-height:1;color:#f5a51c;-webkit-text-stroke:1vh #fff;paint-order:stroke fill}
 .hop-stat{padding:1.6vh 2.4vh;border:0;border-radius:3vh;background:linear-gradient(#ffd34d,#f5a51c);color:#fff;font:4vh Lilita,sans-serif;box-shadow:0 .8vh #c9790d}
 .hop-stat.max{background:#cfc6b6;box-shadow:0 .8vh #a99c88}
+.hop-shoes{margin:1.6vh auto 0;max-width:150vh}.hop-shoe-cell{cursor:pointer}.hop-shoe-cell:active{transform:translateY(.4vh)}.hop-shoe-cell.max{opacity:.5;pointer-events:none}.hop-shoes .sc-h{height:5vh;font-size:2.8vh;line-height:5vh}.hop-shoes .sc-h img{height:3vh}.hop-shoes .sc-v{height:6.4vh;font-size:4.4vh}.hop-shoes .sc-v em.cap{font-size:2.8vh}.hop-shoes .sc-l{font-size:2.2vh;line-height:2.6vh}.hop-shoes .sc-bar{height:1.2vh;margin:0 1.4vh}
 .hop-george{display:flex;align-items:center;justify-content:center;gap:2vh}
 .hop-george img{width:13vh;height:13vh;object-fit:cover;object-position:top;border-radius:50%;background:#dfeaff;box-shadow:0 0 0 .6vh #fff,0 0 0 1.1vh #3fa91e}
 .hop-george span{padding:1.4vh 2.4vh;border-radius:3vh;background:#eaf7e4;font:600 3.8vh Signika,sans-serif;color:#2c7d14;text-align:left}
@@ -180,10 +182,11 @@ function showResult(ctx, live) {
     shoeBox.innerHTML = "";
     if (hopState(st).shoes <= 0) return;
     shoeBox.append(el("p", "", `Use a Golden Horseshoe on ${who.name}: pick a stat (cap now → after)`));
-    const row = el("div", "hop-row");
+    // shared stat cell (stat-cell.js) in "cap" mode: the big number is the cap, the label shows the current value
+    const row = el("div", "sc-row hop-shoes");
     STATS.forEach((name, i) => {
-      const full = (who.shoes?.[i] || 0) >= 10;
-      const b = el("button", "hop-stat" + (full ? " max" : ""), `${name}<br>${statCap(who, i)} → ${full ? "MAX" : statCap(who, i) + 5}`);
+      const full = (who.shoes?.[i] || 0) >= 10, cap = statCap(who, i);
+      const b = el("div", "hop-shoe-cell" + (full ? " max" : ""), statCellHTML(i, who.st?.[i] ?? 0, cap, { mode: "cap", capTo: full ? null : cap + 5 }));
       b.onclick = () => { if (useHorseshoe(st, who, i)) { save(); renderShoe(); } };
       row.append(b);
     });

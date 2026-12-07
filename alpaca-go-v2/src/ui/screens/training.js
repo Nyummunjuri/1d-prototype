@@ -1,3 +1,5 @@
+import { gradeOf } from "../stat-cell.js";
+import { statCap } from "../../data/balance-v2.js";
 import { trainMainGain, trainSideGain } from "../../data/balance-v2.js";
 import {
   TRAINING_DURATION_MS,
@@ -708,14 +710,19 @@ export function initialize() {
                 st.append(G, O, $),
                 z.append(it, et, st),
                 L.append(z));
+              // v2 stat language: grade from % of this alpaca's cap, thin bar to the cap
+              const capOf = () => statCap(C, q), bar = M("div", "sc-bar tr-bar");
+              (bar.append(M("u")), z.append(bar));
               let W = (Y) => {
-                let j = Va(Y);
+                let j = gradeOf(Y, capOf());
                 (G.textContent !== j && (G.textContent = j), (G.dataset.g = j));
+                bar.firstChild.style.width = Math.min(100, (100 * Y) / capOf()) + "%";
               };
               return (
                 W(k[q]),
                 fn(O, k[q]),
                 {
+                  cap: capOf,
                   c: z,
                   g: G,
                   v: O,
@@ -1090,7 +1097,7 @@ export function initialize() {
             q.cells.forEach((z, G) => {
               if (!k[G]) return;
               let O = z.val + k[G],
-                $ = Va(O) !== Va(z.val);
+                $ = gradeOf(O, z.cap()) !== gradeOf(z.val, z.cap());
               c(
                 () => {
                   (dt.pick(),

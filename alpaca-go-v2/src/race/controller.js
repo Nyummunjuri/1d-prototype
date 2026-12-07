@@ -390,7 +390,8 @@ export function initialize() {
     ready() {
       // v2: every race with a known ground (Grass / Mud / Snow) shows it; the Mud Run was on snow.
       // Career / Headline screens set surfaceHint so the scenery behind them matches the selected course.
-      this.s.setSurface?.(this.surfaceHint || (["Grass", "Mud", "Snow"].includes(nr().ground) ? nr().ground : "Snow"));
+      const hint = this.surfaceHint, r = nr();
+      this.s.setSurface?.(hint?.ground || (["Grass", "Mud", "Snow"].includes(r.ground) ? r.ground : "Snow"), hint ? hint.course : r.title || r.name);
       ((this.sim = new RaceSimulation(this.style)),
         this.rebind(),
         (this.state = "prep"),

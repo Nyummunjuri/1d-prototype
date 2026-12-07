@@ -43,6 +43,8 @@ import { Ho, du, gi, initRaceSimulation, pn } from "../race/simulation.js";
 import { U_, a3 } from "./race-portraits.js";
 var s3,
   Ug,
+  COURSE_ART,
+  courseKey,
   Np,
   CD,
   Up,
@@ -258,6 +260,12 @@ export function initialize() {
   uniform float uGreen;
   vec3 wildSnow(sampler2D t, vec2 p){ vec3 g = (texture2D(t, p / 34.0).rgb - vec3(0.565, 0.645, 0.92)); return mix(vec3(0.73, 0.79, 0.95) + g * 0.2, vec3(0.36, 0.6, 0.2) + g.bbb * 0.35, uGreen); }`;
   Ug = { value: 0 };
+  // courses with their own backdrop + prop in img/scene/course/
+  COURSE_ART = new Set(["debut", "mud-run", "bluebell-dash", "river-bend-mile", "clover-dash", "pebble-hill", "lantern-loop", "primrose-sprint", "icicle-mile"]);
+  courseKey = (n) => {
+    const k = String(n || "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+    return k === "debut-race" ? "debut" : k;
+  };
   D_ =
     "varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";
   ND =
@@ -588,6 +596,9 @@ export function initialize() {
         mesh.visible = !1;
         return { file, mesh };
       });
+      // one signature prop per course (img/scene/course/<course>-prop.webp), swapped in by setSurface
+      this.courseProp = c(l(200, 6e3, near, (p) => 1.5 + p() * 0.9), t, 1, 0.12, 0);
+      this.courseProp.visible = !1;
       (
         this.buildMounds(
           n,
@@ -931,31 +942,46 @@ export function initialize() {
           Jg(e.a));
     }
     // Grass and Mud courses run through a green meadow: ranch sky backdrop, green ground and banks, leafy trees.
-    setSurface(ground) {
+    // ground: Grass / Mud / Snow. course: e.g. "Clover Dash" (own backdrop + signature prop when art exists).
+    setSurface(ground, course) {
       this.meadowDust = ground === "Mud" ? [0.6, 0.44, 0.3] : [0.86, 0.8, 0.62];
-      this.setMeadow(ground !== "Snow");
+      this.setScene(ground !== "Snow", courseKey(course));
       if (!this.groundU) return;
       const tint = ground === "Mud" ? [0.47, 0.29, 0.15] : [0.38, 0.55, 0.26];
       this.groundU.uSurface.value.set(...tint);
       this.groundU.uSurfaceMix.value = ground === "Snow" ? 0 : 1;
     }
-    async setMeadow(on) {
-      this.meadowOn = on;
-      if (on && !this.meadowSet) {
-        this.meadowSet = this.meadowSet || Promise.all(["./img/scene/meadow-backdrop.webp", "./img/scene/tree-a.webp", "./img/scene/tree-b.webp", ...(this.meadowProps || []).map((m) => `./img/scene/${m.file}.webp`)].map((u) => ID(u)));
-      }
-      const set = on ? await this.meadowSet : this.snowSet;
-      if (!set || !this.cyl || !this.snowSet || this.meadowOn !== on) return;
-      const [sky, ...trees] = Array.isArray(set) ? set : [set.sky, ...set.trees];
-      sky.wrapS = this.snowSet.sky.wrapS;
-      this.cyl.material.uniforms.uMap.value = sky;
-      (this.pineMats || []).forEach((m, i) => (m.uniforms.uMap.value = trees[i]));
+    tex(url) {
+      const m = (this.texCache ||= new Map());
+      if (!m.has(url)) m.set(url, ID(url).catch(() => null));
+      return m.get(url);
+    }
+    async setScene(meadow, course) {
+      const want = (this.sceneWant = `${meadow}|${course || ""}`);
+      if (!this.cyl || !this.snowSet) return;
+      const own = course && COURSE_ART.has(course) ? `./img/scene/course/${course}` : null;
+      const [sky, treeA, treeB, prop, ...props] = await Promise.all([
+        own ? this.tex(`${own}-backdrop.webp`) : meadow ? this.tex("./img/scene/meadow-backdrop.webp") : this.snowSet.sky,
+        meadow ? this.tex("./img/scene/tree-a.webp") : this.snowSet.trees[0],
+        meadow ? this.tex("./img/scene/tree-b.webp") : this.snowSet.trees[1],
+        own ? this.tex(`${own}-prop.webp`) : null,
+        ...(meadow ? (this.meadowProps || []).map((m) => this.tex(`./img/scene/${m.file}.webp`)) : []),
+      ]);
+      if (this.sceneWant !== want) return;
+      const bg = sky || this.snowSet.sky;
+      bg.wrapS = this.snowSet.sky.wrapS;
+      this.cyl.material.uniforms.uMap.value = bg;
+      [treeA, treeB].forEach((t, i) => t && this.pineMats?.[i] && (this.pineMats[i].uniforms.uMap.value = t));
       (this.meadowProps || []).forEach((m, i) => {
-        if (on) m.mesh.material.uniforms.uMap.value = trees[2 + i];
-        m.mesh.visible = on;
+        if (meadow && props[i]) m.mesh.material.uniforms.uMap.value = props[i];
+        m.mesh.visible = meadow && !!props[i];
       });
-      Ug.value = on ? 1 : 0;
-      if (this.fx) this.fx.tint = on ? (this.meadowDust || [0.86, 0.8, 0.62]) : null;
+      if (this.courseProp) {
+        if (prop) this.courseProp.material.uniforms.uMap.value = prop;
+        this.courseProp.visible = !!prop;
+      }
+      Ug.value = meadow ? 1 : 0;
+      if (this.fx) this.fx.tint = meadow ? (this.meadowDust || [0.86, 0.8, 0.62]) : null;
     }
     place(t, e) {
       let n = new Yt(),

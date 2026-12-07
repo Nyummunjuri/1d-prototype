@@ -1,5 +1,6 @@
 // ui/screens/career — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
+import { statRowHTML, capsOf } from "../stat-cell.js";
 import { oe } from "../../platform/bundle-helpers.js";
 import { dn, dt } from "../../audio/engine.js";
 import {
@@ -286,7 +287,7 @@ export function initialize() {
                 const done = C.state === "done";
                 if (ccSel == null || ccSel > vi + 1) ccSel = done ? vi + 1 : C.i;
                 // scenery behind the screen matches the selected race's ground
-                if (Os[ccSel] && i.race) { i.race.surfaceHint = Os[ccSel].ground; i.race.s?.setSurface?.(Os[ccSel].ground); }
+                if (Os[ccSel] && i.race) { const o = Os[ccSel]; i.race.surfaceHint = { ground: o.ground, course: o.name }; i.race.s?.setSurface?.(o.ground, o.name); }
                 const have = es(s.coat, s.st);
                 const ICON = ["debut", "snow-peak", "meadow-mile", "mud-run"].map((n) => `./img/ui/course-${n}.webp`);
                 const GND = { Grass: "grass", Snow: "snow", Mud: "mud" };
@@ -348,12 +349,8 @@ export function initialize() {
                       days = q?.at ? Math.max(0, Math.round((Date.now() - q.at) / 864e5)) : 0;
                     card.innerHTML = `${thumb}<div class="cc-info">${top}<div class="cc-res"><span class="p${pl}">${cup}</span><div><b>${Qv(pl)}</b><em>${s.name} · ${days ? days + (days > 1 ? " days ago" : " day ago") : "today"}</em></div></div><div class="cc-ln"><span>Prize</span><span>${img(He + "coin.webp")} ${pe(B.prize[pl - 1] ?? 0)}</span></div></div>`;
                   } else {
-                    const needs = B.need
-                      .map(([k, want]) => {
-                        const h2 = have[k], max = want * 1.15, ok = h2 >= want;
-                        return `<div class="cc-need${ok ? "" : " bad"}">${img("./img/feature/stat-" + STAT_NAMES[k].toLowerCase() + ".webp")}<span>${STAT_NAMES[k]}</span><div class="bar"><i style="width:${Math.min(100, (h2 / max) * 100).toFixed(0)}%"></i><u style="left:${((want / max) * 100).toFixed(0)}%"></u></div><span class="v">${h2}/${want} ${ok ? '<i class="ok">✓</i>' : "−" + (want - h2)}</span></div>`;
-                      })
-                      .join("");
+                    // shared stat cell (stat-cell.js): all 5 stats, the race's needs in gold with a pink need line
+                    const needs = `<div class="sc-row cc-sc">${statRowHTML(have, capsOf(s), { needs: B.need, dimOthers: true })}</div>`;
                     const isCur = ccSel === C.i;
                     const note = !isCur
                       ? "Unlocks after the races before it."
