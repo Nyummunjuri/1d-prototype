@@ -1,0 +1,179 @@
+/* Original-mode teaching and labels; native panel art and controls are retained. */
+.original-play .skp-skill.unavailable {
+  filter: grayscale(1);
+  opacity: 0.55;
+  cursor: default;
+}
+.original-play .cp-rail {
+  height: 228px;
+}
+.original-play .cp-owned {
+  top: 76px;
+  left: 12px;
+  padding: 0 8px;
+  font: 400 24px/28px Lilita;
+  white-space: nowrap;
+}
+.original-play .cp-owned-value {
+  font-weight: inherit;
+}
+.original-play .cp-owned-value.up {
+  color: #2b9a23;
+}
+.original-play .cp-time {
+  top: 76px;
+  left: auto;
+  right: 12px;
+  gap: 4px;
+  font-size: 24px;
+  line-height: 28px;
+}
+.original-play .cp-time svg {
+  width: 22px;
+  height: 26px;
+}
+.original-play .cp-cost {
+  position: absolute;
+  left: 12px;
+  right: 8px;
+  top: 106px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #a0660a;
+  font: 600 24px/28px Signika;
+  white-space: nowrap;
+}
+.original-play .cp-cost img {
+  width: 24px;
+  height: 24px;
+}
+.original-play .cp-gives {
+  top: 136px;
+  line-height: 28px;
+}
+.original-play .cp-card.lock .cp-cost {
+  color: #8d8984;
+}
+.original-play .cp-card.lock .cp-cost img {
+  filter: grayscale(1);
+}
+.original-play [data-og-locked] {
+  opacity: 0.35;
+  filter: grayscale(0.8);
+}
+.original-play .home [data-og-locked] {
+  visibility: hidden;
+}
+.og-guide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 70;
+}
+.og-guide[hidden],
+.og-world-target[hidden],
+.og-glove[hidden],
+.og-copy button[hidden] {
+  display: none;
+}
+.og-glove {
+  position: absolute;
+  width: 49px;
+  height: 59px;
+  filter: drop-shadow(0 3px 2px #26344b55);
+  animation: og-tap 1.2s ease-in-out infinite;
+}
+.og-glove.above {
+  rotate: 100deg;
+}
+.og-glove svg {
+  width: 100%;
+  height: 100%;
+}
+.og-focus {
+  outline: 3px solid #ffcf44 !important;
+  outline-offset: 4px;
+}
+.og-copy {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 2px solid white;
+  border-radius: 18px;
+  background: #fffaf0f5;
+  color: #694b2e;
+  font: 600 14px/1.2 Signika;
+  box-shadow:
+    0 3px 0 #d6cfc1,
+    0 4px 9px #382b2630;
+  pointer-events: none;
+}
+.og-copy button {
+  flex-shrink: 0;
+  min-height: 38px;
+  border: 2px solid white;
+  border-radius: 18px;
+  padding: 5px 10px;
+  background: #459bf2;
+  color: white;
+  font: 16px Lilita;
+  box-shadow: 0 2px 0 #246cc0;
+  pointer-events: auto;
+}
+.og-world-target {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  z-index: 45;
+  pointer-events: auto;
+}
+@keyframes og-tap {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(6px) scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .og-glove {
+    animation: none;
+  }
+}
+.original-play #feat > .d3-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30px 24px 56px;
+  box-sizing: border-box;
+  background: linear-gradient(#18432020, transparent 50%, #17471755);
+  pointer-events: auto;
+}
+.original-play .d3-title-choices button {
+  font: 42px/1.1 Lilita;
+  min-height: max(112px, var(--d3-tap));
+  padding: 18px 24px;
+  border: 4px solid white;
+  border-radius: 60px;
+  color: #735030;
+  background: var(--c-panel);
+  box-shadow: 0 6px 0 #d6cfc1;
+  cursor: pointer;
+}
+.original-play .d3-title-choices button[data-intent="action"] {
+  color: white;
+  background: linear-gradient(#5bb8ff, #287de7);
+  box-shadow: 0 6px 0 #2158b4;
+}

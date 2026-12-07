@@ -1,0 +1,20 @@
+{
+  "coverage": "Declared slots checked in source; other dynamic usages may exist. No runtime binding is changed by this file.",
+  "feature_carrot_1": [
+    {"slot":"feed.basic.icon","source":"src/ui/screens/feeding.js","kind":"image"},
+    {"slot":"farm.basic.icon","source":"src/ui/screens/farm.js","kind":"image"},
+    {"slot":"ftue.feed.icon","source":"src/ui/screens/journey.js","kind":"image"},
+    {"slot":"journey.training_and_food.icon","source":"src/ui/screens/journey.js","kind":"image"},
+    {"slot":"ranch.food.icon","source":"src/ui/ranch-hub.js","kind":"image"},
+    {"slot":"missions.harvest.icon","source":"src/ui/screens/missions.js","kind":"image"},
+    {"slot":"skills.food.icon","source":"src/ui/screens/skills.js","kind":"image"},
+    {"slot":"upgrade.pantry.icon","source":"src/data/progression.js","kind":"image"},
+    {"slot":"catalog.basic.icon","source":"src/data/catalog.js","kind":"image"}
+  ],
+  "item_carrot_juice": [
+    {"slot":"care.treat.icon","source":"src/ui/screens/care.js","kind":"image"},
+    {"slot":"care.treat.prop","source":"src/ui/screens/care.js","kind":"image"},
+    {"slot":"journey.care.treat.icon","source":"src/ui/screens/journey.js","kind":"image"},
+    {"slot":"journey.care.treat.prop","source":"src/ui/companion-feedback.js","kind":"image"}
+  ]
+}

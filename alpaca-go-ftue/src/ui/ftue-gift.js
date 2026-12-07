@@ -1,0 +1,85 @@
+import { createStarry } from "../state/ftue-player.js";
+import { retireAlpaca } from "../systems/breeding-rank.js";
+
+// FTUE beats 3–4 (agreed 6 Dec 2026):
+//  - after the Mud Run win Clover retires right away (Rosa congratulates);
+//  - the existing guide then teaches shearing on retired Clover;
+//  - after the first shear Rosa gives the gift alpaca, Starry.
+// Polls the state so it works whichever screen is open.
+export function startFtueGift(ctx) {
+  globalThis.__ALPACA_FTUE = true;
+  const st = ctx.st;
+  let busy = false;
+  const clover = () => st.herd.find((a) => a.id === "clover" || a.name === "Clover");
+  const save = () => { try { ctx.original?.save(true); } catch {} };
+  setInterval(() => {
+    if (busy || document.querySelector(".ftue-pop")) return;
+    const c = clover();
+    if (!c) return;
+    const raceOff = !["run", "result"].includes(ctx.race?.state) && ctx.originalRoute !== "race";
+    if (!c.retired && (c.career?.next ?? 0) > 3 && raceOff) {
+      busy = true;
+      setTimeout(() => {
+        let grade = "";
+        try { retireAlpaca(st, c); grade = c.grade ? ` Final Grade ${c.grade}.` : ""; } catch { c.retired = true; }
+        st.original.ftueRetired = true;
+        save();
+        pop(
+          "Clover is a champion!",
+          `Four cups out of four, and she beat George in the mud!${grade} Clover retires today. She stays on your ranch: she gives wool, trains with the young ones, and can be a mother.`,
+          "./img/feature/head-2.webp",
+          "Next: shear Clover's wool",
+          () => (busy = false),
+        );
+      }, 800);
+      return;
+    }
+    if (c.retired && st.original.lessons?.shorn && !st.original.ftueGift) {
+      busy = true;
+      pop(
+        "A gift from Rosa",
+        "Lovely wool! I have a gift for you: meet Starry, a young racer from my farm. Train her, and one day breed a champion line.",
+        "./img/feature/head-4.webp",
+        "Welcome, Starry!",
+        () => {
+          if (!st.herd.some((a) => a.id === "starry"))
+            st.herd.push(createStarry(ctx.now ? ctx.now() : Date.now()));
+          st.original.ftueGift = true;
+          save();
+          busy = false;
+        },
+      );
+    }
+  }, 1000);
+
+  function pop(title, text, img, label, done) {
+    const wrap = document.createElement("div");
+    wrap.className = "ftue-pop";
+    wrap.innerHTML = `
+      <div class="ftue-card">
+        <div class="ftue-rosa">Rosa</div>
+        <h2></h2><p></p>
+        <img alt="">
+        <button type="button"></button>
+      </div>
+      <style>
+      .ftue-pop{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:#0a1946a6;pointer-events:auto;font-family:Lilita,sans-serif}
+      .ftue-card{position:relative;width:min(560px,86vw);max-height:92vh;overflow:auto;padding:16px 26px 16px;border-radius:28px;background:linear-gradient(#fff,#fbf6ec);box-shadow:0 14px 34px #0a194680;text-align:center;color:#4a2f1a}
+      .ftue-card h2{margin:2px 0 6px;font-weight:400;font-size:clamp(22px,6vh,32px);color:#2d3f7a}
+      .ftue-card p{margin:4px 0;font:600 clamp(14px,4.2vh,18px)/1.25 Signika,sans-serif}
+      .ftue-card h2,.ftue-card p{padding:0 46px}
+      .ftue-card img{width:clamp(56px,18vh,110px);height:clamp(56px,18vh,110px);border-radius:50%;margin:10px auto;display:block;box-shadow:0 0 0 5px #fff,0 0 0 9px #ffb61e}
+      .ftue-card button{margin-top:2px;padding:10px 28px;border:0;border-radius:40px;background:linear-gradient(#ff9cc4,#ef4b8e);color:#fff;font:clamp(18px,5.5vh,26px) Lilita,sans-serif;box-shadow:0 5px #a8245a;cursor:pointer}
+      .ftue-rosa{position:absolute;left:10px;top:10px;width:56px;height:56px;border-radius:50%;border:3px dashed #ef4b8e;background:#fff;display:flex;align-items:center;justify-content:center;color:#ef4b8e;font-size:14px}
+      </style>`;
+    wrap.querySelector("h2").textContent = title;
+    wrap.querySelector("p").textContent = text;
+    wrap.querySelector("img").src = img;
+    wrap.querySelector("button").textContent = label;
+    document.body.append(wrap);
+    wrap.querySelector("button").addEventListener("click", () => {
+      wrap.remove();
+      done();
+    });
+  }
+}

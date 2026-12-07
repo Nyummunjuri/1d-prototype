@@ -1,0 +1,127 @@
+.d3-play #feat > .d3-camera-input {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.d3-play #feat[data-mode="details"] > .d3-camera-input,
+.d3-play #feat[data-mode="tools"] > .d3-camera-input {
+  pointer-events: none;
+}
+.d3-play #feat > .d3-world-marker {
+  position: absolute;
+  z-index: 4;
+  min-height: 0;
+  padding: 5px;
+  flex-direction: column;
+  gap: 0;
+  border-radius: 50%;
+  background: #fff9e5ed;
+  box-shadow: 0 3px 10px #3b512849;
+  border: 3px solid white;
+}
+.d3-world-marker > img {
+  width: 46px;
+  height: 46px;
+}
+.d3-world-marker > span {
+  font: 24px/1.1 Lilita;
+}
+.d3-world-marker::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border: 9px solid transparent;
+  border-top-color: white;
+}
+.d3-play #feat > .d3-world-marker[hidden] {
+  display: none;
+}
+.d3-play #feat > .d3-place-target {
+  position: absolute;
+  z-index: 2;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  touch-action: manipulation;
+}
+.d3-play #feat > .d3-place-target[hidden] {
+  display: none;
+}
+.d3-place-target:hover {
+  outline: 3px dashed #fff5bb66;
+}
+.d3-world-goal {
+  position: absolute;
+  top: 110px;
+  left: 32px;
+  z-index: 12;
+  max-width: 46%;
+  min-height: var(--d3-tap);
+  padding: 8px 14px;
+  background: #fff9e5ed;
+}
+.d3-world-goal > img {
+  width: 38px;
+  height: 38px;
+}
+.d3-world-goal > span {
+  font-size: 24px;
+}
+.d3-reset-camera {
+  position: absolute;
+  right: 32px;
+  top: 110px;
+  z-index: 12;
+  min-height: var(--d3-tap);
+  padding: 8px 14px;
+}
+.d3-reset-camera > img {
+  width: 38px;
+  height: 38px;
+}
+.d3-reset-camera > span {
+  font-size: 24px;
+}
+.d3-camera-tip {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  background: #fff9e7ee;
+  padding: 9px 20px;
+  border-radius: 25px;
+  color: #3d563d;
+  font: 26px Signika;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.d3-skip-arrival {
+  position: absolute;
+  right: 160px;
+  top: 32px;
+  min-height: var(--d3-tap);
+  font-size: 24px;
+}
+.d3-play #feat[data-mode="tools"] .d3-guide-copy {
+  bottom: 420px;
+  font-size: 26px;
+  max-width: 65%;
+}
+.d3-play #feat[data-mode="world"] .d3-nav,
+.d3-play #feat[data-mode="tools"] .d3-nav {
+  z-index: 25;
+}
+.d3-play #feat[data-mode="world"] .d3-open-plan {
+  top: auto;
+  bottom: 136px;
+  min-height: var(--d3-tap);
+  font-size: 24px;
+}
+.d3-play #feat[data-interaction] > .d3-camera-input {
+  pointer-events: none;
+}
