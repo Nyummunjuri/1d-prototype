@@ -970,6 +970,7 @@ function bendSurface(root, frame) {
     if (!old.userData.shared) old.dispose();
   });
 }
+const CART_LEFT = 0.52;
 function gallery(parent, index, width) {
   const back = -8.2;
   const surface = new THREE.Group(),
@@ -1132,11 +1133,14 @@ function gallery(parent, index, width) {
   }
   parent.userData.visitors = visitors;
   if (index === 0 || index === 2) {
+    // 2.14.15 · the cotton candy cart stands at the far left of the plaza (it used to sit on the
+    // right, hidden by the cage tree and covering the school bus); the souvenir shop stays right
     const type = index === 0 ? "cotton" : "souvenir",
-      point = arcPoint(width * 0.26, back - 3.4);
+      along = index === 0 ? -width * CART_LEFT : width * 0.26,
+      point = arcPoint(along, back - 3.4);
     const facility = facilityModel(type);
     facility.position.set(point.x, 0.32, point.z);
-    facility.rotation.y = (-width * 0.26) / ROUTE_RADIUS;
+    facility.rotation.y = -along / ROUTE_RADIUS;
     parent.add(facility);
     const buyers = Array.from({ length: 2 }, (_, j) => {
       const v = visitor(j + index + 10);
@@ -1155,7 +1159,7 @@ function gallery(parent, index, width) {
       v.add(item);
       v.userData.purchase = item;
     }
-    parent.userData.facility = { type, model: facility, buyers, point };
+    parent.userData.facility = { type, model: facility, buyers, point, side: index === 0 ? 1 : -1 };
     if (index === 0) {
       // 2.14.2 · school trip: the bus parks on the plaza behind the crowd
       // far back on the plaza, small and hazed like the hills, so it sets the scene
@@ -3819,11 +3823,11 @@ export async function createScene(canvas) {
             approach = Math.min(1, t / 2.8),
             leave = Math.max(0, (t - period / 2) / 3.5);
           v.position.set(
-            facility.point.x - 0.35 - k * 0.32,
+            facility.point.x + facility.side * (0.35 + k * 0.32),
             0.32,
             facility.point.z + 1.4 + (1 - approach) * 1.5 + leave * 1.6,
           );
-          if (leave > 0) v.position.x -= leave * 1.7;
+          if (leave > 0) v.position.x += facility.side * leave * 1.7;
           v.rotation.y = leave > 0 ? -1.4 : Math.PI;
           v.position.y +=
             Math.abs(Math.sin(time * 9 + k)) *
