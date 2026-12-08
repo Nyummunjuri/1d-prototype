@@ -5,6 +5,7 @@
 // Portrait layers are full-canvas 640x640 WebP exported from
 // "human character/<name>/" (1254x1254 originals), stacked at the same spot.
 
+import { boundState } from "../data/balance-v2.js";
 const BASE = "./img/characters/";
 const CAST = {
   rosa: {
@@ -144,10 +145,17 @@ export function showDialogue(lines, done) {
   function close() {
     clearInterval(timer);
     clearTimeout(blink);
+    if (boundState()?.original && !boundState().original.ftueDone) {
+      for (const t of TAP) window.addEventListener(t, swallow, true);
+      setTimeout(() => { for (const t of TAP) window.removeEventListener(t, swallow, true); }, 450);
+    }
     root.remove();
     done && done();
   }
-  root.addEventListener("pointerup", () => (typing ? finish(lines[i]) : next()));
+  root.addEventListener("pointerup", (event) => {
+    if (!typing && i === lines.length - 1 && boundState()?.original && !boundState().original.ftueDone) swallow(event);
+    typing ? finish(lines[i]) : next();
+  });
   const TAP = ["pointerup", "click", "touchend"];
   const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
   const open = (e) => {

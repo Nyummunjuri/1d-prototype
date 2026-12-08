@@ -27,7 +27,8 @@ import { Gi, Rv, initRaceSimulation } from "../../race/simulation.js";
 import { dayKey, initClock } from "../../platform/clock.js";
 import { MEDAL_BANDS, tierFor, firstMedalPlace } from "../../data/balance-v2.js";
 import { $p, initBreedingAndRank } from "../../systems/breeding-rank.js";
-import { findRaceSeed, initCareerRules } from "../../systems/career.js";
+import { initCareerRules } from "../../systems/career.js";
+import { findRaceSeedAsync, warmSeedWorker } from "../../race/seed-client.js";
 import { Pu, a0, na, s0 } from "./care.js";
 import {
   JR,
@@ -111,6 +112,7 @@ export function initialize() {
       return {
         headline: {
           enter(u) {
+            warmSeedWorker();
             ((r = !1), Ns(null));
             let d = Tc();
             if ((e.herd.forEach((L) => na(L)), !s || !e.herd.includes(s))) {
@@ -229,9 +231,13 @@ export function initialize() {
                       pct: KM(B, H, G),
                       label: "Top 3",
                     }),
-                    fix: (G) => {
-                      let O = Rv(),
-                        $ = findRaceSeed(O, G, firstMedalPlace(e, ZR(B, H, G)));
+                    fixAsync: async (G) => {
+                      const request = i.race.starting, sim = i.race.sim, O = Rv();
+                      // Keep the original random draws and search inputs at START.
+                      const place = firstMedalPlace(e, ZR(B, H, G));
+                      const seed = (Math.random() * 1e9) | 0;
+                      const $ = await findRaceSeedAsync(O, G, place, seed);
+                      if (i.race.starting !== request || i.race.sim !== sim || i.race.state !== "prep") return null;
                       return (
                         (O.formK = $?.formK ?? 1),
                         Gi(O),

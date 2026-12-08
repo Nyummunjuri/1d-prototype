@@ -270,7 +270,11 @@ export function initialize() {
                     icon: "nav-alpacas",
                   }),
                   An(n, e, { gems: !i.session }));
-                this.summary = retirementSummary(i, u, d, f, c?.onReveal);
+                const ftueReveal = i.ftueRetirementReveal?.(u);
+                this.summary = retirementSummary(i, u, d, f, () => {
+                  c?.onReveal?.();
+                  ftueReveal?.();
+                });
                 if (f && !f.shown) {
                   ((f.shown = !0), dt.fanfare?.(), ae(30));
                   let z = M("div", "rt-confetti");

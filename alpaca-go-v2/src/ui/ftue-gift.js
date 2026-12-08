@@ -5,7 +5,7 @@ import { startV2Ui } from "./v2-ui.js";
 import { STARTER_CARROTS, bindBalanceState } from "../data/balance-v2.js";
 
 // FTUE beats 3–4 (agreed 6 Dec 2026):
-//  - after the Mud Run win Clover retires right away (Rosa congratulates);
+//  - after the Mud Run the player retires Clover (Rosa congratulates);
 //  - the existing guide then teaches shearing on retired Clover;
 //  - after the first shear Rosa gives the gift alpaca, Starry.
 // Polls the state so it works whichever screen is open.
@@ -17,40 +17,26 @@ export function startFtueGift(ctx) {
   let busy = false;
   const clover = () => st.herd.find((a) => a.id === "clover" || a.name === "Clover");
   const save = () => { try { ctx.original?.save(true); } catch {} };
+  // The native Career RETIRE button owns retirement and its grade/save.
+  ctx.ftueRetirementReveal = (c) => {
+    if (st.original.ftueDone || st.original.ftueRetired || c !== clover() || !c.retired) return null;
+    st.original.ftueRetired = true;
+    save();
+    busy = ctx.ftueRetirementPending = true;
+    const grade = c.grade ? " Grade " + c.grade + "!" : "";
+    return () => showDialogue([
+      { who: "rosa", face: "smile", text: "Clover did it! She beat <b>George</b>!" },
+      { who: "george", face: "closed", text: "Hmph. Beginner's luck." },
+      { who: "rosa", face: "open", text: "Clover retires today." + grade + " Let's <b>shear</b> her wool!" },
+    ], () => {
+      busy = ctx.ftueRetirementPending = false;
+      ctx.ftueRetirementFinished = true;
+    });
+  };
   setInterval(() => {
-    if (busy || document.querySelector(".ftue-pop, .dlg8")) return;
+    if (st.original.ftueDone || busy || document.querySelector(".ftue-pop, .dlg8")) return;
     const c = clover();
     if (!c) return;
-    const raceOff = !["run", "result"].includes(ctx.race?.state) && ctx.originalRoute !== "race";
-    if (!c.retired && (c.career?.next ?? 0) > 3 && raceOff) {
-      busy = true;
-      setTimeout(() => {
-        let grade = "";
-        try { ctx.retire(c); grade = c.grade ? ` Grade ${c.grade}!` : ""; } catch { c.retired = true; }
-        st.original.ftueRetired = true;
-        save();
-        // 9 Dec: let the player watch the retirement reveal. Rosa speaks on the
-        // first tap anywhere on that screen; that tap does nothing else.
-        const talk = () => showDialogue(
-          [
-            { who: "rosa", face: "smile", text: "Clover did it! She beat <b>George</b>!" },
-            { who: "george", face: "closed", text: "Hmph. Beginner's luck." },
-            { who: "rosa", face: "open", text: `Clover retires today.${grade} Let's <b>shear</b> her wool!` },
-          ],
-          () => (busy = false),
-        );
-        const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
-        const first = (e) => {
-          swallow(e);
-          window.removeEventListener("pointerdown", first, true);
-          for (const t of ["pointerup", "click", "touchend"]) window.addEventListener(t, swallow, true);
-          setTimeout(() => { for (const t of ["pointerup", "click", "touchend"]) window.removeEventListener(t, swallow, true); }, 450);
-          talk();
-        };
-        ctx.go("retire", { id: c.id, onReveal: talk }); // the dialogue itself waits for the first tap
-      }, 800);
-      return;
-    }
     if (c.retired && st.original.lessons?.shorn && !st.original.ftueGift) {
       busy = true;
       showDialogue(

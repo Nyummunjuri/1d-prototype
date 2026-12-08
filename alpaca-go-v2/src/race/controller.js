@@ -374,7 +374,9 @@ export function initialize() {
           this.sim,
           this.style,
           (t) => {
-            ((this.style = t),
+            this.ui.prep.querySelector('.p-start')?.classList.remove('gone');
+            ((this.starting = null),
+              (this.style = t),
               (this.sim = new RaceSimulation(t, this.sim.seed)),
               this.rebind(),
               this.parade());
@@ -388,6 +390,7 @@ export function initialize() {
       ((this.card = !0), Gi(t), this.ready(), this.applyFocus());
     }
     ready() {
+      this.starting = null;
       // v2: every race with a known ground (Grass / Mud / Snow) shows it; the Mud Run was on snow.
       // Career / Headline screens set surfaceHint so the scenery behind them matches the selected course.
       const hint = this.surfaceHint, r = nr();
@@ -478,7 +481,24 @@ export function initialize() {
             t.player && this.ts === 1 && dt.step(0.7));
         };
     }
-    toGate() {
+    toGate(seed, prepared = false) {
+      if (!prepared && nr().fixAsync) {
+        if (this.starting) return;
+        const request = this.starting = {sim:this.sim, style:this.style};
+        nr().fixAsync(this.style).then(result => {
+          if (this.starting !== request) return;
+          this.starting = null;
+          if (this.state !== "prep" || this.sim !== request.sim || this.style !== request.style) return;
+          this.toGate(result, true);
+        }).catch(error => {
+          if (this.starting === request) {
+            this.starting = null;
+            if (this.state === "prep") this.ui.prep.querySelector('.p-start')?.classList.remove('gone');
+          }
+          console.error(error);
+        });
+        return;
+      }
       (this.ui.hidePrep(),
         (this.state = "wipe"),
         (this.t = 0),
@@ -486,7 +506,7 @@ export function initialize() {
         (this.tick = 0),
         (this.slid = null),
         this.flashTo(() => {
-          let t = nr().fix?.(this.style);
+          let t = prepared ? seed : nr().fix?.(this.style);
           if (t != null) {
             let e = nr(),
               n = e.style || uc;
@@ -1244,6 +1264,7 @@ export function initialize() {
         }));
     }
     leave() {
+      this.starting = null;
       (wp(), u_(), vs("ranch"), tr(0, 0, 0), su(0));
       let t = this.banked;
       ((this.banked = 0), (this.way = null), this.exit(t));

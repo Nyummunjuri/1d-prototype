@@ -59,6 +59,44 @@ export function createOriginalOnboarding(ctx) {
           el.textContent.trim().toUpperCase().includes(word.toUpperCase())),
     );
   const on = (selector, word) => find(selector, word);
+  const inFtue = () => !st.original.ftueDone;
+  let farmHarvest = false;
+  const progress = () => ({
+    feed: st.missions.feed || 0,
+    care: st.herd.reduce((n, a) => n + (a.bond || 0), 0),
+    train: st.training?.start || 0,
+    farm: farmHarvest ? (st.missions.harvest || 0) : JSON.stringify(ctx.fields?.all.map(p => p.level) || []),
+  });
+  let entered = progress(), completed = false, quietSince = 0, collected = false, eligible = false;
+  function recordCompletion() {
+    if (!inFtue()) return;
+    const now = progress();
+    if (eligible && ["feed", "care", "train", "farm"].includes(route) && now[route] !== entered[route]) completed = true;
+    if (route === "retire" && ctx.ftueRetirementFinished) {
+      completed = true;
+      ctx.ftueRetirementFinished = false;
+    }
+  }
+  const doneButton = () => on("#feat .fx-dock", "DONE") || on(".r-result .x-done") || on(".hop-res .hr-btn.done") || on("#feat .fx-dock", "MEET ");
+  function returnHome() {
+    if (!inFtue()) { completed = collected = false; quietSince = 0; return false; }
+    recordCompletion();
+    // Result controls belong to the screen. Never replace DONE/MEET with a timer.
+    const done = doneButton();
+    if (done) { quietSince = 0; point(done, ""); return true; }
+    if (!completed || route === "home" || route === "title" || route === "born" || route === "shear" || route === "race") return false;
+    // Mud Run must return to Career, where the player explicitly presses RETIRE.
+    if (route === "route" && lessons.raced && !st.original.ftueRetired) return false;
+    const busy = ctx.ftueRetirementPending || document.querySelector(".dlg8,.rm-veil,.rt-confetti,.ftue-pop,.mbk,.v2-news,.v2-pair,.v2-ring,.ru,.dg-layer,.hop-shoe,#shield.on,#feat .fx-veil,#feat .eating,#feat .cr-prop");
+    if (busy) { quietSince = 0; clear(); return true; }
+    quietSince ||= performance.now();
+    clear();
+    if (performance.now() - quietSince >= 1500) {
+      completed = collected = false; quietSince = 0;
+      ctx.go("home");
+    }
+    return true;
+  }
   function observe() {
     if (st.missions.feed) lessons.fed = true;
     if (st.herd.some((a) => (a.bond || 0) > 0)) lessons.cared = true;
@@ -73,7 +111,7 @@ export function createOriginalOnboarding(ctx) {
   }
   const reason = (to) => {
     // The scripted first retirement presents its reveal before the shearing lesson.
-    if (to === "retire" && lessons.raced && st.original.ftueRetired) return null;
+    if (to === "retire" && lessons.raced && (inFtue() || st.original.ftueRetired)) return null;
     // v2: once Rosa gives Starry, the FTUE is over and the Headline Cup is open.
     if (to === "headline" && st.original.ftueGift) return null;
     // FTUE v2: breeding is taught right after Starry arrives
@@ -308,7 +346,7 @@ export function createOriginalOnboarding(ctx) {
     position();
     point(world, message);
   };
-  const back = (message) =>
+  const back = (message) => inFtue() ? clear() :
     on("#feat .fx-dock", "DONE")
       ? point(on("#feat .fx-dock", "DONE"), "Press DONE.")
       : point(on("#feat .fx-back") || on('#bar [data-to="home"]'), message);
@@ -351,6 +389,8 @@ export function createOriginalOnboarding(ctx) {
   function render() {
     observe();
     markGates();
+    if (running && inFtue() && document.querySelector(".dlg8,.rm-veil")) { quietSince = 0; clear(); return; }
+    if (running && returnHome()) return;
     if (
       !running ||
       route === "title" ||
@@ -403,6 +443,8 @@ export function createOriginalOnboarding(ctx) {
                 ? "training"
                 : !lessons.raced
                   ? "race"
+                  : inFtue() && !st.original.ftueRetired
+                    ? "retire"
                   : !lessons.shorn
                     ? "shear"
                     : (() => {
@@ -532,6 +574,10 @@ export function createOriginalOnboarding(ctx) {
           "Open Clover's Career.",
         );
       else back("Return to the ranch and open Clover's career goal.");
+    } else if (step === "retire") {
+      if (route === "route") point(on("#feat .fx-dock", "RETIRE"), "");
+      else if (route === "home") point(on(".home .hg-goal"), "");
+      else clear();
     } else if (step === "breed") {
       if (route === "home")
         point(on('#bar [data-to="parents"]'), "Clover can be a mother now. Tap Breed.");
@@ -616,6 +662,16 @@ export function createOriginalOnboarding(ctx) {
     "click",
     (event) => {
       if (!running || document.querySelector("#shield.on")) return;
+      if (inFtue() && !document.querySelector(".dlg8,.rm-veil")) {
+        const done = doneButton();
+        if (done && done.contains(event.target)) {
+          collected = true;
+          // Native handlers may change routes synchronously or after a fade.
+          setTimeout(() => {
+            if (collected && !done.isConnected) { completed = true; quietSince = 0; }
+          }, 0);
+        }
+      }
       const food = event.target.closest("#feat .tg-card"),
         style = event.target.closest("#race .p-style"),
         training = event.target.closest("#feat .tr-card");
@@ -675,7 +731,17 @@ export function createOriginalOnboarding(ctx) {
       clear();
     },
     routeChanged(nextRoute) {
+      recordCompletion();
+      const carry = inFtue() && (collected || (nextRoute === route && completed));
+      farmHarvest = !!lessons.planted;
+      entered = progress();
+      completed = carry;
+      collected = false;
+      quietSince = 0;
       route = nextRoute;
+      eligible = ({ feed: !lessons.fed, care: lessons.fed && !lessons.cared,
+        train: lessons.cared && (!lessons.trainingStarted || (st.original.ftueGift && (!st.original.pairDone || st.original.hopIntro))),
+        farm: lessons.trainingStarted && (!lessons.planted || !lessons.harvested) })[route] || false;
       guidedPlace = null;
       trainingChoice = null;
       clear();
