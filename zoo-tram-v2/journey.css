@@ -1315,3 +1315,27 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 @keyframes fac-full{0%,100%{translate:0 0}50%{translate:0 -6px}}
 @media(prefers-reduced-motion:reduce){.fac-pin.full{animation:none}}
 .fac-pin{pointer-events:auto}
+/* 2.13.1 · shop coins on the globe: a clear glass bubble with one big coin, only while coins wait */
+.fac-pin{width:12cqw;height:12cqw;min-width:44px;min-height:44px;padding:0!important;border-radius:50%!important;display:grid!important;place-items:center;background:radial-gradient(circle at 35% 28%,#ffffffd9,#ffffff66 55%,#ffffff3a)!important;border:2px solid #fffffff2!important;box-shadow:0 1cqw 2cqw #0e3a5a30,inset 0 -1cqw 1.6cqw #ffffff80!important;color:inherit!important;animation:fac-bob 2.4s ease-in-out infinite}
+.fac-pin:not(.has-coins){display:none!important}
+.fac-pin .fac-amt{display:none}
+.fac-pin:after{bottom:-1.4cqw!important;width:2.2cqw!important;height:2.2cqw!important;background:#ffffffc0!important;border-right:2px solid #fff!important;border-bottom:2px solid #fff!important}
+.fac-coin{position:relative;display:grid;place-items:center;width:9.5cqw;height:9.5cqw;min-width:34px;min-height:34px;overflow:hidden;border-radius:50%;animation:fac-spin 2s ease-in-out infinite}
+.fac-coin svg{width:100%;height:100%}
+.fac-coin:after{content:"";position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 35%,#ffffffcc 50%,transparent 65%);transform:translateX(-120%);animation:fac-shine 2s ease-in-out infinite}
+.fac-pin .spark{position:absolute;width:1.6cqw;height:1.6cqw;min-width:6px;min-height:6px;background:#fff6b0;border-radius:50%;box-shadow:0 0 6px #ffe36a;opacity:0;animation:fac-spark 1.8s ease-in-out infinite}
+.fac-pin .s1{top:4%;left:8%}.fac-pin .s2{top:18%;right:0;animation-delay:.6s}.fac-pin .s3{bottom:10%;left:2%;animation-delay:1.2s}
+.fac-pin.full{animation:fac-full .7s ease-in-out infinite;box-shadow:0 0 0 .9cqw #ffd23f99,0 0 3cqw #ffc400cc,inset 0 -1cqw 1.6cqw #ffffff80!important}
+@keyframes fac-bob{0%,100%{translate:0 0}50%{translate:0 -4px}}
+@keyframes fac-full{0%,100%{translate:0 0;scale:1}40%{translate:0 -9px;scale:1.06}70%{translate:0 0;scale:.97}}
+@keyframes fac-spin{0%,55%,100%{transform:rotateY(0)}75%{transform:rotateY(180deg)}}
+@keyframes fac-shine{0%,40%{transform:translateX(-120%)}70%,100%{transform:translateX(120%)}}
+@keyframes fac-spark{0%,100%{opacity:0;scale:.4}50%{opacity:1;scale:1}}
+.coin-fly{position:absolute;z-index:40;width:7cqw;height:7cqw;pointer-events:none}
+.coin-fly svg{width:100%;height:100%}
+.coin-bump{animation:coin-bump .35s ease-out}
+@keyframes coin-bump{40%{scale:1.15}}
+/* every UI button visibly presses (scale, so the positioned ones keep their transform) */
+#overlay button:not(:disabled),.hud button:not(:disabled),.round:not(:disabled){transition:scale .08s}
+#overlay button:active:not(:disabled),.hud button:active:not(:disabled),.round:active:not(:disabled){scale:.93}
+@media(prefers-reduced-motion:reduce){.fac-pin,.fac-coin,.fac-coin:after,.fac-pin .spark,.coin-bump{animation:none!important}}

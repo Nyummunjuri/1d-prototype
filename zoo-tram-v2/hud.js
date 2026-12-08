@@ -633,7 +633,6 @@ export function createHud({
           stored = m ? m.facilityStored(f.type) : 0;
         toggle(pin, "has-coins", stored > 0);
         toggle(pin, "full", !!m?.facilityFull(f.type));
-        text(pin.querySelector(".fac-amt"), stored > 0 ? String(stored) : "+" + (m ? m.facilityRate(f.type) : 0) + "/h");
       }
       const active = document.getElementById("zone-savanna");
       if (active) {

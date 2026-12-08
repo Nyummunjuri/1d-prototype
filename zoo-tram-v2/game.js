@@ -173,6 +173,44 @@ loadPackManifest().then(() => {
 if (game.mode === "playing")
   game.dayStart.daily = structuredClone(meta.data.daily);
 if (META_PHASE >= 3) meta.collectOfflineOnReturn();
+// 2.13.1 · collecting a shop: the bubble pops and a handful of coins fly into the coin counter
+function coinBurst(from) {
+  const a = root.getBoundingClientRect(),
+    pill = document.querySelector(".hud .coins") || $("coins"),
+    to = pill?.getBoundingClientRect();
+  if (!to) return;
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("span");
+    c.className = "coin-fly";
+    c.innerHTML = icon("coin");
+    const x0 = from.left + from.width / 2 - a.left,
+      y0 = from.top + from.height / 2 - a.top,
+      x1 = to.left + to.width * 0.22 - a.left,
+      y1 = to.top + to.height / 2 - a.top,
+      spread = (i - (n - 1) / 2) * 14;
+    c.style.left = x0 + "px";
+    c.style.top = y0 + "px";
+    root.append(c);
+    const anim = c.animate(
+      [
+        { transform: "translate(-50%,-50%) scale(.4)", opacity: 0 },
+        { transform: `translate(calc(-50% + ${spread}px), calc(-50% - ${30 + (i % 3) * 12}px)) scale(1)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(.7)`, opacity: 1 },
+      ],
+      { duration: 650 + i * 60, easing: "cubic-bezier(.4,0,.6,1)", delay: i * 35 },
+    );
+    anim.onfinish = () => {
+      c.remove();
+      if (i === n - 1 && pill) {
+        pill.classList.remove("coin-bump");
+        void pill.offsetWidth;
+        pill.classList.add("coin-bump");
+      }
+    };
+    sound.play("coin", 0.22, 0.25 + i * 0.07, 1 + i * 0.05);
+  }
+}
 function floatEffect(symbol, x, y, number = "") {
   const el = document.createElement("div");
   el.className = "float-effect";
@@ -1079,7 +1117,7 @@ $("overlay").addEventListener("click", (event) => {
       const a = root.getBoundingClientRect(),
         r = button.getBoundingClientRect();
       floatEffect("coin", (r.left + r.width / 2 - a.left) / a.width, (r.top - a.top) / a.height, "+" + coins);
-      sound.play("coin", 0.45, 0, 1.1);
+      coinBurst(r);
       save();
     } else {
       shopTab = "facilities";
@@ -1394,9 +1432,9 @@ function renderOverlay() {
         .map(
           ([type, spec]) =>
             '<button id="fac-hit-' + type + '" class="map-hit fac-hit" data-action="tab" data-tab="facilities" aria-label="' + spec.name + ' upgrades"></button>' +
+            // 2.13.1 · a clear glass bubble with one big coin (like the food-order bubble); only while coins wait
             '<button id="fac-pin-' + type + '" class="fac-pin" data-action="fac-collect" data-type="' + type + '" aria-label="Collect ' + spec.name + ' coins">' +
-            icon(type === "cotton" ? "cart" : "gift") +
-            "<b>" + icon("coin") + '<span class="fac-amt"></span></b></button>',
+            '<span class="fac-coin">' + icon("coin") + '</span><i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><span class="fac-amt"></span></button>',
         )
         .join("") +
       PARK_ZONES.map(
@@ -1844,7 +1882,7 @@ try {
       const action = b.dataset.action,
         m = b.dataset.meta;
       let name = "tap",
-        volume = 0.32;
+        volume = 0.55; // 2.13.1 · louder: taps did not feel like presses
       if (action === "tab" || b.id === "cheat-fab" || b.id === "pantry") name = "open";
       else if (action === "close-shop" || b.matches(".close-shop, [data-cheat=close]") || b.getAttribute("aria-label") === "Close") name = "close";
       else if (m && REWARD.has(m)) (name = "coin"), (volume = 0.28);
