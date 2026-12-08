@@ -70,9 +70,16 @@ export function crowdSprite(key = "adult1_stand", size = 1) {
 }
 
 // Show one pose; poses a character does not have fall back to standing.
+// 2.14.1 · the everyday crowd (adults, family kids) stands a size smaller than the
+// school trip, so it frames the cages instead of competing with the animals.
+const EVERYDAY_SCALE = 0.85;
 export function setCrowdPose(sprite, character, pose, flip = false, lean = 0) {
   const map = frameTexture(`${character}_${pose}`, flip);
   if (sprite.material.map !== map) sprite.material.map = map;
+  const k =
+    sprite.userData.size *
+    (character.startsWith("adult") || character.startsWith("family") ? EVERYDAY_SCALE : 1);
+  sprite.scale.set(CELL_WIDTH * k, CELL_HEIGHT * k, 1);
   sprite.material.rotation = lean;
 }
 
