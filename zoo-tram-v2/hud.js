@@ -68,6 +68,9 @@ export function createHud({
     }
   };
   const percent = (n) => (n * 100).toFixed(2) + "%";
+  let audienceUntil = 0,
+    audienceDownUntil = 0;
+  const audienceSeen = new Map();
   // 2.10.3 · recipe hints on order bubbles: ingredient(s) + the station that makes it
   const RECIPE_ICONS = {
     steak: ["raw", "grill"],
@@ -405,7 +408,18 @@ export function createHud({
     });
     syncLive();
     const o = game.orders[game.station];
-    prop($("audience"), "hidden", !o.dirty && o.visitors > 0.99);
+    // 2.14.5 · the income pill lingers 3.5 s after the crowd recovers or the tram moves on,
+    // and turns red with a down arrow while the crowd is shrinking
+    {
+      const now = performance.now(),
+        want = o.dirty || o.visitors <= 0.99,
+        prev = audienceSeen.get(game.station);
+      if (want) audienceUntil = now + 3500;
+      if (prev !== undefined && o.visitors < prev - 0.0005) audienceDownUntil = now + 1400;
+      audienceSeen.set(game.station, o.visitors);
+      prop($("audience"), "hidden", !want && now > audienceUntil);
+      toggle($("audience"), "down", now < audienceDownUntil);
+    }
     html(
       $("audience"),
       icon("run") +

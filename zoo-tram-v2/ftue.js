@@ -108,6 +108,7 @@ export function createFtue({ root, game, meta, sound }) {
   const firstDay = () => game.round === 1 && !done.fever;
   function show(el, idleMs = 900) {
     target = el;
+    hand.classList.remove("drag");
     if (!visible(el) || performance.now() - lastInput < idleMs) {
       hand.hidden = true;
       return false;
@@ -149,7 +150,25 @@ export function createFtue({ root, game, meta, sound }) {
     spot.hidden = edge.hidden = true;
     if (el) pulse(el);
   }
+  // 2.14.5 · a ghost hand that drags from one element to another (the trash lesson)
+  function showDrag(from, to) {
+    target = from;
+    if (!visible(from) || !visible(to)) return (hand.hidden = true), false;
+    const a = root.getBoundingClientRect(),
+      r = from.getBoundingClientRect(),
+      t = to.getBoundingClientRect(),
+      x = r.left - a.left + r.width * 0.5,
+      y = r.top - a.top + r.height * 0.45;
+    hand.style.left = x + "px";
+    hand.style.top = y + "px";
+    hand.style.setProperty("--dx", t.left - a.left + t.width * 0.45 - x + "px");
+    hand.style.setProperty("--dy", t.top - a.top + t.height * 0.4 - y + "px");
+    hand.classList.add("drag");
+    hand.hidden = false;
+    return true;
+  }
   function clear() {
+    hand.classList.remove("drag");
     hand.hidden = true;
     target = null;
     pulse(null);
@@ -608,6 +627,21 @@ export function createFtue({ root, game, meta, sound }) {
   let needSince = {};
   function teachLater(now) {
     if (poopLesson()) return true;
+    // 2.14.5 · the first burnt dish: the hand drags it from the grill into the trash, once
+    if (!done.trash) {
+      if (game.grill === "burnt") {
+        needSince.trash ||= now;
+        if (now - needSince.trash > 600) {
+          pulse($("trash"));
+          showDrag($("grill"), $("trash"));
+          return true;
+        }
+      } else if (needSince.trash) {
+        done.trash = true;
+        needSince.trash = 0;
+        clear();
+      }
+    }
     const lessons = [
       ["flip", game.grill === "flip", "grill", 1200],
       ["chop", game.binder === "chop", "binder", 900],

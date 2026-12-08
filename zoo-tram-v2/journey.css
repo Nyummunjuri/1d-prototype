@@ -1352,3 +1352,11 @@ body{place-items:start center}
 .arrow-peek[data-mood=warn]{--ring:#ffb62e;border-color:transparent}
 .arrow-peek[data-mood=late]{--ring:#ff5a4f;border-color:transparent}
 .arrow-peek::after{background:#c9ebfb;border-color:var(--ring);border-right-width:4px;border-bottom-width:4px}
+/* 2.14.5 · drag demo for the ghost hand (burnt food into the trash) */
+.ftue-hand.drag{animation:ftue-drag 1.7s ease-in-out infinite}
+.ftue-hand.drag::before{animation:none;opacity:0}
+@keyframes ftue-drag{0%{transform:translate(-30%,-8%) scale(1);opacity:0}12%{transform:translate(-30%,-8%) scale(.86);opacity:.9}70%{transform:translate(calc(var(--dx) - 30%),calc(var(--dy) - 8%)) scale(.86);opacity:.9}85%,100%{transform:translate(calc(var(--dx) - 30%),calc(var(--dy) - 8%)) scale(1);opacity:0}}
+/* 2.14.5 · income pill: lingers after it changes; falling numbers turn red with a down arrow */
+#audience.down b{color:#e0483c}
+#audience.down b::after{content:" \25BC";font-size:.75em}
+#audience.down{box-shadow:0 0 0 2px #ff8a7a80,0 .6cqw 1.4cqw #1f557a33}
