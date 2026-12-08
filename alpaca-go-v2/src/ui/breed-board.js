@@ -20,13 +20,13 @@ export function createBreedBoard(ctx, sires, pick) {
     const sireCard=s=>{const available=sireAvailable(st,s),price=!st.breeds&&s.tier==='Mid'?0:s.price;return '<button class="bm-s '+(s.tier==='Strong'?'st ':'')+(s.id===father.id?'on ':'')+(!available?'off':'')+'" data-sire="'+s.id+'" '+(!available?'disabled':'')+'><img src="./img/feature/cut-'+s.coat+'.webp"><b>'+safe(s.name)+'</b><i>'+(!available?'Not today':price?'<img src="./img/ui/coin.webp">'+price.toLocaleString():'Free')+'</i></button>';};
     strip.innerHTML='<div class="bm-sh"><b>Rosa&#39;s Stud Board</b><button class="bm-ref">Refresh <img src="./img/ui/gem.webp">10</button></div><div class="bm-scroll"><div class="bm-grp"><small><i>‹</i>MID</small><div class="bm-row">'+sires.filter(s=>s.tier==='Mid').map(sireCard).join('')+'</div></div><div class="bm-div"></div><div class="bm-grp"><small>STRONG<i>›</i></small><div class="bm-row">'+sires.filter(s=>s.tier==='Strong').map(sireCard).join('')+'</div></div></div>';
     strip.querySelector('.bm-scroll').scrollLeft=scroll;
-    strip.style.top=(card.offsetTop+card.offsetHeight+22)+'px';
+    strip.style.top=(card.offsetTop+card.offsetHeight+12)+'px';
     strip.querySelectorAll('[data-sire]').forEach(b=>b.onclick=()=>{const sire=sires.find(s=>s.id===b.dataset.sire);if(sireAvailable(st,sire))pick(sire.id);});
     const repaint=()=>pick(sireAvailable(st,father)?father.id:sires.find(s=>s.tier==='Mid').id);
     const kind=refreshKind(st),ref=strip.querySelector('.bm-ref');
     if(kind!=='gems')ref.innerHTML='Refresh · '+(kind==='member'?'Free':st.studRefreshes+' left');
     ref.onclick=()=>{if(!refreshStud(ctx)){ctx.toast('Not enough gems');return;}repaint();};
-    if(st.original?.ftueDone){const ad=document.createElement('button');ad.className='bm-ad';ad.textContent='AD · Free refresh';ad.disabled=!adAvailable(st,'stud');ad.onclick=()=>mockAd(ctx,'stud','Refresh today’s Stud Board?','feature/breed-heart',()=>{studBoard(st,{reroll:true});repaint();});strip.append(ad);}
+    if(st.original?.ftueDone&&adAvailable(st,'stud')){const ad=document.createElement('button');ad.className='bm-ad';ad.textContent='▶ Free';ad.onclick=()=>mockAd(ctx,'stud','Refresh today’s Stud Board?','feature/breed-heart',()=>{studBoard(st,{reroll:true});repaint();});ref.before(ad);}
   };
 }
 

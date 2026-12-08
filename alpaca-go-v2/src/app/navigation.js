@@ -301,19 +301,11 @@ export function initialize() {
           img: "nav-race",
           label: "Race",
         },
-        // 8 Dec 2026: Shop tab between Race and Social (icon art/banner/nav-shop-2d-v1).
         {
           id: "shop",
           to: "shop",
           img: "nav-shop-2d",
           label: "Shop",
-        },
-        {
-          id: "social",
-          to: "club",
-          img: "nav-club",
-          label: "Social",
-          shut: !0,
         },
       ]),
       (hD = "Coming soon"),
