@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Zoo Tram · Studio export renderer</title>
+<link rel="icon" href="data:,">
+</head>
+<body style="margin:0;background:transparent">
+<!-- Helper page for tools/export-for-studio.mjs. Not part of the game. -->
+<script type="module">
+import * as THREE from "../vendor/three.module.js";
+import { GLTFLoader } from "../vendor/GLTFLoader.js";
+
+const loadImage = (src) =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image " + src));
+    img.src = src;
+  });
+
+// Any game image -> PNG at w×h (contain, centred, transparent around).
+window.renderImage = async (src, w, h, opaque = false) => {
+  const img = await loadImage(src),
+    c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d"),
+    s = Math.min(w / img.naturalWidth, h / img.naturalHeight),
+    dw = img.naturalWidth * s,
+    dh = img.naturalHeight * s;
+  if (opaque) {
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 0, w, h);
+  }
+  x.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  return c.toDataURL("image/png");
+};
+
+// A card the game does not draw yet: soft background + the key icon.
+window.renderPlaceholder = async (iconSrc, w, h, colors) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const x = c.getContext("2d"),
+    g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(1, colors[1]);
+  x.fillStyle = g;
+  x.fillRect(0, 0, w, h);
+  const img = await loadImage(iconSrc),
+    s = h * 0.62;
+  x.drawImage(img, (w - s) / 2, (h - s) / 2, s, s);
+  for (const [dx, dy, k] of [[-0.3, -0.18, 0.3], [0.31, 0.12, 0.26], [-0.22, 0.24, 0.2]])
+    x.drawImage(img, w / 2 + dx * w - (s * k) / 2, h / 2 + dy * h - (s * k) / 2, s * k, s * k);
+  return c.toDataURL("image/png");
+};
+
+// .glb -> info + 512×512 transparent views, model filling the frame.
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb2c2, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+sun.position.set(2, 4, 3);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.7);
+fill.position.set(-3, 1, -2);
+scene.add(fill);
+
+window.renderModel = async (url, size = 512) => {
+  const gltf = await new GLTFLoader().loadAsync(url),
+    model = gltf.scene;
+  scene.add(model);
+  const box = new THREE.Box3().setFromObject(model),
+    center = box.getCenter(new THREE.Vector3()),
+    dim = box.getSize(new THREE.Vector3()),
+    names = [];
+  model.traverse((o) => o.name && names.push(o.name));
+  let tris = 0;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  renderer.setSize(size, size, false);
+  const views = {},
+    dirs = {
+      front: [0, 0, 1],
+      side: [1, 0, 0],
+      back: [0, 0, -1],
+      "3q": [0.75, 0.45, 1],
+    };
+  for (const [view, d] of Object.entries(dirs)) {
+    const dir = new THREE.Vector3(...d).normalize(),
+      cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1000);
+    cam.position.copy(center).addScaledVector(dir, dim.length() * 3);
+    cam.lookAt(center);
+    cam.updateMatrixWorld();
+    // fit: project the box corners into camera space
+    const inv = cam.matrixWorldInverse;
+    let maxX = 0,
+      maxY = 0;
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z]) {
+          const p = new THREE.Vector3(x, y, z).applyMatrix4(inv),
+            c = center.clone().applyMatrix4(inv);
+          maxX = Math.max(maxX, Math.abs(p.x - c.x));
+          maxY = Math.max(maxY, Math.abs(p.y - c.y));
+        }
+    const half = Math.max(maxX, maxY) * 1.06;
+    const c = center.clone().applyMatrix4(inv);
+    cam.left = c.x - half;
+    cam.right = c.x + half;
+    cam.top = c.y + half;
+    cam.bottom = c.y - half;
+    cam.updateProjectionMatrix();
+    renderer.render(scene, cam);
+    views[view] = renderer.domElement.toDataURL("image/png");
+  }
+  scene.remove(model);
+  return { names, tris: Math.round(tris), size: dim.toArray().map((v) => +v.toFixed(3)), views };
+};
+window.studioRenderReady = true;
+</script>
+</body>
+</html>

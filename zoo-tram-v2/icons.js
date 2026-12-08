@@ -148,6 +148,7 @@ Object.assign(shapes, {
 });
 // 2.10.1 · Food trays upgrade (clay webp; vector fallback)
 Object.assign(shapes, {
+  "board-tight": '<rect x="6" y="22" width="52" height="22" rx="6" fill="#e6b97c"/><path d="M14 30h26" stroke="#dfe8ee" stroke-width="5" stroke-linecap="round"/>',
   trays: '<rect x="12" y="34" width="44" height="14" rx="5" fill="#3f93cf"/><rect x="8" y="22" width="44" height="14" rx="5" fill="#6cbcec"/><ellipse cx="32" cy="24" rx="11" ry="6" fill="#c5683a"/>',
 });
 export const ICON_NAMES = Object.keys(shapes);

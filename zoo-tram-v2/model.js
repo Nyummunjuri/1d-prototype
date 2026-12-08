@@ -558,11 +558,12 @@ export class ZooGame {
     const food = this.held;
     this.start();
     this.held = null;
-    this[key] = key === "binder" ? "chop" : "cooking";
+    // 2.11.4 · the board works by itself again; only carrots still want quick taps
+    this[key] = key === "binder" && food === "carrot" ? "chop" : "cooking";
     this[key + "Food"] = food;
     this[STATIONS[key]] = 0;
     if (key === "grill") this.burn = 0, this.flipped = false;
-    if (key === "binder") {
+    if (this[key] === "chop") {
       this.chops = 0;
       return "chop";
     }
@@ -615,7 +616,7 @@ export class ZooGame {
     if (source === "grill") this.burn = 0;
     if (source === "blender") (this.fruits = []), (this.gauge = 0), (this.gaugeDir = 1);
   }
-  // 2.10.3 · prep board: taps by hand; each Prep board upgrade level takes one tap off (min 2)
+  // carrots: taps by hand; each Prep board upgrade level takes one tap off (min 2)
   prepTaps(food) {
     return Math.max(2, (B.prepTaps[food] ?? B.chopTaps) - (this.upgrades.prep || 0));
   }
@@ -1177,6 +1178,9 @@ export class ZooGame {
             food: this[station + "Food"],
             source: station,
           });
+          // 2.11.4 · finished board dishes go straight out, like the blender
+          if (station === "binder")
+            events.push({ type: "food", ...this.finishPrep("binder") });
         }
       }
     }

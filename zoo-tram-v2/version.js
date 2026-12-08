@@ -1,5 +1,5 @@
 // This fork owns its identity and save slot independently of Zoo Tram.
-export const GAME_VERSION = "2.11.3";
+export const GAME_VERSION = "2.11.4";
 export const SAVE_KEY = "zoo-tram-v2-campaign";
 
 // Rebuild with Blender in background using art-src/habitat_kit.py.
