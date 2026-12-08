@@ -664,7 +664,9 @@ export function createHud({
     }
     // 2.14.6 · kitchen controls stay inside the screen (no hit area past an edge), and
     // they wait out the camera flight from the globe instead of sliding past the edge
-    const settling = game.mode === "playing" && (view.blend ?? 0) > 0.02;
+    // 2.14.7 · also while the day-start tour lifts the camera off the kitchen (the fruit
+    // shelf and trash used to stay pinned to the bottom edge during the pan)
+    const settling = game.mode === "playing" && ((view.blend ?? 0) > 0.02 || (game.tourLift || 0) > 0.02);
     toggle(document.getElementById("game"), "kitchen-settling", settling);
     for (const { el, anchor, w, h } of anchors) {
       const p = view.project(anchor);
