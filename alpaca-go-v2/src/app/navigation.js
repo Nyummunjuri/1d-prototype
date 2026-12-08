@@ -301,6 +301,13 @@ export function initialize() {
           img: "nav-race",
           label: "Race",
         },
+        // 8 Dec 2026: Shop tab between Race and Social (icon art/banner/nav-shop-2d-v1).
+        {
+          id: "shop",
+          to: "shop",
+          img: "nav-shop-2d",
+          label: "Shop",
+        },
         {
           id: "social",
           to: "club",
@@ -354,7 +361,7 @@ export function initialize() {
         ((x_ = i), Ap.classList.toggle("on", i || xv));
       }),
       (Cp = (i) => Is?.toast(i)),
-      (b_ = (i) => i === "shop" || Ep.some((t) => t.shut && t.to === i)));
+      (b_ = (i) => Ep.some((t) => t.shut && t.to === i)));
     ((__ = () => !!document.querySelector("#feat .fx-veil")),
       (DT = (i, t) => (
         Tp.classList.toggle("on", i),

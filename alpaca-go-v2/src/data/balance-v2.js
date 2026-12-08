@@ -142,7 +142,30 @@ export const HOP = {
   runsPerAlpaca: 3,
   whistles: { 1: 3, 2: 2, 3: 1 },
   whistleBoost: 3,
+  // 8 Dec 2026: a loop of 5 stages, easy to hard; every finished run moves to the next stage,
+  // after stage 5 it starts again at 1 (no harder loop).
+  stages: 5,
+  // George shows up when he beat you last run; pass him for 1-3 carrots.
+  georgeCarrots: [1, 3],
 };
+export const hopStage = (state) => hopState(state).stage || 1;
+// After a finished run: next stage (5 -> 1) and George's state. Returns carrots won from George (0 if none).
+export function hopAfterRun(state, beatGeorge, rand = Math.random) {
+  const hop = hopState(state);
+  hop.stage = (hopStage(state) % HOP.stages) + 1;
+  const g = (hop.george ||= { ahead: true, tapped: false });
+  let carrots = 0;
+  if (g.ahead && beatGeorge) {
+    const [lo, hi] = HOP.georgeCarrots;
+    carrots = lo + Math.floor(rand() * (hi - lo + 1));
+    state.carrots[0] = (state.carrots[0] || 0) + carrots;
+  }
+  // every run he wins is a new appearance: his icon can be tapped once more
+  if (!beatGeorge) g.tapped = false;
+  g.ahead = !beatGeorge;
+  return carrots;
+}
+export const hopGeorge = (state) => (hopState(state).george ||= { ahead: true, tapped: false });
 export function hopState(state, now = Date.now()) {
   const hop = (state.hop ||= { tickets: HOP.ticketHold, at: now, runs: {}, whistles: 0, shoes: 0 });
   if (hop.tickets >= HOP.ticketHold) hop.at = now;

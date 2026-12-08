@@ -35,6 +35,7 @@ import {
   yt,
 } from "../vendor/three-runtime.js";
 import { Rs, un } from "./postprocessing.js";
+import { Si } from "./alpaca/model.js";
 import { Xh, _E } from "./alpaca/idle.js";
 import { Jg, dp } from "./alpaca/gait.js";
 import { Bi, Jl } from "../platform/quality.js";
@@ -318,13 +319,25 @@ export function initialize() {
               uMap: {
                 value: t,
               },
+              uDusk: { value: 0 },
               uV: {
                 value: new yt(p - f, f - d).divideScalar(u - d),
               },
             },
             `
-      varying vec2 vUv; uniform sampler2D uMap;
-      void main(){ vec3 c = texture2D(uMap, vec2(vUv.x, clamp(vUv.y, 0.002, 0.995))).rgb; gl_FragColor = vec4(invGrade(c), 1.0); }`,
+      varying vec2 vUv; uniform sampler2D uMap; uniform float uDusk;
+      void main(){ vec3 c = texture2D(uMap, vec2(vUv.x, clamp(vUv.y, 0.002, 0.995))).rgb;
+        if (uDusk > 0.0) {
+          // evening: the painted blue sky becomes a sunset gradient, clouds catch the glow, the land warms and dims
+          float v = clamp(vUv.y, 0.0, 1.0), lum = dot(c, vec3(0.3, 0.59, 0.11));
+          float sky = max(smoothstep(0.02, 0.2, c.b - c.r) * smoothstep(0.3, 0.45, v), smoothstep(0.55, 0.7, v) * smoothstep(0.62, 0.85, lum));
+          vec3 grad = mix(vec3(1.0, 0.58, 0.3), vec3(0.95, 0.45, 0.55), smoothstep(0.3, 0.6, v));
+          grad = mix(grad, vec3(0.36, 0.3, 0.62), smoothstep(0.62, 0.98, v));
+          vec3 dusk = grad * (0.55 + 0.75 * lum);
+          vec3 land = c * vec3(0.86, 0.66, 0.58);
+          c = mix(c, mix(land, dusk, sky), uDusk);
+        }
+        gl_FragColor = vec4(invGrade(c), 1.0); }`,
             "varying vec2 vUv; uniform vec2 uV; void main(){ vUv = vec2(uv.x * 13.0, uv.y * uV.x + uV.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
             {
               side: Pn,
@@ -981,7 +994,93 @@ export function initialize() {
         this.courseProp.visible = !!prop;
       }
       Ug.value = meadow ? 1 : 0;
+      this.setMood(course === "lantern-loop" ? "dusk" : null);
       if (this.fx) this.fx.tint = meadow ? (this.meadowDust || [0.86, 0.8, 0.62]) : null;
+    }
+    // Evening mood (8 Dec 2026): Lantern Loop races at sunset with lit lanterns.
+    // The grade and the alpaca light colours change only while the race scene renders.
+    setMood(mood) {
+      const dusk = mood === "dusk";
+      this.cyl.material.uniforms.uDusk.value = dusk ? 1 : 0;
+      this.scene.userData.grade = dusk ? { exposure: 0.6, warm: 0.24, saturation: 1.12, contrast: 1.1, vignette: 0.5, bloom: 1.1 } : null;
+      if (dusk) this.buildLanterns();
+      if (this.lanterns) this.lanterns.forEach((m) => (m.visible = dusk));
+      const sc = this.scene;
+      if (!dusk) { sc.onBeforeRender = sc.onAfterRender = () => {}; return; }
+      const keep = {}, DUSK = { uSunDir: [-0.7, 0.32, 0.5], uSunCol: [0.98, 0.56, 0.3], uSky: [0.56, 0.5, 0.82], uGround: [0.66, 0.44, 0.34] };
+      sc.onBeforeRender = () => {
+        for (const k in DUSK) { const u = Si[k].value; keep[k] = u.clone(); u.set ? u.set(...DUSK[k]) : 0; }
+        Si.uSunDir.value.normalize();
+      };
+      sc.onAfterRender = () => { for (const k in keep) Si[k].value.copy(keep[k]); };
+    }
+    // Lanterns strung between poles outside both rails, with warm light pools on the ground under them.
+    // Additive and bright, so the bloom pass gives each one a real glow.
+    buildLanterns() {
+      if (this.lanterns) return;
+      const tr = this.track, A = new P(), B = new P();
+      const mk = (flat) => {
+        const pos = [], cor = [], col = [], idx = [];
+        let n = 0;
+        const add = (x, y, z, size, c) => {
+          for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x, y, z); cor.push(u, v, size); col.push(...c); }
+          idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+          n += 4;
+        };
+        return { pos, cor, col, idx, add };
+      };
+      const glow = mk(), pool = mk(), post = mk();
+      const COLS = [[1.0, 0.5, 0.16], [1.0, 0.22, 0.18], [0.16, 0.82, 0.72], [1.0, 0.8, 0.26]];
+      const GAP = 9, LAT = Np / 2 + 1.9;
+      let k = 0;
+      for (const side of [-1, 1])
+        for (let z = Br + 3; z < pu - GAP; z += GAP) {
+          const a = tr.at(z, side * LAT, A), b = tr.at(z + GAP, side * LAT, B);
+          glow.add(a.x, 2.15, a.z, 0.7, [1.0, 0.78, 0.42]);
+          post.add(a.x, 1.05, a.z, 1.1, [0.24, 0.12, 0.07]);
+          const pa = tr.at(z, side * (Np / 2 - 0.4), PD);
+          pool.add(pa.x, 0.05, pa.z, 4.2, [1.0, 0.62, 0.3]);
+          for (let j = 1; j <= 4; j++) {
+            const t = j / 5, x = a.x + (b.x - a.x) * t, zz = a.z + (b.z - a.z) * t, y = 2.05 - Math.sin(Math.PI * t) * 0.42;
+            const c = COLS[(k++) % 4];
+            glow.add(x, y, zz, 0.5, c);
+            if (j === 2 || j === 4) { const pb = tr.at(z + GAP * t, side * (Np / 2 - 0.4), PD); pool.add(pb.x, 0.05, pb.z, 3.0, c); }
+          }
+        }
+      const geo = (g) => {
+        const q = new Zt();
+        q.setAttribute("position", new Vt(g.pos, 3));
+        q.setAttribute("aCor", new Vt(g.cor, 3));
+        q.setAttribute("aCol", new Vt(g.col, 3));
+        q.setIndex(g.idx);
+        return q;
+      };
+      const opts = { transparent: !0, depthWrite: !1, blending: 2 };
+      const lamps = new Wt(geo(glow), Ds({}, `
+        varying vec2 vC; varying vec3 vCol;
+        void main(){ float r = length(vC); if (r > 1.0) discard;
+          float core = smoothstep(0.42, 0.3, r), halo = exp(-r * r * 6.0);
+          vec3 c = vCol * halo * 2.2 + mix(vCol, vec3(1.0, 0.95, 0.82), 0.45) * core * 2.4;
+          gl_FragColor = vec4(c, 1.0); }`, `
+        attribute vec3 aCor, aCol; varying vec2 vC; varying vec3 vCol;
+        void main(){ vC = aCor.xy; vCol = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.xy += aCor.xy * aCor.z; gl_Position = projectionMatrix * mv; }`, opts));
+      const pools = new Wt(geo(pool), Ds({}, `
+        varying vec2 vC; varying vec3 vCol;
+        void main(){ float r = length(vC); if (r > 1.0) discard; gl_FragColor = vec4(vCol * exp(-r * r * 3.0) * 0.75, 1.0); }`, `
+        attribute vec3 aCor, aCol; varying vec2 vC; varying vec3 vCol;
+        void main(){ vC = aCor.xy; vCol = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(aCor.x, 0.0, aCor.y) * aCor.z, 1.0); }`, opts));
+      const posts = new Wt(geo(post), Ds({}, `
+        varying vec2 vC; varying vec3 vCol;
+        void main(){ if (abs(vC.x) > 0.09) discard; gl_FragColor = vec4(invGrade(vCol), 1.0); }`, `
+        attribute vec3 aCor, aCol; varying vec2 vC; varying vec3 vCol;
+        void main(){ vC = aCor.xy; vCol = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.xy += aCor.xy * aCor.z; gl_Position = projectionMatrix * mv; }`));
+      posts.frustumCulled = !1;
+      this.scene.add(posts);
+      lamps.frustumCulled = pools.frustumCulled = !1;
+      pools.renderOrder = 2;
+      lamps.renderOrder = 3;
+      this.scene.add(pools, lamps);
+      this.lanterns = [pools, lamps, posts];
     }
     place(t, e) {
       let n = new Yt(),

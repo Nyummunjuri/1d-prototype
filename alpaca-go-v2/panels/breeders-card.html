@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>13 · Association · Five designs</title>
+<link rel="stylesheet" href="base/tokens.css"><link rel="stylesheet" href="base/style.css"><link rel="stylesheet" href="kit/mock.css">
+<style>
+@font-face{font-family:AssociationSignika;src:url(fonts/signika/Signika-Variable-Latin.woff2) format("woff2");font-weight:300 700;font-display:swap}
+#ui{--as-navy:#243c70;--as-blue:#4168ad;--as-gold:#f8c553;--as-paper:var(--c-surface-inset);font-family:AssociationSignika,Signika,sans-serif}
+#ui button{cursor:pointer}#ui button:focus-visible{outline:5px solid var(--c-blue);outline-offset:5px}#ui button:disabled{cursor:default}
+#as-mount{position:absolute;inset:0;z-index:10}#ui .as-scrim{position:absolute;inset:0;background:#111d3c80}
+#ui .as-shell{position:absolute;left:78px;top:76px;width:1688px;height:714px;border:5px solid var(--c-rim);border-radius:var(--r-xl);background:var(--c-panel);box-shadow:var(--sh-panel);color:var(--c-ink)}
+#ui .as-header{position:absolute;left:28px;top:18px;right:100px;height:80px;display:flex;align-items:center;gap:18px}
+#ui .as-header img{width:76px;height:76px;object-fit:contain}#ui .as-kicker{font:500 21px/1.2 AssociationSignika;color:var(--c-ink-muted)}
+#ui .as-title{font:44px/1.08 Lilita;color:var(--c-ink-cool);margin:2px 0 0}#ui .as-heading{font:34px/1.1 Lilita;color:var(--c-ink-cool)}
+#ui .as-copy{font:400 25px/1.24 AssociationSignika}#ui .as-small{font:400 21px/1.22 AssociationSignika;color:var(--c-ink-muted)}
+#ui .as-close{position:absolute;right:8px;top:8px;width:76px;height:76px;border:0;background:transparent;display:grid;place-items:center;z-index:12}
+#ui .as-close span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:linear-gradient(#ff7183,#ee3752);box-shadow:0 3px #b52239,inset 0 0 0 3px #ffb5bf;font:30px/1 Lilita;color:white}
+#ui .as-art{display:block;object-fit:contain;pointer-events:none}#ui .as-inline-icon{width:38px;height:38px;object-fit:contain;vertical-align:middle}
+#ui .as-cta{height:72px;min-width:200px;padding:0 26px;border:0;font:36px/1 Lilita;-webkit-text-stroke:3px #237610;paint-order:stroke fill;border-radius:var(--r-pill)}
+#ui .as-secondary{padding:12px 22px;min-height:64px;border:3px solid var(--c-cell-edge);border-radius:var(--r-pill);background:var(--c-panel);color:var(--c-ink-cool);font:26px/1.1 Lilita}
+#ui .as-fine{position:absolute;bottom:8px;left:25px;right:25px;text-align:center;font:400 18px/1.15 AssociationSignika;color:var(--c-ink-muted)}
+#ui .as-perks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+#ui .as-perk{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 15px;border-radius:var(--r-m);background:var(--c-surface-inset)}
+#ui .as-perk img{width:56px;height:56px;flex:none;object-fit:contain}#ui .as-perk b{display:block;font:600 24px/1.12 AssociationSignika;color:var(--c-ink-deep)}
+#ui .as-perk small{display:block;margin-top:5px;font:400 20px/1.15 AssociationSignika;color:var(--c-ink-muted)}
+#ui .as-perkstrip{position:absolute;left:28px;right:28px;bottom:37px;height:110px;border-top:2px solid var(--c-cell-edge);padding-top:13px}
+#ui .as-planselect{display:flex;gap:12px}#ui .as-planselect button{flex:1;min-width:0;border:3px solid var(--c-cell-edge);border-radius:var(--r-m);background:var(--c-panel);color:var(--c-ink-cool);padding:13px;font:28px/1.1 Lilita;min-height:76px}
+#ui .as-planselect button small{display:block;font:400 20px/1.2 AssociationSignika;margin-top:4px;color:var(--c-ink)}
+#ui .as-planselect button[aria-pressed=true]{border-color:var(--c-sel-ring);background:var(--c-sel);box-shadow:0 3px 0 var(--c-gold-edge)}
+#ui .as-metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#ui .as-metric{border-radius:var(--r-l);background:var(--c-blue-lite);padding:15px 18px;display:grid;grid-template-columns:48px 1fr;column-gap:12px;align-items:center}
+#ui .as-metric img{width:46px;height:52px;object-fit:contain;grid-row:span 2}#ui .as-metric strong{font:34px/1 Lilita;color:var(--c-ink-cool)}#ui .as-metric small{font:400 21px/1.15 AssociationSignika}
+#ui .as-metric.as-daily{background:var(--c-surface-cream)}#ui .as-total{font:25px/1.15 AssociationSignika;color:var(--c-ink-cool)}
+#ui .as-total strong{font:34px/1 Lilita}#ui .as-best{background:var(--c-gold);color:var(--c-ink-deep);font:22px/1 Lilita;border-radius:var(--r-pill);padding:8px 14px}
+#ui .as-a-cards{position:absolute;left:28px;right:28px;top:115px;bottom:163px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+#ui .as-offer-card{position:relative;background:var(--c-surface-inset);border:3px solid var(--c-cell-edge);border-radius:var(--r-l);padding:20px;text-align:center}
+#ui .as-offer-card:last-child{border-color:var(--c-gold);background:linear-gradient(#fff1bd,#fffaf0)}
+#ui .as-offer-card .as-best{position:absolute;right:12px;top:14px;font-size:19px}
+#ui .as-offer-card .as-heading{text-align:left;font-size:30px}#ui .as-offer-card>.as-art{width:100%;height:158px;margin:4px 0}
+#ui .as-offer-card .as-metric{padding:9px 10px;grid-template-columns:34px 1fr;text-align:left;gap:8px}
+#ui .as-offer-card .as-metric img{width:32px;height:36px}#ui .as-offer-card .as-metric strong{font-size:29px}#ui .as-offer-card .as-metric small{font-size:19px}
+#ui .as-offer-card .as-total{margin:10px 0;font-size:22px}#ui .as-offer-card .as-total strong{font-size:29px}
+#ui .as-offer-card .as-cta{height:62px;font-size:31px;width:100%}#ui .as-a-caption{position:absolute;right:110px;top:39px;font:25px/1.1 AssociationSignika;color:var(--c-ink-muted)}
+#ui .as-b-hero{position:absolute;left:24px;top:124px;width:500px;height:420px;text-align:center;border-radius:30px;background:radial-gradient(ellipse at center,#ffedb6,#fffaf1 70%)}
+#ui .as-b-hero .as-art{width:100%;height:310px}#ui .as-b-hero .as-heading{margin:6px 20px;font-size:36px}#ui .as-b-hero .as-small{margin:10px 20px}
+#ui .as-b-list{position:absolute;left:550px;right:28px;top:114px;bottom:162px;display:grid;grid-template-rows:repeat(3,1fr);gap:12px}
+#ui .as-b-row{display:grid;grid-template-columns:170px 1fr 210px;align-items:center;gap:18px;padding:8px 18px;border-radius:24px;border:3px solid var(--c-cell-edge);background:var(--c-surface-inset)}
+#ui .as-b-row:last-child{border-color:var(--c-gold);background:var(--c-sel)}#ui .as-b-row>.as-art{width:170px;height:116px}
+#ui .as-b-row .as-heading{font-size:28px}#ui .as-row-gems{display:flex;gap:24px;margin-top:12px;color:var(--c-ink-deep);font:500 25px/1.1 AssociationSignika}#ui .as-row-gems img{width:28px;height:30px}
+#ui .as-b-row .as-small{margin-top:7px;font-size:19px}#ui .as-b-row .as-cta{height:65px;min-width:0;width:100%;font-size:30px;padding:0 12px}
+#ui .as-c-object{position:absolute;left:26px;top:113px;width:772px;height:545px;border-radius:28px;background:radial-gradient(ellipse at 50% 38%,#668ac4 0,#2b487d 55%,#20345d 100%);overflow:hidden}
+#ui .as-c-object:before{content:"";position:absolute;width:600px;height:600px;left:85px;top:-160px;border:2px solid #f3d59177;border-radius:50%;box-shadow:0 0 0 24px #f3d59112,0 0 0 48px #f3d5910a}
+#ui .as-c-object>.as-art{position:absolute;left:75px;top:8px;width:620px;height:402px}
+#ui .as-c-label{position:absolute;left:24px;right:24px;top:385px;text-align:center;color:#fff6d2;font:34px/1 Lilita}
+#ui .as-c-object .as-planselect{position:absolute;left:26px;right:26px;bottom:22px}
+#ui .as-c-detail{position:absolute;left:838px;right:32px;top:116px;bottom:40px}
+#ui .as-c-detail>.as-heading{margin-bottom:18px;font-size:36px}#ui .as-c-detail .as-total{margin:16px 0 4px}
+#ui .as-c-detail .as-perks{grid-template-columns:1fr;gap:4px;margin-top:16px}
+#ui .as-c-detail .as-perk{padding:6px 12px;background:transparent;border-bottom:2px solid var(--c-cell-edge);border-radius:0}
+#ui .as-c-detail .as-perk img{width:42px;height:42px}#ui .as-c-detail .as-perk b{font-size:23px}#ui .as-c-detail .as-perk small{display:inline;margin-left:9px;font-size:20px}
+#ui .as-c-detail .as-perk div{display:flex;align-items:baseline;flex-wrap:wrap}#ui .as-c-detail>.as-cta{position:absolute;left:0;right:0;bottom:0;width:100%}
+#ui .as-shell.as-d{background:linear-gradient(105deg,#233c6c,#345c94);border-color:#f7d990}
+#ui .as-d .as-title,#ui .as-d .as-kicker{color:#fff5d1}
+#ui .as-d-hero{position:absolute;left:20px;top:117px;width:855px;height:540px;background:radial-gradient(ellipse,#7295ca77,transparent 68%)}
+#ui .as-d-hero>.as-art{position:absolute;left:0;top:-10px;width:855px;height:475px}
+#ui .as-d-banner{position:absolute;left:36px;right:36px;bottom:10px;border-radius:20px;background:var(--c-sel);padding:16px 20px;text-align:center;box-shadow:0 5px #bc842b}
+#ui .as-d-banner .as-heading{font-size:36px}#ui .as-d-banner .as-copy{margin-top:5px}
+#ui .as-d-detail{position:absolute;left:914px;right:26px;top:110px;bottom:35px;border-radius:28px;background:var(--c-panel);padding:22px}
+#ui .as-d-detail .as-planselect button{min-height:62px;font-size:26px;padding:8px}
+#ui .as-d-detail .as-metrics{margin-top:16px}#ui .as-d-detail .as-metric{padding:14px 10px;grid-template-columns:38px 1fr;gap:7px}#ui .as-d-detail .as-metric img{width:36px}
+#ui .as-d-detail .as-total{margin-top:15px}
+#ui .as-d-detail .as-perks{grid-template-columns:1fr 1fr;margin-top:18px;gap:12px}
+#ui .as-d-detail .as-perk{padding:10px;gap:10px}#ui .as-d-detail .as-perk img{width:40px;height:48px}#ui .as-d-detail .as-perk b{font-size:22px}#ui .as-d-detail .as-perk small{font-size:19px}
+#ui .as-d-detail>.as-cta{position:absolute;bottom:20px;left:22px;right:22px;width:calc(100% - 44px)}
+#ui .as-d>.as-fine{color:#e4eaf6}
+#ui .as-e-scene{position:absolute;left:22px;top:112px;width:546px;height:550px;border-radius:28px;background:linear-gradient(#4168a2,#243b68);overflow:hidden}
+#ui .as-e-scene:before{content:"";position:absolute;left:50px;top:20px;width:430px;height:430px;border:3px solid #f5d68d66;border-radius:50%;box-shadow:0 0 0 20px #f5d68d0d}
+#ui .as-e-scene>.as-art{position:absolute;left:-22px;top:92px;width:590px;height:410px}
+#ui .as-e-scene .as-heading{position:absolute;top:22px;left:22px;right:22px;text-align:center;font-size:38px;color:#fff1c8}
+#ui .as-e-scene .as-copy{position:absolute;left:28px;right:28px;bottom:20px;color:#f9efd5;text-align:center;font-size:24px}
+#ui .as-e-book{position:absolute;left:608px;right:25px;top:112px;height:500px;background:var(--c-panel);border:10px solid #4a85c6;border-radius:30px;box-shadow:0 7px #2c5c98;padding:22px 24px}
+#ui .as-ring{position:absolute;left:-30px;width:42px;height:17px;border:5px solid #dceaf5;border-radius:12px;background:#3974b5;box-shadow:0 2px #254875}
+#ui .as-e-book>.as-heading{font-size:32px;margin-bottom:18px}#ui .as-e-book .as-metric{padding:13px 18px}
+#ui .as-e-book .as-perks{grid-template-columns:1fr 1fr;margin-top:18px;gap:12px}
+#ui .as-e-book .as-perk{border:2px solid var(--c-cell-edge);padding:14px;height:96px}
+#ui .as-e-footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:14px}
+#ui .as-e-footer .as-total{font-size:22px}#ui .as-e-footer .as-small{font-size:18px;margin-top:5px}
+#ui .as-e-tabs{position:absolute;left:24px;right:24px;bottom:-64px;height:70px}
+#ui .as-e-tabs button{border-radius:0 0 22px 22px;min-height:70px;font-size:27px}
+#ui .as-e-tabs button[aria-pressed=true]{transform:translateY(-6px);height:76px}
+#ui .as-active-scene{position:absolute;left:30px;top:125px;width:600px;height:480px;border-radius:28px;background:radial-gradient(#fff0b6,#f8f3e8)}
+#ui .as-active-scene>.as-art{width:100%;height:400px}#ui .as-active-scene .as-heading{text-align:center}
+#ui .as-active-detail{position:absolute;left:680px;right:32px;top:125px;bottom:45px}
+#ui .as-active-detail .as-perks{grid-template-columns:1fr 1fr;margin-top:24px}
+#ui .as-active-detail .as-metrics{margin:20px 0}#ui .as-active-detail .as-cta{margin-top:24px;min-width:390px}
+#ui .as-cta:disabled{background:var(--c-disabled);color:var(--c-ink-muted);-webkit-text-stroke:0;box-shadow:inset 0 0 0 3px var(--c-disabled-edge)}
+#ui .as-home{position:absolute;left:495px;top:220px;width:850px;padding:36px;text-align:center;background:var(--c-panel);border:5px solid white;border-radius:40px;box-shadow:var(--sh-panel)}
+#ui .as-home>.as-art{width:125px;height:125px;margin:0 auto 15px}#ui .as-home .as-copy{margin:16px 0 28px}
+#ui .as-home .as-heading{font-size:42px}#ui .as-home .as-small{margin-top:18px}
+#ui .as-wallet{position:absolute;right:30px;top:12px;padding:10px 22px;background:var(--c-panel);border-radius:var(--r-pill);font:25px/1.1 Lilita;display:flex;align-items:center;gap:20px;box-shadow:var(--sh-cell)}
+#ui .as-wallet img{height:34px;width:34px;object-fit:contain}#ui .as-wallet span{display:flex;align-items:center;gap:9px;color:var(--c-ink-cool)}
+#ui .as-badge{position:absolute;left:195px;top:20px;width:86px;height:86px;border:0;background:transparent}#ui .as-badge img{width:100%;height:100%;object-fit:contain}
+#ui .as-announcer{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#ui .as-e-book{height:520px}#ui .as-c-detail .as-metric{padding:12px 18px}#ui .as-c-detail>.as-heading{margin-bottom:14px}#ui .as-c-detail .as-perk{padding:4px 12px}
+#ui .as-d-detail .as-perk{height:76px;padding:8px 10px}#ui .as-d-detail .as-perks{margin-top:12px}#ui .as-d-detail .as-small{font-size:19px}
+#ui .as-e>.as-fine{left:auto;right:110px;top:38px;bottom:auto;font-size:21px}
+#ui .as-e-scene>.as-art{height:380px;top:92px}#ui .as-b-hero .as-small{display:none}
+#ui .as-c-object>.as-art{height:366px;top:0}
+.mk-states .as-reviewbutton{flex:none;border:0;border-radius:999px;background:#ffffff22;color:white;font:600 14px/1.1 AssociationSignika;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.mk-states .as-reviewbutton[aria-pressed=true]{background:#ffb61e;color:#4a2f1a}
+.mk-states .mk-title{display:none}.mk-note.show{display:block}
+
+#ui .as-shell.as-member{top:92px}
+/* Three complete offers: object-led headers, aligned reward rows, shared perks. */
+#ui .as-shell.as-f{top:92px;height:764px;transform:scale(.95);transform-origin:top center;background:linear-gradient(#fffefa,#f7ecd7);border:4px solid var(--c-rim)}
+#ui .as-f .as-header{top:14px;height:72px}#ui .as-f .as-header img{width:65px;height:65px}#ui .as-f .as-title{font-size:40px}#ui .as-f .as-kicker{font-size:20px}
+#ui .as-f-intro{position:absolute;right:110px;top:35px;font:400 24px AssociationSignika;color:var(--c-ink)}
+#ui .as-f-cards{position:absolute;left:28px;right:28px;top:116px;height:488px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+#ui .as-f-card{position:relative;min-width:0;border:3px solid #dfb988;border-radius:var(--r-l);background:linear-gradient(#e9a85b,#b86935);box-shadow:0 6px 0 #815029,0 12px 20px #593c2622;padding:0 16px 15px}
+#ui .as-f-card:nth-child(2){border-color:#9dc4ee;background:linear-gradient(#79b8ea,#3977b8);box-shadow:0 6px 0 #28538c,0 12px 20px #24466e22}
+#ui .as-f-card:nth-child(3){border-color:#ffcf55;background:linear-gradient(#ffce61,#d9912b);box-shadow:0 6px 0 #97611f,0 12px 20px #593c2622}
+#ui .as-f-hero{position:relative;height:205px;isolation:isolate}
+#ui .as-f-hero:before{content:'';position:absolute;inset:0 -10px -15px;background:radial-gradient(ellipse at 50% 42%,#fff9dce8,transparent 66%);z-index:-1}
+#ui .as-f-hero:after{content:'✦';position:absolute;left:20px;top:36px;color:#fff8c9;font-size:34px;transform:rotate(12deg);text-shadow:390px 30px #fff8c9;z-index:-1}
+#ui .as-f-hero .as-art{position:absolute;left:30px;top:-41px;width:calc(100% - 60px);height:250px;filter:drop-shadow(0 7px 3px #52391d30)}
+#ui .as-f-ribbon{position:absolute;top:175px;left:-10px;right:-10px;height:53px;border:2px solid #fff4c3;border-radius:10px;background:var(--c-sel);box-shadow:0 4px #7b481f35;display:flex;align-items:center;justify-content:center;gap:14px;z-index:2}
+#ui .as-f-ribbon h2{font:34px/1 Lilita;color:var(--c-ink-deep);margin:0}
+#ui .as-f-ribbon span{font:600 19px/1 AssociationSignika;color:#774314;border-left:2px solid #dfb75a;padding-left:14px}
+#ui .as-f-body{position:absolute;left:15px;right:15px;top:242px;bottom:89px;background:var(--c-panel);border:2px solid #fff2d9;border-radius:var(--r-m);padding:0 18px}
+#ui .as-f-row{height:50px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--c-cell-edge);font:400 25px/1 AssociationSignika;color:var(--c-ink)}
+#ui .as-f-row img{width:38px;height:38px;object-fit:contain}#ui .as-f-row strong{margin-left:auto;font:34px/1 Lilita;color:var(--c-ink-cool)}#ui .as-f-row em{font:400 22px/1 AssociationSignika;font-style:normal;color:var(--c-ink)}
+#ui .as-f-total{display:flex;align-items:baseline;justify-content:space-between;margin-top:9px;font:400 22px/1 AssociationSignika;color:var(--c-ink)}#ui .as-f-total strong{font:30px/1 Lilita;color:var(--c-ink-cool)}
+#ui .as-f-card>.as-cta{position:absolute;bottom:14px;left:18px;width:calc(100% - 36px);height:62px;font-size:32px}
+#ui .as-f-shared{position:absolute;left:28px;right:28px;top:620px}
+#ui .as-f-shared-label{font:600 22px/1 AssociationSignika;color:var(--c-ink-cool);margin-bottom:8px}
+#ui .as-f-shared .as-perks{gap:12px}#ui .as-f-shared .as-perk{background:#ffffffa6;border:1px solid var(--c-cell-edge);padding:8px 12px;height:70px;gap:10px}#ui .as-f-shared .as-perk img{width:44px;height:44px}
+#ui .as-f-shared .as-perk b{font:600 22px/1.1 AssociationSignika}#ui .as-f-shared .as-perk small{font:400 19px/1.2 AssociationSignika;margin-top:3px}
+#ui .as-f>.as-fine{font-size:18px;bottom:8px}
+
+</style><script src="kit/embed.js"></script></head><body>
+<div id="ui" class="mk-stage mk-bg-ranch" data-rank="E|450" data-nav="home">
+<div data-state="Association"><div id="as-mount"></div></div>
+</div>
+<div class="mk-note"><b>Association design review:</b> New three-offer layout follows the user-supplied object-led pack reference. A–E retain historical directions. All use the same brief and three membership durations. <a href="13-association-review.html">Art &amp; screenshot review</a>. Buying and daily claiming are in-memory simulations, never real purchases. The daily claim grants member bonus tickets only, capped at 5. No clock, payment SDK, Hurdle Hop gameplay or live save is connected. Review fixture buttons deliberately reset the preview.</div>
+<script src="kit/mock.js"></script><script>
+'use strict';
+const PLANS=[{days:7,price:'1.99',now:50,daily:30,total:260},{days:15,price:'3.99',now:100,daily:30,total:550},{days:30,price:'6.99',now:200,daily:35,total:1250}];
+const ART=Object.fromEntries(['crest','card','stud-ticket','hop-ticket','horseshoe','whistle','scarf','handshake','team','welcome','hurdle-hop','pack-7','pack-15','pack-30'].map(function(name){return[name,{id:'association_'+name.replaceAll('-','_'),file:'art/association/'+name+'-v1.webp'}]}));
+ART.crest.file='art/association/crest-v3.webp';
+ART['stud-ticket'].file='art/association/stud-ticket-v2.webp';
+ART['hop-ticket'].file='art/association/hop-c-25d-v1.webp';
+ART.horseshoe.file='art/association/horseshoe-v4.webp';
+ART.whistle.file='art/association/whistle-v3.webp';
+ART.scarf.file='art/association/scarf-v2.webp';
+ART['hurdle-hop'].file='art/association/hurdle-hop-v6.webp';
+for(const days of [7,15,30]) ART['offer-'+days]={id:'association_offer_hero_'+days,file:'art/association/offer-hero-'+days+'-v1.webp'};
+const VARIANTS={f:'New · Three offers',a:'A · Offer cards',b:'B · Pack shop',c:'C · Hero package',d:'D · Team spirit',e:'E · Ranch notebook'};
+let layout=new URLSearchParams(location.search).get('layout')||'f';if(!VARIANTS[layout])layout='a';
+let state={route:'offer',selected:30,member:EMBED.member(),claimed:false,gems:72,tickets:3,message:''};
+const mount=document.getElementById('as-mount');
+function image(name,cls,alt){const a=ART[name];return '<img class="as-art '+(cls||'')+'" src="'+a.file+'" data-art-id="'+a.id+'" alt="'+(alt||name.replaceAll('-',' '))+'" draggable="false">'}
+function native(file,cls){return '<img class="'+(cls||'')+'" src="../img/'+file+'.webp" alt="" draggable="false">'}
+function plan(days){return PLANS.find(function(p){return p.days===days})}
+function selected(){return plan(state.selected)}
+function title(){return '<header class="as-header">'+image('crest')+'<div><div class="as-kicker">Alpaca Breeders’ Association</div><h1 class="as-title">Breeders’ Card</h1></div></header>'}
+function closeButton(){return '<button class="as-close" data-action="close" aria-label="Close and return to ranch"><span aria-hidden="true">×</span></button>'}
+function buy(p){return '<button class="mk-cta as-cta" data-buy="'+p.days+'" aria-label="Join '+p.days+'-day membership for $'+p.price+'">Join · $'+p.price+'</button>'}
+function chooser(){return '<div class="as-planselect">'+PLANS.map(function(p){return '<button data-plan="'+p.days+'" aria-pressed="'+(p.days===state.selected)+'">'+p.days+' days<small>$'+p.price+'</small></button>'}).join('')+'</div>'}
+function metrics(p){return '<div class="as-metrics"><div class="as-metric">'+native('ui/gem')+'<strong>'+p.now+' gems</strong><small>Immediately</small></div><div class="as-metric as-daily">'+native('ui/gem')+'<strong>'+p.daily+' gems</strong><small>Every day × '+p.days+'</small></div></div>'}
+function total(p){return '<div class="as-total"><strong>'+p.total.toLocaleString('en-US')+'</strong> gems in total</div>'}
+function totalNote(){return '<div class="as-small">If every daily gift is claimed.</div>'}
+function perks(){return '<div class="as-perks">'+
+'<div class="as-perk">'+image('hop-ticket')+'<div><b>+2 Hop Tickets / day</b><small>Hold 5 instead of 3</small></div></div>'+
+'<div class="as-perk">'+image('stud-ticket')+'<div><b>1 free board refresh</b><small>Stud Board · every day</small></div></div>'+
+'<div class="as-perk">'+native('feature/club-cup')+'<div><b>+1 Headline entry</b><small>Every day</small></div></div>'+
+'<div class="as-perk">'+image('scarf')+'<div><b>Member scarf</b><small>Hurdle Hop · while active</small></div></div></div>'}
+function fine(){return '<div class="as-fine">'+(layout==='e'&&!state.member?'Prototype: no real purchases':'Same perks for every duration. Gem totals assume every daily gift is claimed. · Prototype: no real purchases')+'</div>'}
+function layoutF(){return '<div class="as-f-intro">A little extra. Every ranch day.</div><div class="as-f-cards">'+PLANS.map(function(p,i){return '<article class="as-f-card" data-offer="'+p.days+'"><div class="as-f-hero">'+image('offer-'+p.days,'','Illustrated membership gem bundle')+'</div><div class="as-f-ribbon"><h2>'+p.days+'-day membership</h2>'+(p.days===30?'<span>Best value</span>':'')+'</div><div class="as-f-body"><div class="as-f-row">'+native('ui/gem')+'<span>Get now</span><strong>'+p.now+'</strong></div><div class="as-f-row">'+native('ui/gem')+'<span>Every day</span><strong>'+p.daily+' <em>× '+p.days+' days</em></strong></div><div class="as-f-total"><span>Total gems</span><strong>'+p.total.toLocaleString('en-US')+'</strong></div></div>'+buy(p)+'</article>'}).join('')+'</div><div class="as-f-shared"><div class="as-f-shared-label">Included with every membership</div>'+perks()+'</div>'}
+function layoutA(){return '<div class="as-a-caption">Choose your time in the herd.</div><div class="as-a-cards">'+PLANS.map(function(p){return '<article class="as-offer-card"><div class="as-heading">'+p.days+'-day membership</div>'+(p.days===30?'<span class="as-best">Best value</span>':'')+image('pack-'+p.days)+metrics(p)+total(p)+buy(p)+'</article>'}).join('')+'</div><div class="as-perkstrip">'+perks()+'</div>'}
+function layoutB(){return '<div class="as-b-hero">'+image('handshake')+'<div class="as-heading">Friends at the ranch.<br>Rivals on the track.</div><div class="as-small">Find your place in the Association.</div></div><div class="as-b-list">'+PLANS.map(function(p){return '<article class="as-b-row">'+image('pack-'+p.days)+'<div><div class="as-heading">'+p.days+'-day membership</div><div class="as-row-gems"><span>'+native('ui/gem')+' '+p.now+' now</span><span>'+p.daily+' / day</span></div><div class="as-small">'+p.total.toLocaleString('en-US')+' total gems · claim every day</div></div>'+buy(p)+'</article>'}).join('')+'</div><div class="as-perkstrip">'+perks()+'</div>'}
+function layoutC(){const p=selected();return '<div class="as-c-object">'+image('pack-'+p.days)+'<div class="as-c-label">A little extra. Every day.</div>'+chooser()+'</div><div class="as-c-detail"><div class="as-heading">'+p.days+' days of ranch adventures</div>'+metrics(p)+total(p)+totalNote()+perks()+buy(p)+'</div>'}
+function layoutD(){const p=selected();return '<div class="as-d-hero">'+image('team')+'<div class="as-d-banner"><div class="as-heading">Great rivals. Better friends.</div><div class="as-copy">Race together. Make every day count.</div></div></div><div class="as-d-detail">'+chooser()+metrics(p)+total(p)+totalNote()+perks()+buy(p)+'</div>'}
+function layoutE(){const p=selected();return '<div class="as-e-scene"><div class="as-heading">Your place in the herd.</div>'+image('welcome')+'<div class="as-copy">A warm welcome.<br>A little more for every ranch day.</div></div><div class="as-e-book">'+[60,175,290,405].map(function(t){return '<i class="as-ring" style="top:'+t+'px" aria-hidden="true"></i>'}).join('')+'<div class="as-heading">Your '+p.days+'-day membership</div>'+metrics(p)+perks()+'<div class="as-e-footer"><div>'+total(p)+totalNote()+'</div>'+buy(p)+'</div><div class="as-e-tabs">'+chooser()+'</div></div>'}
+function memberView(){const p=plan(state.member);return '<div class="as-active-scene">'+image('welcome')+'<div class="as-heading">You’re part of the herd!</div></div><div class="as-active-detail"><div class="as-heading">'+p.days+'-day membership · Active</div><div class="as-copy" style="margin-top:12px">'+(state.claimed?'Today’s gift is collected. See you tomorrow!':'Your first daily gift is ready.')+'</div><div class="as-metrics"><div class="as-metric">'+native('ui/gem')+'<strong>'+p.daily+' gems</strong><small>Today’s gift</small></div><div class="as-metric as-daily">'+image('hop-ticket')+'<strong>+2 tickets</strong><small>Member bonus · cap 5</small></div></div>'+perks()+'<button class="mk-cta as-cta" data-action="claim" '+(state.claimed?'disabled':'')+'>'+(state.claimed?'✓ Claimed today':'Claim daily gift')+'</button><div class="as-small" style="margin-top:18px">Membership time left: '+EMBED.memberLeft()+' · Prototype: no gems added</div></div>'}
+function wallet(){return '<div class="as-wallet"><span>'+native('ui/gem')+'<b data-wallet-gems>'+state.gems+'</b></span><span>'+image('hop-ticket')+'<b data-wallet-tickets>'+state.tickets+' / '+(state.member?5:3)+'</b></span></div>'}
+function render(){const isHome=state.route==='home';document.getElementById('ui').dataset.route=state.route;
+mount.innerHTML=(isHome?'':'<div class="as-scrim"></div>')+wallet()+(state.member?'<button class="as-badge" data-action="open" aria-label="Open membership">'+image('crest')+'</button>':'')+(isHome?'<div class="as-home">'+image('crest')+'<div class="as-heading">'+(state.member?'Welcome back, member!':'Alpaca Breeders’ Association')+'</div><div class="as-copy">'+(state.member?(state.claimed?'Daily gift collected. Your member perks are active.':'Your member gift is ready.'): 'A friendly club for ranchers and cheerful rivals.')+'</div><button class="mk-cta as-cta" data-action="open">'+(state.member?'View membership':'Explore membership')+'</button><div class="as-small">Prototype: no real purchases</div></div>':'<section class="as-shell as-'+(state.member?'member':layout)+'">'+title()+closeButton()+(state.member?memberView():({f:layoutF,a:layoutA,b:layoutB,c:layoutC,d:layoutD,e:layoutE})[layout]())+fine()+'</section>')+'<div class="as-announcer" role="status" aria-live="polite">'+state.message+'</div>';
+document.querySelectorAll('[data-layout]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.layout===layout)});
+document.title='13 · Association · '+VARIANTS[layout];}
+function fixture(name){state={route:'offer',selected:30,member:null,claimed:false,gems:72,tickets:3,message:''};if(name!=='buy'){state.member=30;state.gems=272;if(name==='claimed'){state.claimed=true;state.gems=307;state.tickets=5}}render()}
+document.addEventListener('click',function(e){const b=e.target.closest('button');if(!b||b.disabled)return;
+if(b.dataset.layout){layout=b.dataset.layout;history.replaceState(null,'','?layout='+layout+'#Association');render()}
+if(b.dataset.plan){state.selected=Number(b.dataset.plan);render()}
+if(b.dataset.fixture)fixture(b.dataset.fixture);
+if(b.dataset.buy&&!state.member){const p=plan(Number(b.dataset.buy));state.selected=p.days;state.member=p.days;state.claimed=false;state.message='Membership active for '+p.days+' days. Prototype: no charge, no gems added.';EMBED.bought(p.days);render()}
+if(b.dataset.action==='close'){state.route='home';render()}
+if(b.dataset.action==='open'){state.route='offer';render()}
+if(b.dataset.action==='claim'&&state.member&&!state.claimed){state.gems+=plan(state.member).daily;state.tickets=Math.min(5,state.tickets+2);state.claimed=true;state.message='Daily gift claimed. See you tomorrow!';render()}
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){state.route='home';render()}});
+const bar=document.querySelector('.mk-states');bar.querySelector('[data-s]').remove();
+Object.entries(VARIANTS).forEach(function(entry){const b=document.createElement('button');b.className='as-reviewbutton';b.dataset.layout=entry[0];b.textContent=entry[1];bar.append(b)});
+[['buy','Not a member'],['member','Member'],['claimed','Claimed today']].forEach(function(entry){const b=document.createElement('button');b.className='as-reviewbutton';b.dataset.fixture=entry[0];b.textContent=entry[1];bar.append(b)});
+const reviewLink=document.createElement('a');reviewLink.href='13-association-review.html';reviewLink.textContent='Art review';bar.append(reviewLink);
+window.AssociationReview={getState:function(){return JSON.parse(JSON.stringify(state))},plans:PLANS,art:ART};
+render();dispatchEvent(new Event('resize'));
+</script></body></html>
+

@@ -1,0 +1,11 @@
+{
+  "step": "step.mp3",
+  "cheer": "cheer.mp3",
+  "jump": "jump.mp3",
+  "land": "land.mp3",
+  "slide": "slide.mp3",
+  "hit": "hit.mp3",
+  "crowd": "crowd.mp3",
+  "boost": "boost.mp3",
+  "finish": "finish.mp3"
+}

@@ -1,6 +1,7 @@
 // ui/screens/headline-cup — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
-import { STAT_NAMES5 } from "../stat-cell.js";
+import { STAT_NAMES5, statRowHTML, capsOf } from "../stat-cell.js";
+import { raceStrip, shortName } from "../race-strip.js";
 import { oe } from "../../platform/bundle-helpers.js";
 import { dn, dt } from "../../audio/engine.js";
 import {
@@ -18,17 +19,18 @@ import {
   tn,
   vn,
 } from "../components.js";
-import { Ns, bs } from "../../data/equipment.js";
+import { Ns, bs, es } from "../../data/equipment.js";
 import { SKILL_CATALOG, initCatalog } from "../../data/catalog.js";
 import { Gi, Rv, initRaceSimulation } from "../../race/simulation.js";
 import { dayKey, initClock } from "../../platform/clock.js";
-import { TIERS, tierFor, firstMedalPlace } from "../../data/balance-v2.js";
+import { MEDAL_BANDS, tierFor, firstMedalPlace } from "../../data/balance-v2.js";
 import { $p, initBreedingAndRank } from "../../systems/breeding-rank.js";
 import { findRaceSeed, initCareerRules } from "../../systems/career.js";
 import { Pu, a0, na, s0 } from "./care.js";
 import {
   JR,
   KM,
+  Px,
   Ou,
   QR,
   Tc,
@@ -131,57 +133,66 @@ export function initialize() {
               },
               x = () => {
                 let L = Tc();
-                ((m.textContent = s.name),
-                  m.append(rn(s)),
-                  g.replaceChildren(v(L.ground), M("i"), v(`${L.m}m`)));
+                ((m.textContent = s.name), m.append(rn(s)));
+                // runner picker in the same place as on the other race screens (8 Dec 2026 race set)
+                g.className = "rc-apts rs-pick";
+                g.replaceChildren(
+                  ...jM(e.herd, L).map((a) => {
+                    const k = M("div", "rs-pk" + (a === s ? " on" : ""), `<img src="${a.face || `./img/feature/head-${a.coat}.webp`}" draggable="false"><b>${a.name}</b>${a.retired ? '<em>Retired</em>' : ""}`);
+                    Qt(k, () => A(a), !1);
+                    return k;
+                  }),
+                );
               },
-              b = M("div", "fx-panel rc-panel hl-panel"),
+              b = M("div", "fx-panel rc-panel hl-panel cc-on hl-on rs-a"),
               y = M("div", "hl-top"),
               w = M("div", "hl-list");
-            (b.append(
-              y,
-              w,
-              M(
-                "div",
-                "hl-safe",
-                "No risk: Headline Cups never affect careers",
-              ),
-            ),
-              n.append(b));
+            n.append(b);
+            const entry = M("div", "rs-entry");
+            n.append(entry);
+            // 8 Dec 2026 race set: the same strip + card as the Career screen.
+            // Strip: this week's 7 courses (today highlighted). Card: course picture, key stats, medal bands, note.
+            const DAY3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            const slug = (c) => c.name.toLowerCase().replace(/[^a-z]+/g, "-");
+            const GND = { Grass: "grass", Mud: "mud", Snow: "snow" };
+            const MED = { 1: "Gold", 2: "Silver", 3: "Bronze" };
             let S = () => {
                 let L = Tc(),
                   k = il(e),
                   B = eC(e, s),
-                  H = B
-                    ? `<small>First top 3:</small><span>${Fx}<b>${pe(m0)}</b>${nC}</span>`
-                    : `<small>${s.retired ? "Retired runners:" : "Big prize won today"}</small><span><em>Top 3</em>${Fx}<b>${Ou}</b></span>`;
-                y.innerHTML = `<div class="hl-day">Today</div><div class="hl-what"><b>${L.name}</b><span>${L.ground} ${L.m}m</span><small class="hl-keys">${L.keys.map(([k, v]) => `<i class="sc-chip"><img src="./img/feature/stat-${STAT_NAMES5[k].toLowerCase()}.webp">${STAT_NAMES5[k]} ${v}</i>`).join("")}</small></div><div class="hl-prize${B ? "" : " small"}">${H}</div><div class="hl-left${k ? "" : " out"}">${k ? `<b>${k}</b>${k === 1 ? "entry" : "entries"} left` : `New race in<b>${kx()}</b>`}</div>`;
+                  today = Px.indexOf(L),
+                  img = (src, c = "") => `<img class="${c}" src="${src}" draggable="false">`;
+                // 8 Dec 2026 option A: progress track of this week's 7 courses (race-strip.js)
+                const row = raceStrip(
+                  Px.map((c, i) => {
+                    const got = e.medals?.[i] || {},
+                      best = [1, 2, 3].find((p) => got[p]);
+                    return i === today
+                      ? { art: `./img/medals/${slug(c)}-1.webp`, name: shortName(c.name), st: "now", sub: `Today · ${kx()}` }
+                      : i < today && best
+                        ? { art: `./img/medals/${slug(c)}-${best}.webp`, name: shortName(c.name), st: "done", sub: `${MED[best]} won` }
+                        : { art: `./img/medals/${slug(c)}-1.webp`, name: shortName(c.name), st: i < today ? "past" : "next", sub: DAY3[i] };
+                  }),
+                );
+                const have = es(s.coat, s.st);
+                const tier = tierFor(s, L), won = e.medals?.[today] || {};
+                const nextTier = tier > 0 ? Math.max(1, tier - 1) : 3;
+                const medals = [3, 2, 1].map((p) => {
+                  const band = MEDAL_BANDS[p], got = !!won[p];
+                  return `<div class="hl-m${got ? " got" : ""}${!got && p === nextTier ? " next" : ""}">${img(`./img/medals/${slug(L)}-${p}.webp`)}<span><b>${MED[p]}${got ? " ✓" : ""}</b>${band[0]} · ${band[1]}</span></div>`;
+                }).join("");
+
+                const best = [1, 2, 3].find((p) => won[p]);
+                const short = L.keys.map(([st, v]) => [st, v - have[st]]).filter(([, d]) => d > 0).sort((a, b2) => b2[1] - a[1])[0];
+                const note = [short ? `<b>${STAT_NAMES5[short[0]]} is short</b> for bronze` : tier ? `Ready for <b>${MED[tier]}</b>` : "", B ? `First top 3 today: ${pe(m0)} + carrot` : `Top 3: ${Ou}`].filter(Boolean).join(" · ");
+                const card = M("div", "cc-card");
+                card.innerHTML = `<div class="cc-thumb hl-pic" style="background-image:url(./img/headline/${slug(L)}.webp)"><span class="cc-dist">${img("./img/feature/team-flag.webp")}${L.m.toLocaleString("en-US")} m</span></div><div class="cc-info"><div class="cc-top"><b class="cc-name">${L.name}</b><i class="cc-gnd ${GND[L.ground]}">${L.ground}</i><i class="cc-gnd d">${L.m} m</i></div><div><div class="rs-zone">Key stats for a medal</div><div class="sc-row cc-sc">${statRowHTML(have, capsOf(s), { needs: L.keys, dimOthers: true })}</div></div><div class="hl-meds">${medals}</div><div class="cc-note">${note}</div></div>`;
+                b.replaceChildren(row, card);
+                entry.innerHTML = k ? `${img("./img/medals/" + slug(L) + "-1.webp")}<b>${k}</b> ${k === 1 ? "entry" : "entries"} <small>left today</small>` : `<small>New race in</small> <b>${kx()}</b>`;
+                entry.classList.toggle("out", !k);
               },
               E = new Map(),
-              _ = () => {
-                let L = Tc(),
-                  k = jM(e.herd, L),
-                  B = k[0];
-                (w.replaceChildren(), E.clear());
-                for (let H of k) {
-                  let q = KM(H, L),
-                    z = M(
-                      "div",
-                      "hl-row" +
-                        (H === s ? " on" : "") +
-                        (H.retired ? " old" : ""),
-                    ),
-                    G = M("div", "hl-tags");
-                  H.retired && G.append(M("i", "hl-old", "Retired"));
-                  G.append(M("i", "hl-tier t" + tierFor(H, L), TIERS[tierFor(H, L)]));
-                  let O = M("div", "hl-pct", `<b>${q}%</b>`);
-                  (H === B && O.prepend(Dt("team-crown-1", "hl-crown")),
-                    z.append(Sn(H), M("b", "hl-nm", H.name), G, O),
-                    Qt(z, () => A(H), !1),
-                    E.set(H, z),
-                    w.append(z));
-                }
-              },
+              _ = () => x(),
               A = (L) => {
                 L !== s &&
                   (dt.pick(),
@@ -190,7 +201,7 @@ export function initialize() {
                   E.get(L)?.classList.add("on", "hit"),
                   i.fade(() => {
                     (i.race.stand(c(s)), x(), S());
-                  }));
+                  }), x(), S());
               },
               T = Je(n, "ENTER", function L(k) {
                 if (k !== !0 && i.careReady)

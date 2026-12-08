@@ -411,7 +411,7 @@ float viewDist(float d){ return (uNear * uFar) / ((uFar - uNear) * d - uFar) * -
         render(t, e, n = 0) {
           let s = this.r,
             r = this.focus,
-            o = this.grade,
+            o = t.userData.grade ? { ...this.grade, ...t.userData.grade } : this.grade,
             a = this.half.width,
             l = this.half.height;
           (s.setRenderTarget(this.rt), s.render(t, e));

@@ -534,6 +534,8 @@ export function createOriginalOnboarding(ctx) {
         point(on('#bar [data-to="races"]'), "Tap Race. George is waiting at the Hurdle Hop!");
       else if (route === "races")
         point(on("#feat .rb-card", "Hurdle"), "Play the Hurdle Hop. Top 3 wins Coach Whistles.");
+      else if (route === "hop")
+        point(on("#feat .fx-dock"), "Press ENTER. Your timing wins, not stats.");
       else back("Go back to the ranch.");
     } else if (step === "whistle") {
       const racer = st.herd.find((a) => /starry/i.test(a.name)) || st.herd.find((a) => !a.retired);

@@ -5,6 +5,8 @@ import { showDialogue } from "./dialogue.js";
 import { openHurdleHop, setHopCtx } from "./hurdle-hop.js";
 import { BOOK_GEMS, COURSE_SET_GEMS, MEDAL_BANDS, MEDAL_GEMS, TRAIN_SLOT2_COST, hopState, medalCount, trainSlots } from "../data/balance-v2.js";
 import { Px, Tc } from "../systems/headline-cup.js";
+import { ensureEvents } from "../systems/live-events.js";
+import { startHomeWidgets } from "./home-widgets.js";
 
 // head picture for any alpaca (mutation foals carry their own face path)
 const faceOf = (a) => a?.face || `./img/feature/head-${a?.coat}.webp`;
@@ -118,13 +120,12 @@ export function openMedalBook(ctx) {
   const fresh = st.medalNews && st.medalNews.at > (st.medalBookSeenAt || 0) ? st.medalNews.courseIndex : -1;
   st.medalBookSeenAt = Date.now();
   const COURSE_ART = { Grass: "grass", Mud: "mud", Snow: "snow" };
-  const POS = ["20% 40%", "70% 30%", "40% 70%", "50% 50%", "80% 60%", "10% 70%", "50% 40%"];
   const root = el("div", "mbk");
   const cards = Px.map((c, i) => {
     const row = book[i] || {};
     return `<div class="mbk-cd${i === today ? " today" : ""}">${i === fresh ? '<div class="mbk-dot">!</div>' : ""}
       <b class="nm">${c.name}</b>
-      <div class="mbk-pic" style="background-image:url(./img/ftue/course-${COURSE_ART[c.ground] || "grass"}.webp);background-position:${POS[i % POS.length]}"><span class="day">${i === today ? "TODAY" : DAYS[i]}</span><span class="ds">${c.ground} · ${c.m.toLocaleString("en-US")} m</span></div>
+      <div class="mbk-pic" style="background-image:url(./img/headline/${c.name.toLowerCase().replace(/[^a-z]+/g, "-")}.webp);background-position:center"><span class="day">${i === today ? "TODAY" : DAYS[i]}</span><span class="ds">${c.ground} · ${c.m.toLocaleString("en-US")} m</span></div>
       <div class="mbk-mds">${[1, 2, 3].map((p) => `<i class="mbk-md${row[p] ? "" : " no"}" style="background-image:url(${medalArt(i, p)})"></i>`).join("")}</div></div>`;
   }).join("");
   const gem = `<img src="./img/ui/gem.webp">`;
@@ -154,17 +155,25 @@ export function startV2Ui(ctx) {
   document.body.append(dock);
   hopB.onclick = () => { st.original.hopSeen = true; openHurdleHop(ctx); };
   medB.onclick = () => openMedalBook(ctx);
+  const widgets = startHomeWidgets(ctx, { openMedalBook, medalCount });
   // Only touch the DOM when a value changes (this runs twice a second).
   const setText = (n, t) => { if (n && n.textContent !== t) n.textContent = t; };
   let busy = false;
   setInterval(() => {
     const o = st.original || {};
     const route = ctx.originalRoute;
-    const quiet = !document.querySelector(".dlg8, .hop, .mbk, .qte, .v2-ring, #shield.on") && !ctx.hopLive;
+    const quiet = !document.querySelector(".dlg8, .hop, .mbk, .qte, .v2-ring, .hw-panel, #shield.on") && !ctx.hopLive;
     // The Headline screen keeps the race stage in "prep" as its preview, so judge by route too.
     const raceOff = route !== "race" && (route === "headline" || !["run", "result", "prep"].includes(ctx.race?.state));
     const ready = o.ftueGift && o.v2Intro;
     dock.classList.toggle("on", !!ready && quiet && raceOff && (route === "home" || route === "headline"));
+    // After the FTUE the Home widgets take over the Medal Book button and the old Missions clipboard.
+    const after = !!o.ftueDone;
+    widgets.update(after && quiet && raceOff && route === "home");
+    const medShow = after && route === "home" ? "none" : "";
+    if (medB.style.display !== medShow) medB.style.display = medShow;
+    const task = document.querySelector(".home .hw-task");
+    if (task && task.style.display !== (after ? "none" : "")) task.style.display = after ? "none" : "";
     const hopShow = HOP_ON && route === "home" ? "" : "none";
     if (hopB.style.display !== hopShow) hopB.style.display = hopShow;
     if (ready) {
@@ -228,6 +237,7 @@ export function startV2Ui(ctx) {
     if (ready && o.hopIntro && !o.ftueDone && !busy && quiet && st.training?.whistle) {
       busy = true;
       o.ftueDone = true;
+      ensureEvents(st);
       Object.assign((o.lessons ||= {}), { ordersSeen: true, missionsSeen: true });
       try { ctx.original?.save(true); } catch {}
       showDialogue(

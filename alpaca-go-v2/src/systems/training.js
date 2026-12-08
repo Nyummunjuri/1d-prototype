@@ -25,11 +25,14 @@ export function startTraining(
   now,
   duration,
   energyCost,
+  use = null,
 ) {
   const energy = Math.round(career.energy * 100) - energyCost;
   career.energy = energy / 100;
-  // v2: a Coach Whistle from the Hurdle Hop triples this session.
-  const whistle = takeWhistle(state);
+  // v2: a Coach Whistle from the Hurdle Hop triples a session.
+  // 8 Dec 2026: the player turns it on per slot on the Training Ring (use = { main, mate });
+  // without `use` (old callers) one whistle covers both, as before.
+  const whistle = !use || use.main ? takeWhistle(state) : 1;
   state.training = {
     who: alpacaId,
     item: drillId,
@@ -46,7 +49,9 @@ export function startTraining(
   if (mate) {
     const mom = motherOf(state, mate);
     state.training.who2 = mate.id;
-    state.training.k2 = multiplier * whistle * (mom ? 1.1 : 1);
+    const whistle2 = !use ? whistle : use.mate ? takeWhistle(state) : 1;
+    state.training.k2 = multiplier * whistle2 * (mom ? 1.1 : 1);
+    if (whistle2 > 1) state.training.whistle = true;
     if (mom) Object.assign(state.training, { mom: mom.id, momKid: mate.id });
   }
   return energy;

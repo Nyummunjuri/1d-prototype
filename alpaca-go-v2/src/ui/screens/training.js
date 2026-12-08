@@ -1,5 +1,5 @@
 import { gradeOf } from "../stat-cell.js";
-import { statCap } from "../../data/balance-v2.js";
+import { HOP, inFtue, pairMate, statCap } from "../../data/balance-v2.js";
 import { trainMainGain, trainSideGain } from "../../data/balance-v2.js";
 import {
   TRAINING_DURATION_MS,
@@ -765,8 +765,17 @@ export function initialize() {
             B = M("div", "tr-cards"),
             H = _(C, "menu"),
             q = f(C),
-            z = (Y) => Math.round(Y * q),
+            z = (Y) => Math.round(Y * q * wk()),
             G = d(C);
+          // 8 Dec 2026: Coach Whistle switch per slot (main racer, and the mate in slot 2).
+          // The choice is remembered (hop.useW / hop.useW2); hidden with no whistles or in the early FTUE.
+          const hopS = e.hop || {},
+            wHave = inFtue(e) ? 0 : hopS.whistles || 0,
+            mate = pairMate(e, C.id);
+          let wMain = wHave > 0 && u() >= Du && hopS.useW !== false,
+            wMate = !!mate && u() >= Du && hopS.useW2 !== false && wHave - (wMain ? 1 : 0) > 0;
+          const wk = () => (wMain ? HOP.whistleBoost : 1),
+            gainEls = [];
           if (G.length) {
             let Y = M("div", "cr-boosts tr-boosts");
             for (let j of G) {
@@ -803,13 +812,14 @@ export function initialize() {
                 Xt("tr-bolt", `Energy -${Du}`),
               ),
               B.append(Mt),
+              gainEls.push(Pt),
               Mt
             );
           });
           n.append(B);
           let $ = () => {
               (O.forEach((Y, j) => Y.classList.toggle("on", j === o)),
-                H.preview(UM(Rx[o], q)));
+                H.preview(UM(Rx[o], q * wk())));
             },
             K = 0,
             it = (Y) => {
@@ -859,6 +869,52 @@ export function initialize() {
               n.append(Y),
               et.off(`Needs ${Du} Energy. Feed a carrot first`));
           }
+          if (wHave > 0 && u() >= Du) {
+            // whistle chip (bottom left), pill next to the boosts and a ×3 badge on TRAIN
+            const chip = M("div", "tr-wh"),
+              txt = M("div", "tr-wt"),
+              pill = M("div", "cr-boost tr-wpill", `<img src="./img/hop-ui/whistle.webp" draggable="false"><span>Whistle ×${HOP.whistleBoost}</span>`),
+              badge = M("span", "tr-wb", `×${HOP.whistleBoost}`);
+            let boosts = n.querySelector(".tr-boosts");
+            if (!boosts) ((boosts = M("div", "cr-boosts tr-boosts")), n.append(boosts));
+            boosts.append(pill);
+            et.append(badge);
+            const slots = [
+              { a: C, on: () => wMain, set: (v) => ((wMain = v), (hopS.useW = v)) },
+              ...(mate ? [{ a: mate, on: () => wMate, set: (v) => ((wMate = v), (hopS.useW2 = v)) }] : []),
+            ];
+            chip.append(M("img", "tr-wi"), txt);
+            chip.firstChild.src = "./img/hop-ui/whistle.webp";
+            const sw = slots.map((sl) => {
+              const b = M("div", "tr-ws" + (mate ? " face" : ""), (mate ? `<img src="${sl.a.face || `./img/feature/head-${sl.a.coat}.webp`}" draggable="false">` : "") + "<i></i>");
+              Qt(
+                b,
+                () => {
+                  const used = (wMain ? 1 : 0) + (wMate ? 1 : 0);
+                  if (!sl.on() && used >= wHave) return dt.click();
+                  (sl.set(!sl.on()), dt.pick(), paintW());
+                },
+                !1,
+              );
+              chip.append(b);
+              return b;
+            });
+            const paintW = () => {
+              const used = (wMain ? 1 : 0) + (wMate ? 1 : 0);
+              chip.classList.toggle("on", used > 0);
+              slots.forEach((sl, k) => sw[k].classList.toggle("on", sl.on()));
+              txt.innerHTML = `<b>Coach Whistle</b><small>${used ? `On · ×${HOP.whistleBoost} · ${wHave - used} left after` : `Gains ×${HOP.whistleBoost} · ${wHave} left`}</small>`;
+              pill.style.display = wMain ? "" : "none";
+              badge.style.display = used ? "" : "none";
+              gainEls.forEach((el) => {
+                const b2 = el.querySelectorAll("b");
+                (b2[0] && (b2[0].textContent = `+${z(trainMainGain())}`), b2[1] && (b2[1].textContent = `+${z(trainSideGain())}`));
+              });
+              $();
+            };
+            n.append(chip);
+            paintW();
+          }
           let W = () => {
             let Y = Rx[o],
               j = startTraining(
@@ -870,6 +926,7 @@ export function initialize() {
                 Date.now(),
                 trainingDurationMs(e),
                 Du,
+                { main: wMain, mate: wMate },
               );
             (k.set(j),
               Xe(

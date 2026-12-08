@@ -1,0 +1,21 @@
+/* Shared helpers for the design-option pages (05–10 options). */
+.hdc { width: 72px; height: 72px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #fff, 0 3px 8px #0003; flex: none; }
+.nmx { font: 28px/32px Lilita; color: #2d3f7a; white-space: nowrap; }
+.sbx { font: 600 20px/24px Signika; color: #8e7a62; }
+.tmx { font: 28px/32px Lilita; color: #2b92ea; }
+.up { color: #39b414; }
+.warn { color: #e0702a; }
+.ln { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; border-bottom: 3px solid #f1ede5; font: 26px/1.1 Lilita; color: #4a2f1a; }
+.ln:last-child { border-bottom: 0; }
+.ln img { width: 30px; vertical-align: -5px; }
+.ln .k { color: #8e7a62; }
+.btns { position: absolute; right: 24px; bottom: 22px; display: flex; gap: 22px; z-index: 6; }
+.bk { position: absolute; left: 24px; bottom: 22px; z-index: 6; }
+.ab { position: absolute; z-index: 3; }
+.fade { -webkit-mask-image: linear-gradient(#000 72%, transparent 84%); mask-image: linear-gradient(#000 72%, transparent 84%); }
+.soft { -webkit-mask-image: radial-gradient(ellipse 48% 46% at 50% 44%, #000 72%, transparent 100%); mask-image: radial-gradient(ellipse 48% 46% at 50% 44%, #000 72%, transparent 100%); }
+.gsm { width: 36px !important; height: 36px !important; font-size: 26px !important; line-height: 36px !important; border-radius: 10px !important; vertical-align: middle; }
+.gbig { width: 120px !important; height: 120px !important; font-size: 90px !important; line-height: 120px !important; border-radius: 30px !important; }
+.ttlx { font: 30px/34px Lilita; color: #5a6a94; }
+.ico { width: 30px; vertical-align: -6px; }
+.ribbon { display: inline-block; padding: 6px 26px; border-radius: 14px; background: linear-gradient(#ff9cc4, #ef4b8e); color: #fff; font: 32px/40px Lilita; box-shadow: 0 4px #a8245a; }

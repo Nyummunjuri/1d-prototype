@@ -45,7 +45,7 @@ export function initialize() {
                   walk: 0,
                 }),
                 Ae(n, "Shop", {
-                  icon: "nav-shop",
+                  icon: "nav-shop-2d",
                 }));
               let o = M("div", "sp-purse");
               n.append(o);

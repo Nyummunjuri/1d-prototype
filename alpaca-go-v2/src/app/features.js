@@ -30,6 +30,7 @@ import {
 import { createOriginalSession } from "../systems/original-session.js";
 import { createRewardFeedback } from "../ui/reward-feedback.js";
 import { closeButton } from "../ui/journey-panel.js";
+import { createHopScreen } from "../ui/hurdle-hop.js";
 import { P_, initCatalog } from "../data/catalog.js";
 import { FeatureStage, Vv } from "../scenes/feature-stage.js";
 import { initCareerRules, seedDemoCareers } from "../systems/career.js";
@@ -219,6 +220,7 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
     ...createTrainingScreen(l),
     ...rC(l),
     ...l.extras.screens,
+    ...createHopScreen(l),
   };
   (Object.assign(d, iC(l)), (l.has = (x) => x in d));
   if (journey) {
