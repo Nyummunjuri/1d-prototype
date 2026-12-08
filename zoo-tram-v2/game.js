@@ -1556,6 +1556,7 @@ try {
       flushReactions();
       sound.updateMusic(!game.paused);
       const rendered = view.update(dt, reducedMotion ? 0 : clock, game);
+      if (view.takeRoar?.()) sound.play("roar", game.station === 0 ? 0.45 : 0.1);
       if (now - lastMeta >= 1000) {
         meta.update();
         if (game.mode === "upgrades" && !chestFlying && meta.kickTutorialChest()) overlayKey = "";

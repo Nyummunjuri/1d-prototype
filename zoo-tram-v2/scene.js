@@ -649,6 +649,49 @@ function purchaseItem(type) {
   item.position.set(0.4, 0.8, 0.15);
   return item;
 }
+// 2.14 · school-trip bus, modelled after the crowd pack's school-bus-left.png: a chunky
+// clay toy bus, nose to -x, its long side to +z. Pivot on the ground, centre of the body.
+function schoolBus() {
+  const bus = new THREE.Group(),
+    YELLOW = 0xffc62e,
+    GLASS = 0x3c6670,
+    FRAME = 0x2d4049;
+  box(bus, YELLOW, 0.35, 1.02, 0, 3.7, 1.5, 1.72, 0.42); // cabin
+  box(bus, 0xffd24a, 0.35, 1.78, 0, 3.5, 0.16, 1.56, 0.38); // soft roof
+  box(bus, YELLOW, -1.82, 0.78, 0, 1.05, 1.02, 1.6, 0.36); // short nose
+  box(bus, 0x3c3c42, -2.5, 0.46, 0, 0.16, 0.26, 1.62, 0.06); // front bumper
+  box(bus, 0x3c3c42, 2.36, 0.46, 0, 0.14, 0.26, 1.66, 0.06); // rear bumper
+  box(bus, FRAME, -1.66, 1.38, 0, 0.06, 0.62, 1.36, 0.05); // windscreen
+  for (const side of [-1, 1]) {
+    const z = side * 1.0;
+    box(bus, 0x3a3a40, 0.4, 0.98, z, 3.5, 0.11, 0.03, 0.02); // black band
+    // door behind the front wheel, down to the step so the class can climb out
+    const door = box(bus, FRAME, -0.98, 0.98, z, 0.5, 1.22, 0.04, 0.06);
+    const pane = box(bus, GLASS, -0.98, 1.2, z + side * 0.012, 0.36, 0.62, 0.03, 0.05);
+    if (side > 0) {
+      // open: the folding door swings away, leaving a dark doorway with a step
+      const opening = box(bus, 0x1c262b, -0.98, 0.98, z + 0.006, 0.44, 1.14, 0.03, 0.05);
+      opening.visible = false;
+      bus.userData.door = { closed: [door, pane], opening };
+    }
+    for (let k = 0; k < 4; k++) {
+      const x = -0.3 + k * 0.68;
+      box(bus, FRAME, x, 1.37, z, 0.6, 0.52, 0.04, 0.07);
+      box(bus, GLASS, x, 1.37, z + side * 0.012, 0.48, 0.4, 0.03, 0.06);
+    }
+    for (const x of [-1.85, 1.4]) {
+      const wheel = cylinder(bus, 0x2f2f35, x, 0.4, side * 0.86, 0.4, 0.4, 0.34, 22);
+      wheel.rotation.x = Math.PI / 2;
+      const hub = cylinder(bus, 0xb9bec6, x, 0.4, side * 1.04, 0.17, 0.17, 0.04, 16);
+      hub.rotation.x = Math.PI / 2;
+    }
+    ball(bus, 0xfff1c4, -2.47, 0.9, side * 0.55, 0.11, 0.11, 0.08); // headlight
+    ball(bus, 0xff8a2a, -2.45, 0.66, side * 0.62, 0.06); // indicator
+    ball(bus, 0xff4a3a, 2.34, 0.92, side * 0.62, 0.08, 0.13, 0.06); // tail light
+  }
+  bus.userData.dynamic = true;
+  return bus;
+}
 const PEN_WIDTHS = SPECIES.map((s) => s.width);
 // "Mochi blob" animals modelled in Blender (generator: art-src/blob_animals.py --species <id>).
 // Head = the whole soft body (ears, face, tail) pivoting at its base, so tilt and squash move the
@@ -1080,6 +1123,7 @@ function gallery(parent, index, width) {
     v.scale.setScalar(1);
     v.userData.homeX = v.position.x;
     v.userData.homeY = v.position.y;
+    v.userData.homeZ = v.position.z;
     v.userData.baseScale = v.scale.x;
     parent.add(v);
     visitors.push(v);
@@ -1110,6 +1154,21 @@ function gallery(parent, index, width) {
       v.userData.purchase = item;
     }
     parent.userData.facility = { type, model: facility, buyers, point };
+    if (index === 0) {
+      // 2.14.2 · school trip: the bus parks on the plaza behind the crowd
+      // far back on the plaza, small and hazed like the hills, so it sets the scene
+      // without pulling the eye from the animals
+      const bus = schoolBus(),
+        bp = arcPoint(width * 0.4, back - 4.95);
+      bus.position.set(bp.x, 0.32, bp.z);
+      bus.scale.setScalar(0.66);
+      tintObject(bus, 0xe6eef2, 0.08);
+      bus.rotation.y = -(width * 0.4) / ROUTE_RADIUS;
+      bus.visible = false;
+      parent.add(bus);
+      parent.userData.bus = bus;
+      parent.userData.busPark = bus.position.clone();
+    }
   }
   const piles = [];
   for (let j = 0; j < 5; j++) {
@@ -2181,6 +2240,99 @@ export async function createScene(canvas) {
           }
     });
   }
+  // 2.14.2 · school trip: the bus drives in at the start of the day, the door opens,
+  // the class climbs out one by one and walks to the fence, then the lion roars hello.
+  const BUS_DRIVE = 2.2,
+    BUS_DOOR = 2.5,
+    RIDE_GAP = 0.45,
+    RIDE_SPEED = 1.7,
+    doorPoint = new THREE.Vector3(),
+    busEye = new THREE.Vector3();
+  let busRides = null,
+    roarCue = false;
+  function rideOrder(g) {
+    // the teachers lead the way out and close the line
+    const school = g.userData.visitors
+      .map((v, j) => j)
+      .filter((j) => {
+        const v = g.userData.visitors[j];
+        return !v.userData.feverOnly || v.userData.schoolRow;
+      });
+    const teachers = school.filter((j) => g.userData.visitors[j].userData.adult);
+    const kids = school.filter((j) => !g.userData.visitors[j].userData.adult);
+    return [teachers[0], ...kids, ...teachers.slice(1)].filter((j) => j !== undefined);
+  }
+  function updateBus(time, state, clock) {
+    const g = stations[0],
+      bus = g.userData.bus;
+    if (!bus) return;
+    const on = !!state.schoolTrip && state.mode === "playing";
+    bus.visible = on;
+    if (!on) {
+      busRides = null;
+      g.userData.welcomeAt = 0;
+      return;
+    }
+    // face the long side to the camera when this cage is on screen
+    if (state.station === 0) {
+      g.updateMatrixWorld();
+      busEye.copy(camera.position);
+      g.worldToLocal(busEye);
+      bus.rotation.y = Math.atan2(busEye.x - g.userData.busPark.x, busEye.z - g.userData.busPark.z);
+    }
+    const k = Math.min(1, clock / BUS_DRIVE),
+      ease = 1 - Math.pow(1 - k, 3),
+      back = 6 * (1 - ease);
+    bus.position.copy(g.userData.busPark);
+    bus.position.x += Math.cos(bus.rotation.y) * back;
+    bus.position.z -= Math.sin(bus.rotation.y) * back;
+    const stop = clock - BUS_DRIVE;
+    bus.position.y = 0.32 + (stop > 0 && stop < 0.5 ? Math.sin((stop / 0.5) * Math.PI) * 0.06 : 0);
+    const open = clock > BUS_DOOR;
+    bus.userData.door.closed.forEach((m) => (m.visible = !open));
+    bus.userData.door.opening.visible = open;
+    // the door, on the ground in the cage's own space
+    doorPoint.set(-0.98, 0, 1.12);
+    bus.updateMatrix();
+    doorPoint.applyMatrix4(bus.matrix);
+    doorPoint.y = 0.32;
+    if (!busRides) {
+      busRides = new Map();
+      rideOrder(g).forEach((j, n) => busRides.set(j, BUS_DOOR + 0.3 + n * RIDE_GAP));
+    }
+    let last = 0;
+    busRides.forEach((start, j) => {
+      const v = g.userData.visitors[j],
+        d = Math.hypot(v.userData.homeX - doorPoint.x, v.userData.homeZ - doorPoint.z);
+      last = Math.max(last, start + d / RIDE_SPEED);
+    });
+    if (!g.userData.welcomeAt && clock > last + 0.4) {
+      g.userData.welcomeAt = time;
+      roarCue = true;
+    }
+  }
+  // Where a bus rider is: null once they reached their spot (normal crowd from then on).
+  function busRide(i, j, v, state, clock) {
+    if (i !== 0 || !busRides || !busRides.has(j) || state.mode !== "playing") return null;
+    const t = clock - busRides.get(j),
+      dx = v.userData.homeX - doorPoint.x,
+      dz = v.userData.homeZ - doorPoint.z,
+      dur = Math.hypot(dx, dz) / RIDE_SPEED;
+    if (t >= dur + 0.9) return null;
+    if (t >= dur) return { x: v.userData.homeX, z: v.userData.homeZ, y: v.userData.homeY, crowd: { dx: 0, walking: false, hidden: false, hey: t - dur, dir: 0 } };
+    const u = Math.max(0, t) / dur;
+    return {
+      x: doorPoint.x + dx * u,
+      z: doorPoint.z + dz * u,
+      y: doorPoint.y + (v.userData.homeY - doorPoint.y) * u,
+      crowd: { dx: 0, walking: t >= 0, hidden: t < 0, hey: -1, dir: Math.sign(dx) || 1 },
+    };
+  }
+  function welcomeAge(i, time) {
+    const at = i === 0 && stations[0].userData.welcomeAt;
+    const age = at ? time - at : -1;
+    return age >= 0 && age < 1.6 ? age : -1;
+  }
   function updateCandy(time, state) {
     const live = state.meta?.live;
     stations.forEach((g, i) => {
@@ -3040,6 +3192,7 @@ export async function createScene(canvas) {
     }
     const crowdClock = time > 0 ? time - crowdStart : 999;
     updateCandy(time, state);
+    updateBus(time, state, crowdClock);
     clearBehindTrees(state);
     if (state.fever && !feverAt) feverAt = time;
     else if (!state.fever) feverAt = 0;
@@ -3166,8 +3319,9 @@ export async function createScene(canvas) {
             ? t - eatEnd(i)
             : -1,
         trick = mood === "show" && !!state.meta?.live?.hasTrick(i),
+        hello = welcomeAge(i, time),
         roarAge =
-          showAge >= 0 ? showAge - lead - (trick ? TRICK_SECONDS : 0) : -1,
+          showAge >= 0 ? showAge - lead - (trick ? TRICK_SECONDS : 0) : hello,
         perch = g.userData.showRock;
       const tramX =
         Math.cos(pose.yaw) * -pose.x - Math.sin(pose.yaw) * (6.5 - pose.z);
@@ -3483,10 +3637,11 @@ export async function createScene(canvas) {
         }
         if (animal.userData.roarMouth) {
           animal.userData.roarMouth.visible =
-            isActive &&
-            mood === "show" &&
-            mealPhase.stage === "reaction" &&
-            roarAge >= 0;
+            (isActive &&
+              mood === "show" &&
+              mealPhase.stage === "reaction" &&
+              roarAge >= 0) ||
+            (isActive && hello >= 0); // 2.14.2 · roars hello to the school class
           animal.userData.roarMouth.scale.y = 0.85 + Math.sin(t * 8) * 0.12;
         }
       }
@@ -3574,7 +3729,7 @@ export async function createScene(canvas) {
       const halo = g.userData.halo;
       halo.position.x = g.userData.animal.position.x;
       halo.position.z = g.userData.animal.position.z;
-      halo.visible = mood === "angry" || mealPhase.stage === "reaction";
+      halo.visible = mood === "angry" || mealPhase.stage === "reaction" || hello >= 0;
       halo.material.color.setHex(
         mood === "angry"
           ? 0xf85f57
@@ -3586,7 +3741,7 @@ export async function createScene(canvas) {
       );
       halo.scale.setScalar(1 + Math.sin(t * 5) * 0.09);
       halo.material.opacity = 0.6;
-      if (showAge >= 0) {
+      if (showAge >= 0 || hello >= 0) {
         const ringAge = Math.max(0, roarAge);
         halo.scale.setScalar(1 + ringAge * 0.7);
         halo.material.opacity =
@@ -3623,7 +3778,8 @@ export async function createScene(canvas) {
           );
           v.userData.purchase.visible = phase >= period / 2;
           // 2.14 · cart buyers walk in and out as clay cards
-          setCrowdPose(v.userData.sprite, CROWD.adults[(k * 2 + i + 1) % 5], approach < 1 || leave > 0 ? "walk" : "stand");
+          const walking = approach < 1 || leave > 0;
+          setCrowdPose(v.userData.sprite, CROWD.adults[(k * 2 + i + 1) % 5], walking ? "walk" : "stand", false, walking ? Math.sin(time * 11 + k) * 0.06 : 0);
           setCrowdTint(v.userData.sprite, nightMode ? 0x8f98c4 : 0xffffff);
           v.rotation.set(0, 0, 0);
         });
@@ -3655,11 +3811,21 @@ export async function createScene(canvas) {
         // 2.8.11 · a living crowd: everyone walks in when the day opens and
         // gives a little "hey!" wave; later people drift off to another cage
         // and someone new strolls in from the other side.
-        const crowd = flee ? null : crowdWalk(feverGuest && time > 0 ? time - feverAt : crowdClock, i, j);
+        const ride = flee ? null : busRide(i, j, v, state, crowdClock);
+        const crowd = flee
+          ? null
+          : ride
+            ? ride.crowd
+            : crowdWalk(feverGuest && time > 0 ? time - feverAt : crowdClock, i, j);
         v.position.x =
           v.userData.homeX +
           (flee ? v.userData.exitAge * (j % 2 ? 1 : -1) * 1.7 : crowd.dx);
         v.position.y = v.userData.homeY;
+        if (ride) {
+          v.position.x = ride.x;
+          v.position.z = ride.z;
+          v.position.y = ride.y;
+        } else v.position.z = v.userData.homeZ;
         if (crowd && crowd.hidden) v.visible = false;
         v.rotation.y = flee
           ? j % 2
@@ -3709,6 +3875,12 @@ export async function createScene(canvas) {
           moving = flee || !!(crowd && crowd.walking),
           response = v.userData.response;
         v.userData.height = look.startsWith("adult") || look.startsWith("teacher") ? 1.6 : 1;
+        // 2.14.2 · paper-doll walk: a rocking waddle (cards without a walk frame stand and rock)
+        const waddle = moving ? Math.sin(time * 11 + j * 1.7) * (look.startsWith("adult") ? 0.06 : 0.14) : 0,
+          hello = welcomeAge(i, time),
+          startled = response === "startle" || (hello >= 0 && hello < 0.3),
+          cheering = response === "cheer" || response === "clap" || hello >= 0.3;
+        if (moving) v.position.y += Math.abs(Math.sin(time * 11 + j * 1.7)) * 0.06;
         setCrowdPose(
           v.userData.sprite,
           look,
@@ -3716,11 +3888,11 @@ export async function createScene(canvas) {
             ? "throw"
             : moving
               ? "walk"
-              : response === "cheer" || response === "clap"
+              : cheering
                 ? "cheer"
                 : "stand",
           moving ? (flee ? j % 2 === 1 : crowd.dir > 0) : (j + i) % 2 === 1,
-          response === "startle" ? 0.18 : 0,
+          startled ? 0.18 : waddle,
         );
         setCrowdTint(v.userData.sprite, nightMode ? 0x8f98c4 : 0xffffff);
         v.rotation.set(0, 0, 0);
@@ -4026,8 +4198,13 @@ export async function createScene(canvas) {
         park = createOverview();
         overview.add(park.group);
         if (location.search.includes("test")) window.__park = park;
+        // 2.14.2 · the school bus also parks on the globe while the trip is on
+        const globeBus = schoolBus();
+        tintObject(globeBus, 0xe6eef2, 0.08);
+        park.setEventProp(globeBus);
       }
       park.build(state);
+      park.showEventProp(!!state.meta?.live?.schoolActive);
     }
     park?.update(dt, wantsMap, state.station, state.shopOpen);
     mapBlend += (Number(wantsMap) - mapBlend) * (1 - Math.exp(-dt * 4));
@@ -4230,6 +4407,12 @@ export async function createScene(canvas) {
   }
   resize();
   return {
+    // 2.14.2 · true once when the lion roars hello to the school class (game plays the sound)
+    takeRoar() {
+      const cue = roarCue;
+      roarCue = false;
+      return cue;
+    },
     poopPositions,
     candyPositions,
     ratAnchor,

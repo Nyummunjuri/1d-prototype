@@ -348,6 +348,20 @@ export function createParkMap(canvas, createHead, invalidate) {
     object.rotateY(heading);
     object.updateMatrix();
   }
+  // 2.14.2 · an event prop (the school bus) parked on the surface, bouncing a little
+  const EVENT_SCALE = 0.28;
+  let eventProp = null,
+    eventBase = null;
+  function setEventProp(object) {
+    eventProp = object;
+    eventProp.scale.setScalar(EVENT_SCALE);
+    eventProp.visible = false;
+    eventProp.userData.dynamic = true;
+    group.add(eventProp);
+  }
+  function showEventProp(on) {
+    if (eventProp) eventProp.visible = on;
+  }
   function build(state) {
     owned = state.owned;
     tiles.forEach((tile, i) =>
@@ -357,6 +371,11 @@ export function createParkMap(canvas, createHead, invalidate) {
       f.model.visible = (state.meta?.data.facilities[f.type]?.level || 0) > 0;
       surface(f.model, k ? 4.3 : 1.2, 0.17, 0.02);
     });
+    if (eventProp) {
+      eventProp.scale.setScalar(EVENT_SCALE);
+      surface(eventProp, -1.25, 0.27, 0.02, 0); // inside the track, near the lion, side on
+      eventBase = eventProp.position.clone();
+    }
     zones.forEach((z) => {
       const open = z.id === "polar" && !!state.meta?.data.polar;
       z.lock.visible = !open;
@@ -491,6 +510,14 @@ export function createParkMap(canvas, createHead, invalidate) {
     true,
   );
   function update(dt, wantsMap, currentStation, shopOpen = false) {
+    if (eventProp?.visible && eventBase) {
+      const t = performance.now() / 1000,
+        hop = Math.max(0, Math.sin(t * 4.2)) * 0.06,
+        squash = Math.sin(t * 8.4) * 0.04;
+      eventProp.position.copy(eventBase).multiplyScalar(1 + hop / radius);
+      eventProp.scale.set(EVENT_SCALE * (1 - squash * 0.5), EVENT_SCALE * (1 + squash), EVENT_SCALE * (1 - squash * 0.5));
+      eventProp.updateMatrix();
+    }
     interactive = wantsMap;
     shopPaused = shopOpen;
     station = currentStation;
@@ -565,6 +592,8 @@ export function createParkMap(canvas, createHead, invalidate) {
     group,
     build,
     update,
+    setEventProp,
+    showEventProp,
     positions,
     faceHeads,
     get radius() {

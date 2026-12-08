@@ -718,7 +718,8 @@
 /* Keep the projected hit target stationary; press feedback belongs to the art. */
 .candy-target:active svg{scale:.85}
 @keyframes candy-in{from{scale:.2}to{scale:1}}
-#live-chips{position:absolute;left:4%;top:16.5%;display:flex;flex-direction:column;gap:1.2cqw;z-index:5;pointer-events:none}
+/* 2.14.2 · event counters sit in the pause/sound row, right of the sound button, so they never touch a button */
+#live-chips{position:absolute;left:calc(18% + max(8cqw,44px) + 2.4cqw);top:10.4%;min-height:max(8cqw,44px);display:flex;flex-direction:row;align-items:center;gap:1.2cqw;z-index:5;pointer-events:none}
 .live-chip{display:flex;align-items:center;gap:1cqw;padding:.8cqw 2cqw .8cqw .8cqw;border-radius:5cqw;background:#ffffffe6;box-shadow:0 .6cqw 0 #194e9b40;font-size:3.2cqw;color:#2b4f66}
 .live-chip svg{width:6cqw;height:6cqw}
 .live-chip b{font-weight:900;font-variant-numeric:tabular-nums}
