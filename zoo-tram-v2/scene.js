@@ -2542,24 +2542,60 @@ export async function createScene(canvas) {
   const crateBody = new THREE.Group();
   crateBody.userData.dynamic = true;
   foodCrate.add(crateBody);
-  box(crateBody, 0xc98a4b, 0, 0.2, 0, 0.6, 0.4, 0.42, 0.04);
-  for (const y of [0.07, 0.33]) box(crateBody, 0xa96a33, 0, y, 0.215, 0.62, 0.07, 0.02, 0.01);
-  for (const x of [-0.28, 0.28]) box(crateBody, 0x8f5726, x, 0.2, 0.215, 0.06, 0.4, 0.025, 0.01);
+  // simple stand-in until prop_food_crate.glb (Blender) arrives
+  const crateFallback = new THREE.Group();
+  crateFallback.userData.dynamic = true;
+  crateBody.add(crateFallback);
+  box(crateFallback, 0xd9a868, 0, 0.2, 0, 0.6, 0.4, 0.42, 0.02);
   const crateLid = new THREE.Group();
   crateLid.userData.dynamic = true;
-  crateLid.position.set(0, 0.41, -0.21); // hinge on the back edge
+  crateLid.position.set(0, 0.42, 0);
   crateBody.add(crateLid);
-  box(crateLid, 0xb87a3e, 0, 0.02, 0.21, 0.64, 0.05, 0.44, 0.03);
+  const lidFallback = box(crateLid, 0xc89a5e, 0, 0.012, 0, 0.62, 0.025, 0.44, 0.01);
+  new GLTFLoader()
+    .loadAsync(new URL("./assets/models/prop_food_crate.glb", import.meta.url).href)
+    .then((gltf) => {
+      const wood = woodTexture.clone();
+      wood.repeat.set(1, 1);
+      wood.needsUpdate = true;
+      const tint = { crate_slat: 0xf6dcc0, crate_post: 0xbf8a55 };
+      const meshes = [];
+      gltf.scene.traverse((o) => o.isMesh && meshes.push(o));
+      for (const o of meshes) {
+        const m = o.material,
+          name = m.name || "";
+        o.material = tint[name]
+          ? new THREE.MeshStandardMaterial({ map: wood, color: tint[name], roughness: 0.82 })
+          : new THREE.MeshStandardMaterial({ color: m.color, roughness: m.roughness ?? 0.7 });
+        o.castShadow = false;
+        o.userData.dynamic = true;
+        const lid = o.name.startsWith("crate_lid") || o.parent?.name?.startsWith("crate_lid");
+        o.updateWorldMatrix(true, false);
+        const placed = o.matrixWorld.clone();
+        o.removeFromParent();
+        o.matrixAutoUpdate = true;
+        placed.decompose(o.position, o.quaternion, o.scale);
+        if (lid) {
+          o.position.y -= 0.42;
+          crateLid.add(o);
+        } else crateBody.add(o);
+      }
+      crateFallback.visible = false;
+      lidFallback.visible = false;
+      crateBody.add(numeral); // keep the numeral drawn after the wood
+      invalidated = true;
+    })
+    .catch((error) => console.warn("[models] prop_food_crate.glb not loaded; using stand-in", error));
   const numeralCanvas = document.createElement("canvas");
   numeralCanvas.width = 256;
   numeralCanvas.height = 96;
   const numeralTexture = new THREE.CanvasTexture(numeralCanvas);
   numeralTexture.colorSpace = THREE.SRGBColorSpace;
   const numeral = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.5, 0.22),
+    new THREE.PlaneGeometry(0.46, 0.14),
     new THREE.MeshBasicMaterial({ map: numeralTexture, transparent: true, depthWrite: false }),
   );
-  numeral.position.set(0, 0.2, 0.236);
+  numeral.position.set(0, 0.205, 0.219); // on the wide middle slat
   numeral.userData.dynamic = true;
   crateBody.add(numeral);
   const ROMAN = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
@@ -2590,7 +2626,9 @@ export async function createScene(canvas) {
     cratePhase = "away", // away · in · parked · out · swap
     crateT = 0,
     crateHop = -9,
-    crateHopPending = false;
+    crateHopPending = false,
+    lidOff = false,
+    lidPop = -9;
   kitchen.scale.z = 0.5;
   kitchen.position.z = 3.6;
   const anchors = {
@@ -3576,6 +3614,8 @@ export async function createScene(canvas) {
         crateT = 0;
         crateShown = count;
         paintNumeral(count);
+        lidOff = (live?.d?.boxes?.open || 0) > 0;
+        lidPop = -9;
       } else if (cratePhase === "parked" && count !== crateShown) {
         if (count < crateShown) {
           cratePhase = "out";
@@ -3613,6 +3653,8 @@ export async function createScene(canvas) {
             crateT = 0;
             crateShown = count;
             paintNumeral(count);
+            lidOff = false;
+            lidPop = -9;
           } else cratePhase = "away";
         }
       } else if (cratePhase === "swap") {
@@ -3624,14 +3666,27 @@ export async function createScene(canvas) {
         y += (1 - e) * 0.35;
         if (a >= 1) cratePhase = "parked";
       }
-      // a tap: quick hop, the lid pops open and shuts
-      if (crateHopPending) (crateHop = time), (crateHopPending = false);
+      // a tap: quick hop; the first tap on a crate knocks its lid off for good
+      if (crateHopPending) {
+        crateHop = time;
+        crateHopPending = false;
+        if (!lidOff) (lidOff = true), (lidPop = time);
+      }
       const hop = time - crateHop;
-      if (hop >= 0 && hop < 0.45) {
-        const k = Math.sin((hop / 0.45) * Math.PI);
-        y += k * 0.08;
-        crateLid.rotation.x = -k * 1.1;
-      } else crateLid.rotation.x = 0;
+      if (hop >= 0 && hop < 0.35) y += Math.sin((hop / 0.35) * Math.PI) * 0.06;
+      const pop = time - lidPop;
+      if (lidOff && pop >= 0 && pop < 0.55) {
+        const a = pop / 0.55;
+        crateLid.visible = true;
+        crateLid.position.set(-0.25 * a, 0.42 + 0.55 * a - 0.7 * a * a, 0.1 * a);
+        crateLid.rotation.set(-1.4 * a, 0, 0.9 * a);
+        crateLid.scale.setScalar(Math.max(0.001, 1 - a * a));
+      } else {
+        crateLid.visible = !lidOff;
+        crateLid.position.set(0, 0.42, 0);
+        crateLid.rotation.set(0, 0, 0);
+        crateLid.scale.setScalar(1);
+      }
       foodCrate.visible = cratePhase !== "away";
       foodCrate.position.set(x, y, z);
       foodCrate.rotation.y = spin;

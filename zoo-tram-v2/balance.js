@@ -81,8 +81,8 @@ export const BALANCE = Object.freeze({
   tramUpgradeFactor: 0.72,
   // Long-term habitat purchases: capybara, hyrax, then zebra by default; any order allowed.
   animalPrices: [0, 19000, 0, 1000, 5600, 0],
-  populationBase: 45,
-  populationStep: 35,
+  populationBase: 0, // 2.10.1: +1 animal costs 80, 160, 240… (was 80, 115, 150)
+  populationStep: 80,
   polar: { species: 6, stars: 60, coins: 500 },
   // 2.8.8 · Zoo Level: one long-term level that gates features and zones
   zooLevel: {
@@ -343,7 +343,7 @@ export const BALANCE = Object.freeze({
       ],
       // Prototype targets, cumulative over this event. Rewards/XP match the old set.
       tasks: [
-        [["login", 1, 25, { coins: 50 }], ["served", 8, 30, { coins: 80 }], ["shows", 3, 25, { gems: 2 }], ["cooked", 15, 25, { coins: 60 }], ["coins", 500, 30, { foodBox: 1 }]],
+        [["login", 1, 25, { coins: 20 }], ["served", 8, 30, { coins: 30 }], ["shows", 3, 25, { gems: 2 }], ["cooked", 15, 25, { coins: 30 }], ["coins", 500, 30, { foodBox: 1 }]],
         [["login", 2, 20, { coins: 60 }], ["served", 40, 35, { coins: 120 }], ["fish", 10, 25, { gems: 3 }], ["shows", 8, 30, { boost: "snack" }], ["poop", 25, 25, { coins: 80 }]],
         [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["candy", 20, 35, { foodBox: 1 }], ["water", 6, 25, { coins: 100 }]],
         [["login", 4, 20, { coins: 80 }], ["served", 100, 40, { coins: 180 }], ["shows", 20, 35, { boost: "turbo" }], ["cooked", 100, 35, { gems: 5 }], ["coins", 3000, 40, { foodBox: 1 }]],

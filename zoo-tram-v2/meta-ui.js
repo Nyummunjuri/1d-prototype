@@ -220,6 +220,12 @@ export function rewardChips(r = {}) {
   if (r.chest) out.push(`<span class="ui-chip">${chestIcon(r.chest)}</span>`);
   return `<span class="ui-rewards">${out.join("")}</span>`;
 }
+// 2.10.1 · each Keeper bar slot shows one picture; the full reward shows when it is collected
+function keeperFace(r) {
+  for (const k of ["foodBox", "costumeBox", "chest", "gems", "costume", "boost", "coins", "stars"])
+    if (r[k]) return { [k]: r[k] };
+  return r;
+}
 function goalsTab(meta) {
   const live = meta.live,
     g = live.d.goals,
@@ -261,7 +267,7 @@ function goalsTab(meta) {
     .map((m, k) => {
       const got = g.track.includes(k),
         ready = live.trackReady(k),
-        prize = `${k === track.length - 1 ? chestIcon("giant") : rewardChips(m.reward)}${got ? `<i>${icon("check")}</i>` : ""}`;
+        prize = `${k === track.length - 1 ? chestIcon("giant") : rewardChips(keeperFace(m.reward))}${got ? `<i>${icon("check")}</i>` : ""}`;
       return `<div class="keeper-milestone${got ? " claimed" : ""}${ready ? " ready" : ""}${k === track.length - 1 ? " grand" : ""}" aria-label="${m.need} XP${got ? ', collected' : ready ? ', ready to collect' : ''}">${ready ? `<button class="keeper-prize" id="goal-track-${k}" data-meta="goal-track" data-id="${k}" aria-label="Collect the ${m.need} XP reward">${prize}</button>` : `<span class="keeper-prize">${prize}</span>`}<b>${m.need}</b></div>`;
     })
     .join("")}</div></section><div class="keeper-day-heading"><b>Day ${view}</b><span>${status}</span></div><div class="keeper-tasks" id="goal-day-panel" role="tabpanel" aria-labelledby="goal-tab-${view}" tabindex="0">${rows}</div><nav class="keeper-days" role="tablist" aria-label="Browse all seven days">${tabs}</nav><p class="keeper-foot">${today < 7 ? `${icon("clock")} Next day in ${time(live.goalUnlockAt(today + 1), now)}` : `${icon("calendar")} All days are open · finish any remaining goals`}</p></section>`;

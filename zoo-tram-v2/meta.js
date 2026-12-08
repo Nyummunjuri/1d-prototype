@@ -329,6 +329,7 @@ export class ZooMeta {
     )
       return false;
     const tutorial = !this.data.chestTutorialDone;
+    if (tutorial) c.tutorial = true; // 2.10.1: the lesson chest carries no coins
     c.finishAt = now + (tutorial ? B.tutorialChestSeconds * 1000 : B.chests[c.type].minutes * 60000);
     this.data.chestTutorialDone = true;
     this.changed();
@@ -372,7 +373,7 @@ export class ZooMeta {
     if (!c || c.finishAt === null || c.finishAt > this.now()) return false;
     this.data.chests = this.data.chests.filter((x) => x !== c);
     this.live.count("chests");
-    const reward = B.chests[c.type];
+    const reward = { ...B.chests[c.type], coins: c.tutorial ? 0 : B.chests[c.type].coins };
     this.game.coins += reward.coins;
     this.data.gems += reward.gems;
     const boost = Object.keys(B.boosts)[hash(c.id + c.type) % 4];
@@ -383,10 +384,10 @@ export class ZooMeta {
         ? " · " + this.live.grant({ costumeBox: c.type === "giant" ? 2 : 1 }, { reveal: false })
         : "";
     this.notify(
-      `${c.type} chest · +${reward.coins} coins · +${reward.gems} gems · ${B.boosts[boost].name}${costume}`,
+      `${c.type} chest · ${reward.coins ? `+${reward.coins} coins · ` : ""}+${reward.gems} gems · ${B.boosts[boost].name}${costume}`,
     );
     this.queueReward(`${c.type[0].toUpperCase() + c.type.slice(1)} chest`, c.type, [
-      { art: "coin", label: "Coins", value: reward.coins },
+      ...(reward.coins ? [{ art: "coin", label: "Coins", value: reward.coins }] : []),
       { art: "gem", label: "Gems", value: reward.gems },
       { art: { snack: "cookie", broom: "broom", bell: "bell", turbo: "fire" }[boost], label: B.boosts[boost].name, value: 1 },
       ...(costume ? this.live.lastGrantedCostumes : []),
