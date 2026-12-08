@@ -21,3 +21,4 @@
 /* 9 Dec: grade badge on "Training complete!" uses the shared badge, sized up (was a 58px outlined letter) */
 .tr-stats.done .tr-g[data-g]{width:52px;height:52px;border-radius:14px;font-size:34px;line-height:52px;-webkit-text-stroke:0;filter:none}
 .fx-back.ah-back{right:var(--edge)}
+.fx-back.cp-back{right:var(--edge)}

@@ -109,8 +109,6 @@ export function initialize() {
                   1.08,
                   1200,
                 ));
-              for (let [tt, gt, ot, D] of oO[r])
-                t.put(tt, o.x + gt, o.z + ot, D);
               let c = M("div", "fx-pad");
               (n.append(c),
                 Ae(n, o.name, {
@@ -275,9 +273,7 @@ export function initialize() {
                         y: (gt.top - ot.top) / D + 70,
                       });
                     });
-              tn(n, {
-                left: !0,
-              });
+              tn(n).classList.add("cp-back");
               let _ = () => {
                   y.forEach((gt, ot) => gt.classList.toggle("on", v === ot));
                   let tt = a.ripe(r);
