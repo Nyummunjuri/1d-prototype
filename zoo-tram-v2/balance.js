@@ -136,7 +136,7 @@ export const BALANCE = Object.freeze({
   ],
   // 2.12 · poop robot: cleans every pile on its own (replaces the Golden broom boost).
   // The first chest gives a 15-minute trial (real time); the shop sells more days.
-  robot: { trialMinutes: 15, cleanSeconds: 2, gemPrice: 25, gemDays: 1, pack: { id: "robot7", price: "$1.99", days: 7 } },
+  robot: { trialMinutes: 15, cleanSeconds: 2, gemPrice: 5, gemDays: 1, pack: { id: "robot7", price: "$1.99", days: 7 } },
   boostEffects: { snack: 2, broom: 0.5, bell: 1.25, turbo: 0.7 },
   care: {
     water: false, // 2.12: water care is off (too busy for the first days); levels stay full
