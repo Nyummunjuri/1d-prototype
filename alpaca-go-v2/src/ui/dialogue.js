@@ -26,6 +26,7 @@ function addCss() {
   const s = document.createElement("style");
   s.textContent = `
   .dlg8{position:fixed;inset:0;z-index:80;pointer-events:auto;font-family:Lilita,sans-serif;touch-action:manipulation}
+  .dlg8.wait{visibility:hidden;pointer-events:none}
   .dlg8 .shade{position:absolute;inset:0;background:#0a194640;animation:dlgIn .25s ease-out}
   .dlg8 .bar{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .3s ease-out}
   .dlg8 .bar.t{top:0}.dlg8 .bar.b{bottom:0}
@@ -55,8 +56,9 @@ function addCss() {
 export function showDialogue(lines, done) {
   addCss();
   const root = document.createElement("div");
-  root.className = "dlg8";
-  root.innerHTML = `<div class="shade"></div><div class="bar t"></div><div class="bar b"></div>`;
+  // 9 Dec: every conversation waits for one tap anywhere; that tap only opens it.
+  // The hidden root is in the DOM meanwhile, so other pop-ups still see a dialogue.
+  root.className = "dlg8 wait";
   document.body.append(root);
   let i = -1, timer = 0, blink = 0, typing = false, full = "", shown = 0;
   let por, box, txt, nx, eyes, mouth, who;
@@ -146,8 +148,19 @@ export function showDialogue(lines, done) {
     done && done();
   }
   root.addEventListener("pointerup", () => (typing ? finish(lines[i]) : next()));
-  next();
-  blinkLoop();
+  const TAP = ["pointerup", "click", "touchend"];
+  const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  const open = (e) => {
+    swallow(e);
+    window.removeEventListener("pointerdown", open, true);
+    for (const t of TAP) window.addEventListener(t, swallow, true);
+    setTimeout(() => { for (const t of TAP) window.removeEventListener(t, swallow, true); }, 450);
+    root.classList.remove("wait");
+    root.insertAdjacentHTML("afterbegin", `<div class="shade"></div><div class="bar t"></div><div class="bar b"></div>`);
+    next();
+    blinkLoop();
+  };
+  window.addEventListener("pointerdown", open, true);
 }
 
 // First n visible characters of a string with simple <b> tags kept balanced.

@@ -10,6 +10,9 @@ s.textContent = `
 .original-play #feat > .d3-title,.d3-play #feat > .d3-title{background:none!important;justify-content:center!important}
 #loading.gone{display:none!important}
 /* 3 · tutorial style 7: purple tooltip with a tail + spotlight ring */
+.og-copy,.dg-rosa{display:none!important}
+.og-glove.drag{animation:ogDrag 1.8s ease-in-out infinite!important;rotate:0deg!important}
+@keyframes ogDrag{0%{opacity:0;transform:translate(0,0)}12%{opacity:1;transform:translate(0,0) scale(.88)}22%{transform:translate(0,0) scale(.88)}70%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(.88)}82%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1)}}
 .og-copy{background:linear-gradient(#b06cff99,#7b3fe099)!important;color:#fff!important;border:0!important;border-radius:16px!important;text-shadow:0 1px 3px #2a0a66,0 0 2px #2a0a66!important;
   font:700 15px/1.25 Signika,sans-serif!important;padding:9px 14px!important;box-shadow:none!important}
 .og-copy::after{content:"";position:absolute;width:0;height:0;border:11px solid transparent}

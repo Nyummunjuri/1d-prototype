@@ -29,14 +29,25 @@ export function startFtueGift(ctx) {
         try { ctx.retire(c); grade = c.grade ? ` Grade ${c.grade}!` : ""; } catch { c.retired = true; }
         st.original.ftueRetired = true;
         save();
-        ctx.go("retire", { id: c.id, onReveal: () => showDialogue(
+        // 9 Dec: let the player watch the retirement reveal. Rosa speaks on the
+        // first tap anywhere on that screen; that tap does nothing else.
+        const talk = () => showDialogue(
           [
             { who: "rosa", face: "smile", text: "Clover did it! She beat <b>George</b>!" },
             { who: "george", face: "closed", text: "Hmph. Beginner's luck." },
             { who: "rosa", face: "open", text: `Clover retires today.${grade} Let's <b>shear</b> her wool!` },
           ],
           () => (busy = false),
-        ) });
+        );
+        const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+        const first = (e) => {
+          swallow(e);
+          window.removeEventListener("pointerdown", first, true);
+          for (const t of ["pointerup", "click", "touchend"]) window.addEventListener(t, swallow, true);
+          setTimeout(() => { for (const t of ["pointerup", "click", "touchend"]) window.removeEventListener(t, swallow, true); }, 450);
+          talk();
+        };
+        ctx.go("retire", { id: c.id, onReveal: talk }); // the dialogue itself waits for the first tap
       }, 800);
       return;
     }
@@ -45,7 +56,8 @@ export function startFtueGift(ctx) {
       showDialogue(
         [
           { who: "rosa", face: "smile", text: "Lovely wool! A gift for you: meet <b>Starry</b>." },
-          { who: "rosa", face: "open", text: "Clover can be a mother now. Let's <b>breed</b> a foal!" },
+          { who: "george", face: "closed", text: "Hmph. Bring your best to the <b>Headline Cup</b>." },
+          { who: "rosa", face: "open", text: "Win a <b>medal</b> there for your <b>Medal Book</b>!" },
         ],
         () => {
           if (!st.herd.some((a) => a.id === "starry"))

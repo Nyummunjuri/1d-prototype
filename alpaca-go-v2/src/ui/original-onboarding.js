@@ -164,8 +164,14 @@ export function createOriginalOnboarding(ctx) {
     layer.hidden = world.hidden = true;
     worldId = null;
   }
-  function point(el, message, { read = false, done = null } = {}) {
-    if (!el || !visible(el)) {
+  // 9 Dec: no caption text. The hand and spotlight guide alone; read-only notes are skipped.
+  function point(el, message, { read = false, done = null, hand: keepHand = false, drag = null } = {}) {
+    if (!el || !visible(el) || (read && !done && !keepHand)) {
+      clear();
+      return;
+    }
+    if (read && done) {
+      done();
       clear();
       return;
     }
@@ -175,11 +181,24 @@ export function createOriginalOnboarding(ctx) {
     }
     target.classList.toggle("og-focus", !read || !!done);
     layer.hidden = false;
-    hand.hidden = read;
+    hand.hidden = false;
+    copy.hidden = true;
     text.textContent = message;
     next.hidden = !done;
     nextAction = done;
     position();
+    // 9 Dec: a moving hand shows a drag (carrot card → empty plot).
+    hand.classList.toggle("drag", !!drag);
+    if (drag) {
+      const root = host.getBoundingClientRect(), a = el.getBoundingClientRect(), z = drag.getBoundingClientRect();
+      const ax = a.x - root.x + a.width / 2, ay = a.y - root.y + a.height / 2;
+      hand.classList.remove("above");
+      hand.style.left = `${ax - 18}px`;
+      hand.style.top = `${ay - 7}px`;
+      // a plot wrapper is a 0-size anchor above its bed: aim at the bed centre
+      hand.style.setProperty("--dx", `${z.x - root.x + 55 - ax}px`);
+      hand.style.setProperty("--dy", `${z.y - root.y + 100 - ay}px`);
+    }
   }
   function position() {
     if (worldId) {
@@ -386,8 +405,6 @@ export function createOriginalOnboarding(ctx) {
                   ? "race"
                   : !lessons.shorn
                     ? "shear"
-                    : st.original.ftueDone
-                    ? "done" // 9 Dec: the FTUE ends when the first foal is born
                     : (() => {
                         // FTUE v2 beats 9–11 run before the Headline Cup (only on saves that have not reached it)
                         const o = st.original, pre = o.ftueGift && !o.hlMedal && !Object.keys(st.medals || {}).length;
@@ -459,7 +476,7 @@ export function createOriginalOnboarding(ctx) {
             st.original?.ftueGift
               ? "Drag Carrot onto empty soil. It grows in 60 minutes."
               : "Drag Carrot onto empty soil. Planting is free.",
-            { read: true },
+            { read: true, hand: true, drag: document.querySelectorAll("#feat .cp-w.empty")[4] || on("#feat .cp-w.empty") },
           );
         else if (on("#feat .cp-w.ripe"))
           point(
