@@ -188,7 +188,7 @@ export class ZooLive {
       sc.double = false;
       this.changed();
     }
-    if (sc.startAt === null && this.meta.unlocked("school") && now >= sc.nextAt)
+    if (sc.startAt === null && this.meta.unlocked("school") && round >= L.school.unlockDay && now >= sc.nextAt)
       this.startSchool(now);
     const ra = d.race;
     if (ra.startAt !== null && (now >= ra.endAt || ra.round >= L.race.targets.length)) {

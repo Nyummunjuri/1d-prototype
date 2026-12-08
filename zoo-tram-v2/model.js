@@ -399,8 +399,9 @@ export class ZooGame {
         (this.activeBoost === "bell" ? B.boostEffects.bell : 1),
       dirty: false,
       piles: [],
+      robotClock: 0,
       visitors: 1,
-      poopClock: B.care.poopStart + i * B.care.poopStagger,
+      poopClock: (this.round === 1 ? B.care.firstDayPoop : B.care.poopStart) + i * B.care.poopStagger,
       cooldown: 0,
       reaction: null,
       reactionLeft: 0,
@@ -617,6 +618,9 @@ export class ZooGame {
     if (source === "blender") (this.fruits = []), (this.gauge = 0), (this.gaugeDir = 1);
   }
   // carrots: taps by hand; each Prep board upgrade level takes one tap off (min 2)
+  get robot() {
+    return !!this.meta?.robotActive;
+  }
   prepTaps(food) {
     return Math.max(2, (B.prepTaps[food] ?? B.chopTaps) - (this.upgrades.prep || 0));
   }
@@ -731,9 +735,9 @@ export class ZooGame {
       return { ok: true, kind: "served", partial: true, food, station: this.station, reward: 0, mood: null };
     }
     let mood = moodFor(o.patience / o.maxPatience);
-    const waterIssue = hasPond(this.station)
+    const waterIssue = B.care.water && (hasPond(this.station)
       ? o.waterClean < B.care.pondMoodThreshold
-      : o.waterLevel < B.care.waterMoodThreshold;
+      : o.waterLevel < B.care.waterMoodThreshold);
     if (waterIssue) mood = MOODS[Math.max(1, MOODS.indexOf(mood) - 1)];
     const multiplier = MOODS.indexOf(mood),
       tip = mood === "show" ? SETTINGS.tip * (B.events[this.event]?.tip || 1) : 0;
@@ -786,7 +790,8 @@ export class ZooGame {
       celebrated: false,
       bites: 0,
     };
-    if (hasPond(this.station))
+    if (!B.care.water);
+    else if (hasPond(this.station))
       o.waterClean = Math.max(
         0,
         o.waterClean -
@@ -971,11 +976,6 @@ export class ZooGame {
   addPoop(index, angry = false) {
     const o = this.orders[index];
     if (!o.animalCount) return;
-    if (
-      this.activeBoost === "broom" &&
-      (this.poopAttempts = (this.poopAttempts || 0) + 1) % 2 === 0
-    )
-      return;
     const sizes = angry ? [1, 2, 3] : [1 + (this.poopId % 2)];
     for (const size of sizes) {
       if (o.piles.length >= B.care.maxPiles) break;
@@ -1001,6 +1001,7 @@ export class ZooGame {
     return true;
   }
   maintainWater(index = this.station) {
+    if (!B.care.water) return false;
     if (
       !this.active ||
       this.travel > 0 ||
@@ -1312,7 +1313,8 @@ export class ZooGame {
             this.meta?.record("water");
             events.push({ type: "water", station: i });
           }
-        } else if (hasPond(i))
+        } else if (!B.care.water);
+        else if (hasPond(i))
           o.waterClean = Math.max(
             0,
             o.waterClean -
@@ -1323,6 +1325,17 @@ export class ZooGame {
             0,
             o.waterLevel - step * B.care.waterDrain * Math.sqrt(o.animalCount),
           );
+        // 2.12 · the poop robot rolls to the oldest pile and cleans it
+        if (this.meta?.robotActive && o.piles.length) {
+          o.robotClock = (o.robotClock || 0) + step;
+          if (o.robotClock >= B.robot.cleanSeconds) {
+            o.robotClock = 0;
+            const p = o.piles.shift();
+            o.dirty = o.piles.length > 0;
+            this.meta?.record("poop");
+            events.push({ type: "robot-clean", station: i, slot: p.slot });
+          }
+        } else o.robotClock = 0;
         if (o.poopClock <= 0) {
           this.addPoop(i);
           o.poopClock = B.care.poopInterval / Math.sqrt(o.animalCount);
@@ -1334,7 +1347,7 @@ export class ZooGame {
             o.visitors +
               step *
                 (o.dirty
-                  ? -B.care.visitorLoss *
+                  ? -B.care.visitorLoss * (this.gentle ? B.care.firstDayVisitorLoss : 1) *
                     o.piles.reduce((n, p) => n + p.size, 0)
                   : B.care.visitorRecovery),
           ),

@@ -303,6 +303,8 @@ export function createFtue({ root, game, meta, sound }) {
       spotlight(arrow, right ? "right" : "left");
       return show(arrow, 300);
     }
+    // 4c. 2.12 · the first pile: a hand on it; the crowd walks off until it is gone
+    if (poopLesson()) return;
     // 4b. 2.10.3 · no per-dish walkthroughs: cooking is taught once (steak);
     // every other dish shows its recipe as icons on the order bubble
     // 5. free play on the first day: a hand only after a few idle seconds
@@ -445,7 +447,7 @@ export function createFtue({ root, game, meta, sound }) {
     pulse(null);
   }
 
-  // ---- 7. after day 1, on the zoo map: chest → 2 goals → Keeper reward → +1 lion → +1 tray → Start
+  // ---- 7. after day 1, on the zoo map: chest (robot trial + coins) → 2 goals → Keeper reward → +1 lion → cotton candy cart → +1 tray → Start
   // One ghost hand at a time; a stray tap (another tab) is led back via its close button.
   const LESSON_ANIMAL = 0; // lion: +1 animal in an existing cage
   let mapSince = 0;
@@ -538,7 +540,19 @@ export function createFtue({ root, game, meta, sound }) {
         return point($("park-zoo"));
       }
     }
-    // 4. 2.10 · one more food tray on the tram
+    // 4. 2.12 · the cotton candy cart: visitors buy treats, extra coins every day
+    if (!done.mapCart) {
+      const f = M().data.facilities.cotton,
+        cost = M().facilityCost("cotton");
+      if (f?.level || f?.finishAt || game.coins < cost) done.mapCart = true;
+      else {
+        const build = sheet?.querySelector('[data-meta="facility"][data-id="cotton"]');
+        if (build) return point(build);
+        if (sheet) return close();
+        return point($("park-facilities"));
+      }
+    }
+    // 5. 2.10 · one more food tray on the tram
     if (!done.mapTray) {
       done.traysBefore ??= game.upgrades.trays;
       const cost = game.upgradeCost("trays");
@@ -549,14 +563,37 @@ export function createFtue({ root, game, meta, sound }) {
         return point($("park-tram"));
       }
     }
-    // 4. off to day 2
+    // 6. off to day 2
     if (sheet) return close();
     return point($("next-round"), 1200);
   }
 
+  // ---- 2.12 · first clean-up: one hand on the first pile in front of the tram ----
+  let poopSince = 0;
+  function poopLesson() {
+    if (done.poop || game.robot) return false;
+    if (lessonPile && !game.orders.some((o) => o.piles.some((p) => p.id === lessonPile))) {
+      done.poop = true;
+      lessonPile = 0;
+      clear();
+      return false;
+    }
+    const pile = game.travel > 0 ? null : game.orders[game.station]?.piles[0];
+    if (!pile) return (poopSince = 0), false;
+    poopSince ||= performance.now();
+    if (performance.now() - poopSince < 500) return false;
+    const el = document.querySelector(`[data-poop="${pile.id}"]`);
+    if (!el) return false;
+    lessonPile = pile.id;
+    pulse(el);
+    show(el, 0);
+    return true;
+  }
+  let lessonPile = 0;
   // ---- 2.9 · first flip, first chop, first cookie ----------------------
   let needSince = {};
   function teachLater(now) {
+    if (poopLesson()) return true;
     const lessons = [
       ["flip", game.grill === "flip", "grill", 1200],
       ["chop", game.binder === "chop", "binder", 900],

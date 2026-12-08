@@ -318,7 +318,7 @@ export function createParkMap(canvas, createHead, invalidate) {
   });
   const facilities = ["cotton", "souvenir"].map((type) => {
     const model = facilityModel(type);
-    model.scale.setScalar(0.32);
+    model.scale.setScalar(0.75);
     group.add(model);
     return { type, model };
   });
@@ -355,7 +355,7 @@ export function createParkMap(canvas, createHead, invalidate) {
     );
     facilities.forEach((f, k) => {
       f.model.visible = (state.meta?.data.facilities[f.type]?.level || 0) > 0;
-      surface(f.model, k ? 2.4 : 5.6, 0.31, 0.02);
+      surface(f.model, k ? 4.3 : 1.2, 0.17, 0.02);
     });
     zones.forEach((z) => {
       const open = z.id === "polar" && !!state.meta?.data.polar;
@@ -543,6 +543,8 @@ export function createParkMap(canvas, createHead, invalidate) {
       active: project(pond, 0),
       pens: tiles.map((t) => project(t)),
       zones: zones.map((z) => ({ ...project(z.model, 0.65), id: z.id })),
+      // 2.12 · a pin over each built shop on the globe
+      facilities: facilities.map((f) => ({ ...project(f.model, 2.6), type: f.type })),
       rotation: { yaw, pitch },
     };
   }

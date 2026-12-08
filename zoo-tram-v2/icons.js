@@ -148,6 +148,7 @@ Object.assign(shapes, {
 });
 // 2.10.1 · Food trays upgrade (clay webp; vector fallback)
 Object.assign(shapes, {
+  robot: '<ellipse cx="32" cy="44" rx="24" ry="9" fill="#5fd3b8"/><ellipse cx="32" cy="34" rx="15" ry="13" fill="#fff"/><rect x="23" y="31" width="18" height="7" rx="3" fill="#26313d"/>',
   "board-tight": '<rect x="6" y="22" width="52" height="22" rx="6" fill="#e6b97c"/><path d="M14 30h26" stroke="#dfe8ee" stroke-width="5" stroke-linecap="round"/>',
   trays: '<rect x="12" y="34" width="44" height="14" rx="5" fill="#3f93cf"/><rect x="8" y="22" width="44" height="14" rx="5" fill="#6cbcec"/><ellipse cx="32" cy="24" rx="11" ry="6" fill="#c5683a"/>',
 });

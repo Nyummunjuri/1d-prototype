@@ -101,12 +101,12 @@ export const BALANCE = Object.freeze({
     xp: { served: 1, happy: 1, shows: 2, star: 3, goal: 5 },
     // XP to go from level n to n + 1
     need: (lv) => Math.round(25 + 20 * Math.pow(lv - 1, 1.3)),
-    unlock: { facilities: 3, boosts: 4, michelin: 5, school: 6, race: 8, polar: 10, desert: 15, aquarium: 20, bird: 25 },
+    // 2.12: the cotton candy cart and the School trip open from day 1–2; Lv 3 opens the souvenir shop
+    unlock: { souvenir: 3, boosts: 4, michelin: 5, race: 8, polar: 10, desert: 15, aquarium: 20, bird: 25 },
     unlockInfo: {
-      facilities: ["cart", "Facilities"],
+      souvenir: ["gift", "Souvenir shop"],
       boosts: ["bolt", "Boosts"],
       michelin: ["rat", "Michelin Chef"],
-      school: ["lollipop", "School trip"],
       race: ["race", "Zoo Race"],
       polar: ["snow", "Polar zone"],
       desert: ["lock", "Desert (soon)"],
@@ -133,10 +133,13 @@ export const BALANCE = Object.freeze({
       name: "Finish with 2+ stars in every habitat",
       target: 1,
     },
-    { id: "water", name: "Refill or clean water 3 times", target: 3 },
   ],
+  // 2.12 · poop robot: cleans every pile on its own (replaces the Golden broom boost).
+  // The first chest gives a 15-minute trial (real time); the shop sells more days.
+  robot: { trialMinutes: 15, cleanSeconds: 2, gemPrice: 25, gemDays: 1, pack: { id: "robot7", price: "$1.99", days: 7 } },
   boostEffects: { snack: 2, broom: 0.5, bell: 1.25, turbo: 0.7 },
   care: {
+    water: false, // 2.12: water care is off (too busy for the first days); levels stay full
     pondSeconds: 1.1,
     refillSeconds: 0.65,
     waterPerMeal: 0.12,
@@ -148,6 +151,8 @@ export const BALANCE = Object.freeze({
     pondMoodThreshold: 0.25,
     waterMoodThreshold: 0.1,
     poopStart: 27,
+    firstDayPoop: 16, // 2.12: day 1 gets its first pile early, so the clean-up lesson lands before the fever
+    firstDayVisitorLoss: 3, // 2.12: on day 1 the crowd leaves fast while poop lies there, so the player sees why
     poopStagger: 4,
     poopInterval: 38,
     maxPiles: 5,
@@ -179,14 +184,16 @@ export const BALANCE = Object.freeze({
   adMinutes: 30,
   // 2.8.6: the very first chest unlocks in a few seconds; chest ads have their own daily quota
   tutorialChestSeconds: 7,
+  tutorialChestCoins: 100, // 2.12: the first chest pays for the cotton candy cart (and brings the robot trial)
   chestAdsPerDay: 3,
   adsDaily: 5,
   adSeconds: 3,
   facilities: {
     cotton: {
       name: "Cotton candy cart",
-      stars: 15,
-      cost: 200,
+      stars: 0, // 2.12: taught at the end of day 1 (was 15 stars, 200 coins)
+      cost: 100,
+      firstMinutes: 0, // the first cart opens at once
       minutes: 10,
       max: 3,
       offline: 30,
@@ -210,12 +217,6 @@ export const BALANCE = Object.freeze({
       name: "Show snack",
       symbol: "🍪",
       detail: "Show rewards ×2",
-      price: 15,
-    },
-    broom: {
-      name: "Golden broom",
-      symbol: "🧹",
-      detail: "50% less poop",
       price: 15,
     },
     bell: {
@@ -296,7 +297,7 @@ export const BALANCE = Object.freeze({
       levelPaws: 10,
     },
     school: {
-      unlockDay: 3,
+      unlockDay: 2, // 2.12: the lollipop event arrives with day 2
       hours: 24,
       restDays: 3,
       perFeed: 1,
@@ -347,20 +348,20 @@ export const BALANCE = Object.freeze({
       legacyTasks: [
         [["login", 1, 20, { coins: 50 }], ["served", 15, 30, { coins: 80 }], ["shows", 3, 25, { gems: 2 }], ["poop", 10, 20, { coins: 60 }], ["stars", 5, 30, { foodBox: 1 }]],
         [["login", 2, 20, { coins: 60 }], ["served", 40, 35, { coins: 120 }], ["chests", 1, 25, { gems: 3 }], ["shows", 8, 30, { boost: "snack" }], ["poop", 25, 25, { coins: 80 }]],
-        [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["paws", 120, 35, { foodBox: 1 }], ["water", 6, 25, { coins: 100 }]],
+        [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["paws", 120, 35, { foodBox: 1 }], ["poop", 30, 25, { coins: 100 }]],
         [["login", 4, 20, { coins: 80 }], ["served", 100, 40, { coins: 180 }], ["shows", 20, 35, { boost: "turbo" }], ["chests", 3, 35, { gems: 5 }], ["gems", 30, 40, { foodBox: 1 }]],
         [["login", 5, 25, { coins: 100 }], ["served", 140, 40, { coins: 220 }], ["stars", 45, 40, { gems: 8 }], ["paws", 400, 45, { foodBox: 2 }], ["poop", 80, 35, { coins: 150 }]],
-        [["login", 6, 25, { coins: 120 }], ["served", 180, 45, { coins: 260 }], ["shows", 40, 45, { boost: "bell" }], ["chests", 5, 40, { gems: 10 }], ["water", 20, 35, { coins: 180 }]],
+        [["login", 6, 25, { coins: 120 }], ["served", 180, 45, { coins: 260 }], ["shows", 40, 45, { boost: "bell" }], ["chests", 5, 40, { gems: 10 }], ["poop", 60, 35, { coins: 180 }]],
         [["login", 7, 30, { gems: 10 }], ["served", 230, 50, { coins: 320 }], ["stars", 80, 50, { gems: 15 }], ["paws", 800, 60, { foodBox: 3 }], ["gems", 80, 50, { costumeBox: 1 }]],
       ],
       // Prototype targets, cumulative over this event. Rewards/XP match the old set.
       tasks: [
         [["login", 1, 25, { coins: 20 }], ["served", 8, 30, { coins: 30 }], ["shows", 3, 25, { gems: 2 }], ["cooked", 15, 25, { coins: 30 }], ["coins", 500, 30, { foodBox: 1 }]],
         [["login", 2, 20, { coins: 60 }], ["served", 40, 35, { coins: 120 }], ["fish", 10, 25, { gems: 3 }], ["shows", 8, 30, { boost: "snack" }], ["poop", 25, 25, { coins: 80 }]],
-        [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["candy", 20, 35, { foodBox: 1 }], ["water", 6, 25, { coins: 100 }]],
+        [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["candy", 20, 35, { foodBox: 1 }], ["poop", 30, 25, { coins: 100 }]],
         [["login", 4, 20, { coins: 80 }], ["served", 100, 40, { coins: 180 }], ["shows", 20, 35, { boost: "turbo" }], ["cooked", 100, 35, { gems: 5 }], ["coins", 3000, 40, { foodBox: 1 }]],
         [["login", 5, 25, { coins: 100 }], ["served", 140, 40, { coins: 220 }], ["stars", 45, 40, { gems: 8 }], ["candy", 60, 45, { foodBox: 2 }], ["poop", 80, 35, { coins: 150 }]],
-        [["login", 6, 25, { coins: 120 }], ["served", 180, 45, { coins: 260 }], ["shows", 40, 45, { boost: "bell" }], ["fish", 60, 40, { gems: 10 }], ["water", 20, 35, { coins: 180 }]],
+        [["login", 6, 25, { coins: 120 }], ["served", 180, 45, { coins: 260 }], ["shows", 40, 45, { boost: "bell" }], ["fish", 60, 40, { gems: 10 }], ["poop", 60, 35, { coins: 180 }]],
         [["login", 7, 30, { gems: 10 }], ["served", 230, 50, { coins: 320 }], ["stars", 80, 50, { gems: 15 }], ["candy", 100, 60, { foodBox: 3 }], ["coins", 7000, 50, { costumeBox: 1 }]],
       ],
     },

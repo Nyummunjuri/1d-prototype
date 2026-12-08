@@ -141,7 +141,7 @@ export function metaContent(tab, meta, game) {
                 active = c.finishAt > now,
                 other = d.chests.some((x) => x !== c && x.finishAt > now),
                 r = B.chests[c.type];
-              return `<article class="ui-chest chest-${c.type}${ready ? " ready" : ""}"><div class="ui-chest-art">${chestIcon(c.type)}</div><div class="ui-chest-text"><b>${c.type[0].toUpperCase() + c.type.slice(1)} chest</b><div class="ui-loot">${money(r.coins)}${gems(r.gems)}${c.type === "gold" || c.type === "giant" ? `<span class="ui-chip">${icon("party")}<b>${c.type === "giant" ? 2 : 1}</b></span>` : ""}</div><small>${c.finishAt === null ? r.minutes + " min" : ready ? "Ready to open" : time(c.finishAt, now)}</small></div><div class="ui-actions">${
+              return `<article class="ui-chest chest-${c.type}${ready ? " ready" : ""}"><div class="ui-chest-art">${chestIcon(c.type)}</div><div class="ui-chest-text"><b>${c.type[0].toUpperCase() + c.type.slice(1)} chest</b><div class="ui-loot">${money(c.tutorial ? B.tutorialChestCoins : r.coins)}${gems(r.gems)}${c.tutorial && !d.robotTrial ? `<span class="ui-chip">${icon("robot")}</span>` : ""}${c.type === "gold" || c.type === "giant" ? `<span class="ui-chip">${icon("party")}<b>${c.type === "giant" ? 2 : 1}</b></span>` : ""}</div><small>${c.finishAt === null ? r.minutes + " min" : ready ? "Ready to open" : time(c.finishAt, now)}</small></div><div class="ui-actions">${
                 ready
                   ? button("open-chest", "Open", `data-id="${c.id}"`, false, "go")
                   : active
@@ -158,9 +158,10 @@ export function metaContent(tab, meta, game) {
     )
       .map(([id, s]) => {
         const f = d.facilities[id] || { level: 0 },
-          locked = game.stars < s.stars,
+          lvLock = id === "souvenir" && !meta.unlocked("souvenir"),
+          locked = lvLock || game.stars < s.stars,
           cost = meta.facilityCost(id);
-        return `<article class="ui-card facility${locked ? " locked" : ""}"><div class="ui-card-art ${id}">${icon(id === "cotton" ? "cart" : "gift")}${locked ? `<span class="ui-lock">${icon("lock")}${s.stars}★</span>` : ""}</div><b>${s.name}</b><div class="ui-pips">${Array.from({ length: s.max }, (_, k) => `<i class="${k < f.level ? "on" : ""}"></i>`).join("")}</div><small>${icon("coin")} ${s.offline * (f.level || 1)}/hour</small>${
+        return `<article class="ui-card facility${locked ? " locked" : ""}"><div class="ui-card-art ${id}">${icon(id === "cotton" ? "cart" : "gift")}${locked ? `<span class="ui-lock">${icon("lock")}${lvLock ? "Lv " + B.zooLevel.unlock.souvenir : s.stars + "★"}</span>` : ""}</div><b>${s.name}</b><div class="ui-pips">${Array.from({ length: s.max }, (_, k) => `<i class="${k < f.level ? "on" : ""}"></i>`).join("")}</div><small>${icon("coin")} ${s.offline * (f.level || 1)}/hour</small>${
           f.finishAt
             ? `<small class="ui-building">${icon("clock")}${time(f.finishAt, now)}</small><div class="ui-actions">${button("speed-facility", `${icon("gem")}${Math.ceil((f.finishAt - now) / 60000 / B.gemMinutes)}`, `data-id="${id}"`, d.gems < Math.ceil((f.finishAt - now) / 60000 / B.gemMinutes), "gem")}</div>`
             : button(
@@ -187,7 +188,7 @@ export function metaContent(tab, meta, game) {
       d.purchases.starter
         ? ""
         : `<article class="ui-offer"><div class="ui-ribbon">WELCOME PACK</div><div class="iap-hero">${packArt("iap_starter", '<img src="./assets/iap/starter-pack.webp" width="1200" height="800" alt="A crowned clay lion with a treasure chest, coins and gems">')}</div><h3>Starter Pack</h3><p class="iap-subtitle">A royal welcome to your zoo</p><div class="ui-offer-items"><div>${icon("coin")}<b>500</b></div><div>${icon("gems")}<b>30</b></div><div>${icon("crown")}<b>Lion crown</b></div></div><small>One-time offer</small>${button("purchase", B.starter.price, 'data-id="starter"', false, "buy big")}</article>`
-    }<h3 class="ui-h3">${icon("gem")} Gems</h3><div class="gem-grid ui-gems">${B.packs
+    }${robotCard(meta, now)}<h3 class="ui-h3">${icon("gem")} Gems</h3><div class="gem-grid ui-gems">${B.packs
       .map(
         (p, i) =>
           `<button class="ui-gem-pack" data-meta="purchase" data-id="${p.id}"><span class="ui-gem-art">${packArt("iap_" + p.id, `<img src="./assets/iap/${p.id}.webp" width="512" height="512" alt="">`)}</span><b>${p.gems}</b><small>${p.price}</small></button>`,
@@ -198,6 +199,16 @@ export function metaContent(tab, meta, game) {
         : `<article class="iap-food-offer">${packArt("iap_remove_ads", '<img src="./assets/iap/remove-ads.webp" width="1200" height="800" alt="A clay tram and a VIP ticket">')}<div><h3>Remove Ads</h3><p>+1:00 extensions skip the video</p>${button("purchase", B.removeAdsPrice, 'data-id="removeAds"', false, "buy")}</div></article>`
     }`;
   return null;
+}
+// 2.12 · poop robot slot: the only place that says how long it keeps working
+function robotCard(meta, now) {
+  const d = meta.data,
+    on = meta.robotActive,
+    trial = on && d.robotTrial && !d.robotPaid;
+  const status = on
+    ? `<p class="robot-status on">${trial ? "Free trial" : "Working"} · ${time(d.robotUntil, now)} left</p>`
+    : `<p class="robot-status">${d.robotTrial ? "Trial over" : "Cleans every pile for you"}</p>`;
+  return `<article class="iap-food-offer robot-offer"><div class="robot-art">${icon("robot")}</div><div><h3>Poop robot</h3>${status}<div class="ui-actions">${button("robot-buy", `${icon("gem")}${B.robot.gemPrice} · ${B.robot.gemDays} day`, "", d.gems < B.robot.gemPrice, "gem")}${button("purchase", `${B.robot.pack.price} · ${B.robot.pack.days} days`, `data-id="${B.robot.pack.id}"`, false, "buy")}</div></div></article>`;
 }
 export function updateDeadlines(root, now) {
   root.querySelectorAll("[data-deadline]").forEach((el) => {

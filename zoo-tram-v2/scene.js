@@ -1091,14 +1091,20 @@ function gallery(parent, index, width) {
   batchStatic(lanterns);
   const visitors = [],
     baseCount = index === 0 ? 6 : 7,
-    // 2.9.8 · base row + 3 festival extras + fever extras: the fever doubles the crowd
-    count = baseCount * 2;
+    // 2.9.8 · base row + 3 festival extras + fever extras
+    // 2.12 · two full fever rows behind the fence: the crowd more than triples
+    count = baseCount * 3 + 3;
   for (let j = 0; j < count; j++) {
     const v = visitor(j + index * 2);
     v.userData.festivalOnly = j >= baseCount && j < baseCount + 3;
     v.userData.feverOnly = j >= baseCount + 3;
+    const feverRow = Math.floor((j - baseCount - 3) / baseCount),
+      feverSlot = (j - baseCount - 3) % baseCount;
     const point = v.userData.feverOnly
-      ? arcPoint((((j % baseCount) + 0.5) / baseCount - 0.5) * (width - 0.65), back + 0.3)
+      ? arcPoint(
+          ((feverSlot + 0.5 + (feverRow % 2) * 0.35) / baseCount - 0.5) * (width - 0.65),
+          back + 0.3 + feverRow * 0.42,
+        )
       : arcPoint(
           ((j % baseCount) / (baseCount - 1) - 0.5) * (width - 0.65),
           back - (j >= baseCount ? 1.2 : (j % 2) * 0.27),
@@ -1188,6 +1194,23 @@ function gallery(parent, index, width) {
     piles.push(pile);
   }
   parent.userData.piles = piles;
+  // 2.12 · poop robot: a little mint vacuum that waits by the front fence
+  const robot = new THREE.Group();
+  robot.userData.dynamic = true;
+  cylinder(robot, 0x5fd3b8, 0, 0.09, 0, 0.26, 0.28, 0.14, 20);
+  cylinder(robot, 0x2f5f78, 0, 0.02, 0, 0.29, 0.29, 0.04, 20);
+  ball(robot, 0xffffff, 0, 0.2, 0, 0.17, 0.14, 0.17);
+  box(robot, 0x26313d, 0, 0.21, 0.15, 0.2, 0.08, 0.05, 0.03);
+  ball(robot, 0x8ff7ff, -0.045, 0.215, 0.18, 0.025, 0.025, 0.015);
+  ball(robot, 0x8ff7ff, 0.045, 0.215, 0.18, 0.025, 0.025, 0.015);
+  cylinder(robot, 0x2f5f78, 0, 0.36, 0, 0.012, 0.012, 0.1, 6);
+  ball(robot, 0xffcc33, 0, 0.42, 0, 0.035);
+  batchStatic(robot);
+  robot.userData.home = new THREE.Vector3(0.36 * width, 0.05, 0.95);
+  robot.position.copy(robot.userData.home);
+  robot.visible = false;
+  parent.add(robot);
+  parent.userData.robot = robot;
   const halo = torus(parent, 0xffca3c, 0, 0.04, 0.5, 1.15, 0.035);
   halo.material = new THREE.MeshBasicMaterial({
     color: 0xffd84d,
@@ -3409,6 +3432,25 @@ export async function createScene(canvas) {
       for (const animal of members)
         for (const pond of HABITAT_LAYOUTS[i].ponds)
           keepOnDryBank(animal.position, pond);
+      // 2.12 · the robot glides to the oldest pile, then back to its spot by the fence
+      {
+        const r = g.userData.robot,
+          first = order.piles[0];
+        r.visible = !!state.robot;
+        if (r.visible) {
+          const to = first ? g.userData.piles[first.slot].position : r.userData.home,
+            dx = to.x - r.position.x,
+            dz = to.z + (first ? 0.32 : 0) - r.position.z,
+            d = Math.hypot(dx, dz),
+            stepLen = Math.min(d, dt * 1.6);
+          if (d > 0.01) {
+            r.position.x += (dx / d) * stepLen;
+            r.position.z += (dz / d) * stepLen;
+            r.rotation.y = Math.atan2(dx, dz);
+          }
+          r.position.y = 0.05 + (first && d < 0.05 ? Math.abs(Math.sin(time * 18)) * 0.03 : 0);
+        }
+      }
       g.userData.piles.forEach((mesh, slot) => {
         const pile = order.piles.find((p) => p.slot === slot);
         mesh.visible = !!pile;
@@ -3855,6 +3897,7 @@ export async function createScene(canvas) {
       if (!park) {
         park = createOverview();
         overview.add(park.group);
+        if (location.search.includes("test")) window.__park = park;
       }
       park.build(state);
     }

@@ -756,8 +756,15 @@ function handleEvents(events) {
         floatEffect("coin", p.x, p.y, "+" + event.coins).classList.add(
           "facility-coin",
         );
+      // 2.12 · wherever the tram is, the shop's coins show up by the coin counter
+      floatEffect(event.facility === "cotton" ? "cart" : "gift", 0.2, 0.1, "+" + event.coins).classList.add(
+        "facility-coin",
+        "facility-hud",
+      );
+      sound.play("coin", 0.12, 0, 1.3);
     }
     if (event.type === "water") sound.play("place", 0.22, 0, 1.2);
+    if (event.type === "robot-clean" && event.station === game.station) sound.play("tap", 0.18, 0, 1.6);
     if (event.type === "ready") {
       const p = view.project(view.anchors[event.source]);
       floatEffect("check", p.x, p.y - 0.04);
@@ -984,6 +991,7 @@ $("overlay").addEventListener("click", (event) => {
     if (m === "weekly") meta.claimWeekly(Number(id));
     if (m === "polar") meta.unlockPolar();
     if (m === "boost-buy") meta.buyBoost(id);
+    if (m === "robot-buy") meta.buyRobot();
     if (m === "boost-select") meta.selectBoost(id);
     if (m === "purchase") meta.purchase(id);
     if (m === "accessory") meta.buyAccessory(id);
@@ -1364,6 +1372,16 @@ function renderOverlay() {
         ? '<div class="map-gems">' + icon("gem") + "<b>" + meta.data.gems + "</b></div>"
         : "") +
       '<button id="mini-tram" class="map-hit" data-action="tab" data-tab="tram" aria-label="Upgrade miniature tram"></button>' +
+      // 2.12 · a mini pin over each built shop: its icon and what it earns per hour
+      Object.entries(B.facilities)
+        .filter(([type]) => meta.data.facilities[type]?.level)
+        .map(
+          ([type, spec]) =>
+            '<button id="fac-pin-' + type + '" class="fac-pin" data-action="tab" data-tab="facilities" aria-label="' + spec.name + '">' +
+            icon(type === "cotton" ? "cart" : "gift") +
+            "<b>" + icon("coin") + "+" + spec.offline * meta.data.facilities[type].level + "/h</b></button>",
+        )
+        .join("") +
       PARK_ZONES.map(
         (z) =>
           (z.id === "polar"
@@ -1715,6 +1733,17 @@ try {
         sync();
       },
       rat: () => game.rat,
+      // 2.12
+      robot(minutes) {
+        meta.data.robotUntil = minutes > 0 ? meta.now() + minutes * 60000 : 0;
+        meta.changed();
+        sync();
+      },
+      facility(type, level = 1) {
+        meta.data.facilities[type] = { level, finishAt: null };
+        meta.changed();
+        sync();
+      },
     };
 } catch (error) {
   console.error(error);
@@ -1789,7 +1818,7 @@ try {
 // ingredients, candies, food box, prep) already play their own result sounds.
 {
   const OWN_SOUND = ".world-button, .plate-button, #prep-go, #food-crate, .candy-target, #cheat-panel [data-cheat]:not([data-cheat=close])";
-  const REWARD = new Set(["quest", "goal", "goal-track", "weekly", "purchase", "polar", "box-buy", "costume-box", "boost-buy", "facility", "accessory", "craft"]);
+  const REWARD = new Set(["robot-buy", "quest", "goal", "goal-track", "weekly", "purchase", "polar", "box-buy", "costume-box", "boost-buy", "facility", "accessory", "craft"]);
   document.addEventListener(
     "click",
     (e) => {

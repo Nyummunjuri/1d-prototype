@@ -316,7 +316,7 @@ export function createHud({
     const water = game.orders[game.station],
       pond = hasPond(game.station),
       value = pond ? water.waterClean : water.waterLevel;
-    prop($("water-care"), "hidden", game.mode !== "playing" || game.travel > 0);
+    prop($("water-care"), "hidden", !B.care.water || game.mode !== "playing" || game.travel > 0);
     prop($("water-care"), "disabled", !game.active || water.waterTask > 0);
     toggle($("water-care"), "needs-care", value < 0.35);
     toggle($("water-care"), "working", water.waterTask > 0);
@@ -617,6 +617,12 @@ export function createHud({
         }
         placed.push(best.rect);
         position(label, best.x, best.y);
+      }
+      for (const f of map.facilities || []) {
+        const pin = document.getElementById("fac-pin-" + f.type);
+        if (!pin) continue;
+        style(pin, "visibility", f.visible ? "visible" : "hidden");
+        if (f.visible) position(pin, f.x, f.y, "-50%,-100%");
       }
       const active = document.getElementById("zone-savanna");
       if (active) {

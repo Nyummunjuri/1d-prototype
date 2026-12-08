@@ -78,6 +78,8 @@ export class ZooMeta {
       nextChest: 1,
       facilities: {},
       boosts: { snack: 0, broom: 0, bell: 0, turbo: 0 },
+      robotUntil: 0, // 2.12 · poop robot works until this time (ms)
+      robotTrial: false,
       selectedBoost: null,
       accessories: [],
       equipped: {},
@@ -201,6 +203,15 @@ export class ZooMeta {
         .slice(0, 3)
         .map((q) => ({ ...q, value: 0, claimed: false }));
       this.data.daily = { key: today, quests, allReward: false, ads: 0 };
+      this.changed();
+    }
+    // 2.12: water care is gone; swap a saved water quest for one the player can do
+    const qs = this.data.daily?.quests;
+    if (qs?.some((q) => !QUESTS.some((d) => d.id === q.id))) {
+      const spare = QUESTS.filter((d) => !qs.some((q) => q.id === d.id));
+      this.data.daily.quests = qs.map((q) =>
+        QUESTS.some((d) => d.id === q.id) ? q : { ...spare.shift(), value: 0, claimed: false },
+      );
       this.changed();
     }
     if (this.data.weekly?.start !== week) {
@@ -373,10 +384,12 @@ export class ZooMeta {
     if (!c || c.finishAt === null || c.finishAt > this.now()) return false;
     this.data.chests = this.data.chests.filter((x) => x !== c);
     this.live.count("chests");
-    const reward = { ...B.chests[c.type], coins: c.tutorial ? 0 : B.chests[c.type].coins };
+    const reward = { ...B.chests[c.type], coins: c.tutorial ? B.tutorialChestCoins : B.chests[c.type].coins };
     this.game.coins += reward.coins;
     this.data.gems += reward.gems;
-    const boost = Object.keys(B.boosts)[hash(c.id + c.type) % 4];
+    const boost = Object.keys(B.boosts)[hash(c.id + c.type) % Object.keys(B.boosts).length];
+    // 2.12 · the first chest brings the poop robot for a free trial
+    const robot = c.tutorial && this.grantRobot(B.robot.trialMinutes * 60000, true);
     this.data.boosts[boost]++;
     // Gold and giant chests carry a costume instead of the old accessory parts.
     const costume =
@@ -389,10 +402,32 @@ export class ZooMeta {
     this.queueReward(`${c.type[0].toUpperCase() + c.type.slice(1)} chest`, c.type, [
       ...(reward.coins ? [{ art: "coin", label: "Coins", value: reward.coins }] : []),
       { art: "gem", label: "Gems", value: reward.gems },
+      ...(robot ? [{ art: "robot", label: "Poop robot · free trial", value: B.robot.trialMinutes + " min" }] : []),
       { art: { snack: "cookie", broom: "broom", bell: "bell", turbo: "fire" }[boost], label: B.boosts[boost].name, value: 1 },
       ...(costume ? this.live.lastGrantedCostumes : []),
     ]);
     return { ...reward, boost };
+  }
+  // ---- 2.12 · poop robot -------------------------------------------
+  get robotActive() {
+    return (this.data.robotUntil || 0) > this.now();
+  }
+  get robotLeft() {
+    return Math.max(0, (this.data.robotUntil || 0) - this.now());
+  }
+  grantRobot(ms, trial = false) {
+    if (trial && this.data.robotTrial) return false;
+    if (trial) this.data.robotTrial = true;
+    else this.data.robotPaid = true;
+    this.data.robotUntil = Math.max(this.now(), this.data.robotUntil || 0) + ms;
+    this.changed();
+    return true;
+  }
+  buyRobot() {
+    if (!this.spend(B.robot.gemPrice)) return false;
+    this.grantRobot(B.robot.gemDays * 86400000);
+    this.queueReward("Poop robot", "silver", [{ art: "robot", label: "Poop robot", value: B.robot.gemDays + " day" }]);
+    return true;
   }
   facilityCost(type) {
     return Math.round(
@@ -406,6 +441,7 @@ export class ZooMeta {
       cost = spec && this.facilityCost(type);
     if (
       !spec ||
+      (type === "souvenir" && !this.unlocked("souvenir")) ||
       this.game.stars < spec.stars ||
       this.game.coins < cost ||
       f?.finishAt ||
@@ -416,8 +452,9 @@ export class ZooMeta {
     this.data.facilities[type] = {
       ...f,
       level: f?.level || 0,
-      finishAt: this.now() + spec.minutes * 60000,
+      finishAt: this.now() + (!f?.level && spec.firstMinutes != null ? spec.firstMinutes : spec.minutes) * 60000,
     };
+    this.update();
     this.changed();
     return true;
   }
@@ -508,7 +545,7 @@ export class ZooMeta {
   }
   consumeBoost() {
     const id = this.data.selectedBoost;
-    if (!id || this.data.boosts[id] < 1) return null;
+    if (!id || !B.boosts[id] || this.data.boosts[id] < 1) return null;
     this.data.boosts[id]--;
     this.data.selectedBoost = null;
     this.changed();
@@ -522,6 +559,11 @@ export class ZooMeta {
       this.data.gems += B.starter.gems;
       this.live.royalCrown(0);
     } else if (id === "removeAds" && !this.data.purchases.removeAds) {
+    } else if (id === B.robot.pack.id) {
+      this.grantRobot(B.robot.pack.days * 86400000);
+      this.queueReward("Purchased (prototype)", "silver", [{ art: "robot", label: "Poop robot", value: B.robot.pack.days + " days" }]);
+      this.notify("Purchased (prototype)");
+      return true;
     } else if (this.live.purchase(id)) return true;
     else return false;
     this.data.purchases[id] = true;
