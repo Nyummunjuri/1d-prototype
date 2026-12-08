@@ -653,7 +653,8 @@ export function createHud({
     {
       const board = view.project(view.anchors.binder),
         lowest = 1 - 0.022 - (0.12 * width) / height, // the old spot, 2.2% above the bottom
-        top = Math.min(lowest, board.y + 0.08);
+        // tall phones: a clear gap above the red rail edge, so the shelf never sits on it
+        top = Math.min(lowest, board.y + (height / width > 16 / 9 + 0.05 ? 0.058 : 0.08));
       style($("fruit-shelf"), "top", percent(top));
       style($("fruit-shelf"), "bottom", "auto");
       style($("trash"), "top", percent(top + 0.004));
