@@ -1794,6 +1794,12 @@ try {
         meta.changed();
         sync();
       },
+      polar(open = true) {
+        meta.data.polar = open;
+        meta.changed();
+        overlayKey = "";
+        sync();
+      },
       facility(type, level = 1, stored = 0) {
         meta.data.facilities[type] = { level, finishAt: null, stored, tick: meta.now() };
         meta.changed();

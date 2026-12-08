@@ -314,7 +314,56 @@ export function createParkMap(canvas, createHead, invalidate) {
       for (const [x, zz, c] of [[-0.42, 0.28, 0xff8a7a], [0.45, -0.2, 0xffd166], [0.2, 0.48, 0xff8a7a]])
         sphere(decor, c, x, 0.04, zz, 0.11, 0.08, 0.11);
     batchStatic(decor);
-    return { ...z, cap, shallow, beach, lock, decor, lockedMaterial, openMaterial, model: landmark(z.id) };
+    // 2.13.2 · stand-in residents for an opened Polar zone (globe only; their cages come later)
+    let pets = null;
+    if (z.id === "polar") {
+      pets = new THREE.Group();
+      pets.userData.dynamic = true;
+      pets.visible = false;
+      group.add(pets);
+      const eye = (p, x, y, zz) => sphere(p, 0x1d2b38, x, y, zz, 0.03);
+      // penguin
+      const pen = new THREE.Group();
+      sphere(pen, 0x22364a, 0, 0.17, 0, 0.12, 0.17, 0.11);
+      sphere(pen, 0xffffff, 0, 0.15, 0.075, 0.09, 0.13, 0.06);
+      sphere(pen, 0x22364a, 0, 0.35, 0, 0.09);
+      sphere(pen, 0xffffff, 0, 0.35, 0.06, 0.07, 0.065, 0.05);
+      eye(pen, -0.033, 0.37, 0.1); eye(pen, 0.033, 0.37, 0.1);
+      sphere(pen, 0xffa23a, 0, 0.33, 0.11, 0.035, 0.022, 0.045);
+      for (const sx of [-1, 1]) sphere(pen, 0xffa23a, sx * 0.05, 0.01, 0.03, 0.04, 0.015, 0.05);
+      pen.position.set(-0.85, 0.05, 0.35);
+      pets.add(pen);
+      // polar bear
+      const bear = new THREE.Group();
+      sphere(bear, 0xfff1d6, 0, 0.17, 0, 0.2, 0.15, 0.25);
+      sphere(bear, 0xfff1d6, 0, 0.26, 0.24, 0.12, 0.11, 0.11);
+      for (const sx of [-1, 1]) sphere(bear, 0xfff1d6, sx * 0.08, 0.36, 0.22, 0.04);
+      sphere(bear, 0x1d2b38, 0, 0.25, 0.35, 0.025);
+      eye(bear, -0.05, 0.3, 0.33); eye(bear, 0.05, 0.3, 0.33);
+      for (const [x, zz] of [[-0.11, 0.14], [0.11, 0.14], [-0.11, -0.14], [0.11, -0.14]]) sphere(bear, 0xf6e6c8, x, 0.05, zz, 0.06, 0.06, 0.06);
+      bear.position.set(0.85, 0.05, 0.3);
+      pets.add(bear);
+      // seal
+      const seal = new THREE.Group();
+      sphere(seal, 0x9fb3c4, 0, 0.08, 0, 0.11, 0.08, 0.2);
+      sphere(seal, 0x9fb3c4, 0, 0.17, 0.16, 0.09, 0.08, 0.08);
+      eye(seal, -0.035, 0.2, 0.23); eye(seal, 0.035, 0.2, 0.23);
+      sphere(seal, 0x1d2b38, 0, 0.16, 0.245, 0.018);
+      sphere(seal, 0x9fb3c4, 0, 0.04, -0.2, 0.09, 0.02, 0.05);
+      seal.position.set(0.0, 0.05, -0.8);
+      pets.add(seal);
+      // soft blue shadows so the white animals read on snow; the animals themselves face the camera
+      for (const a of [pen, bear, seal]) {
+        const sh = sphere(pets, 0x9cc8e0, a.position.x, 0.01, a.position.z, 0.28, 0.01, 0.22);
+        sh.material = sh.material.clone();
+        sh.material.transparent = true;
+        sh.material.opacity = 0.55;
+        a.scale.setScalar(a === pen ? 2.7 : 2.3);
+        a.userData.billboard = true;
+        a.userData.dynamic = true; // keep matrixAutoUpdate: they turn to face the camera
+      }
+    }
+    return { ...z, cap, shallow, beach, lock, decor, pets, lockedMaterial, openMaterial, model: landmark(z.id) };
   });
   const facilities = ["cotton", "souvenir"].map((type) => {
     const model = facilityModel(type);
@@ -361,6 +410,7 @@ export function createParkMap(canvas, createHead, invalidate) {
       const open = z.id === "polar" && !!state.meta?.data.polar;
       z.lock.visible = !open;
       z.cap.material = open ? z.openMaterial : z.lockedMaterial;
+      if (z.pets) z.pets.visible = open;
     });
     const next = owned.join(",");
     if (next === key) return;
@@ -407,6 +457,7 @@ export function createParkMap(canvas, createHead, invalidate) {
       });
       surface(z.model, z.angle, z.polar, 0.02, z.angle + Math.PI);
       surface(z.decor, z.angle, z.polar, 0.02, z.angle);
+      if (z.pets) surface(z.pets, z.angle, z.polar, 0.02, z.angle);
       surface(z.lock, z.angle, z.polar - 0.05, 0.85, z.angle + Math.PI);
     });
     pond.position.y = radius + 0.02;
@@ -549,10 +600,18 @@ export function createParkMap(canvas, createHead, invalidate) {
       rotation: { yaw, pitch },
     };
   }
-  const worldQuaternion = new THREE.Quaternion();
+  const worldQuaternion = new THREE.Quaternion(),
+    FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   function faceHeads(camera) {
     // These are selectable animal icons: keep faces upright while their bases follow the globe.
     group.updateMatrixWorld(true);
+    for (const z of zones)
+      if (z.pets?.visible)
+        for (const a of z.pets.children)
+          if (a.userData.billboard) {
+            z.pets.getWorldQuaternion(worldQuaternion).invert();
+            a.quaternion.copy(worldQuaternion).multiply(camera.quaternion);
+          }
     for (const tile of tiles) {
       if (!tile.visible) continue;
       tile.getWorldQuaternion(worldQuaternion).invert();
