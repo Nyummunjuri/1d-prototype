@@ -386,6 +386,8 @@ export function createOriginalOnboarding(ctx) {
                   ? "race"
                   : !lessons.shorn
                     ? "shear"
+                    : st.original.ftueDone
+                    ? "done" // 9 Dec: the FTUE ends when the first foal is born
                     : (() => {
                         // FTUE v2 beats 9–11 run before the Headline Cup (only on saves that have not reached it)
                         const o = st.original, pre = o.ftueGift && !o.hlMedal && !Object.keys(st.medals || {}).length;

@@ -29,13 +29,13 @@ function addCss() {
   .dlg8 .shade{position:absolute;inset:0;background:#0a194640;animation:dlgIn .25s ease-out}
   .dlg8 .bar{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .3s ease-out}
   .dlg8 .bar.t{top:0}.dlg8 .bar.b{bottom:0}
-  .dlg8 .por{position:absolute;bottom:0;height:min(98vh,78vw);aspect-ratio:1;animation:porIn .35s ease-out}
+  .dlg8 .por{position:absolute;bottom:0;height:min(60vh,40vw);aspect-ratio:1;animation:porIn .35s ease-out}
   .dlg8 .por.left{left:-2vw}.dlg8 .por.right{right:-2vw}
   .dlg8 .por img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
   .dlg8 .box{position:absolute;bottom:3.5vh;min-height:25vh;padding:4.4vh 3.2vw 3.2vh 3.6vw;border-radius:4.4vh;
     background:linear-gradient(#fffdf6,#fbf1dc);box-shadow:0 0 0 .7vh #fff,0 0 0 1.25vh #ecdcbc,0 1.6vh 3.4vh #0006;
     color:#4a2f1a;font:600 max(15px,4.6vh)/1.3 Signika,sans-serif;animation:boxIn .3s ease-out}
-  .dlg8 .box.left{left:34vw;right:3vw}.dlg8 .box.right{left:3vw;right:34vw}
+  .dlg8 .box.left{left:25vw;right:3vw}.dlg8 .box.right{left:3vw;right:25vw}
   .dlg8 .box b{color:#d93576}
   .dlg8 .nm{position:absolute;top:-3.8vh;left:3vw;padding:.4vh 2.4vw;border-radius:2.4vh;background:linear-gradient(#ff9cc4,#ef4b8e);
     color:#fff;font:max(16px,4.8vh)/1.25 Lilita,sans-serif;box-shadow:0 .5vh #a8245a,0 0 0 .5vh #fff;-webkit-text-stroke:.5vh #a8245a;paint-order:stroke fill}

@@ -160,9 +160,33 @@ export function startV2Ui(ctx) {
       setText(medB.querySelector("small"), `${medalCount(st)} / 21`);
       hopB.classList.toggle("pulse", !o.hopSeen);
     }
+    // 9 Dec: the FTUE ends when the first foal is born. Ring upgrade, Headline Cup,
+    // Medal Book and Hurdle Hop are left for the player to find (beats 10-14 skipped).
+    if (ready && !o.ftueDone && st.herd.some((a) => a.foal) && !busy && quiet && route === "home") {
+      busy = true;
+      Object.assign(o, { ftueDone: true, pairDone: true, hlOpen: true, hopIntro: true });
+      (st.letters ||= []).includes("headline") || st.letters.push("headline");
+      ensureEvents(st);
+      Object.assign((o.lessons ||= {}), { ordersSeen: true, missionsSeen: true });
+      try { ctx.original?.save(true); } catch {}
+      const pip = st.herd.find((a) => a.foal);
+      showDialogue(
+        [{ who: "rosa", face: "smile", text: `Welcome, <b>${pip?.name || "Pip"}</b>! The ranch is yours now. Next goal: the <b>Debut</b>.` }],
+        () => (busy = false),
+      );
+    }
+    // First visit to Race after the FTUE: the Headline Cup unlock popup (once, only before any medal).
+    if (o.ftueDone && !o.raceIntro && !busy && quiet && route === "races") {
+      o.raceIntro = true;
+      try { ctx.original?.save(true); } catch {}
+      if (!o.hlMedal && !medalCount(st)) {
+        busy = true;
+        showRaceUnlock("headline", { go: (r) => ctx.go(r), done: () => (busy = false) });
+      }
+    }
     // FTUE v2 beat 10: Pip is born → Rosa suggests the Training Ring upgrade (2nd slot)
     const pre = o.ftueGift && !o.hlMedal && !medalCount(st);
-    if (ready && pre && st.herd.some((a) => a.foal) && trainSlots(st) < 2 && !busy && quiet && route === "home") {
+    if (ready && pre && !o.ftueDone && st.herd.some((a) => a.foal) && trainSlots(st) < 2 && !busy && quiet && route === "home") {
       busy = true;
       const pip = st.herd.find((a) => a.foal);
       showDialogue(

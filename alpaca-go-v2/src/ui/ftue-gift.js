@@ -45,8 +45,7 @@ export function startFtueGift(ctx) {
       showDialogue(
         [
           { who: "rosa", face: "smile", text: "Lovely wool! A gift for you: meet <b>Starry</b>." },
-          { who: "george", face: "closed", text: "Hmph. Bring your best to the <b>Headline Cup</b>." },
-          { who: "rosa", face: "open", text: "Win a <b>medal</b> there for your <b>Medal Book</b>!" },
+          { who: "rosa", face: "open", text: "Clover can be a mother now. Let's <b>breed</b> a foal!" },
         ],
         () => {
           if (!st.herd.some((a) => a.id === "starry"))
