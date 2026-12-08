@@ -580,7 +580,20 @@ export function initialize() {
         u = h.rank === 1,
         d = he("div", "x-stamp " + (h.rank <= 3 ? "gold" : "blue"), _s(h.rank)),
         f = he("div", "x-panel");
-      f.append(he("div", "x-cup", `${n.title} Result`));
+      // 8 Dec 2026 result card (prep-screen language): course icon + title + mode line
+      const slug = String(n.title || "").toLowerCase().replace(/ cup$/, "").replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+      const CAREER_ICON = { debut: 1, "snow-peak": 1, "meadow-mile": 1, "mud-run": 1 };
+      const icon = n.headline ? `./img/headline/${slug}.webp` : CAREER_ICON[slug] ? `./img/ui/course-${slug}.webp` : "";
+      const modeLine = n.headline
+        ? `Headline Cup${h.rank <= 3 ? ` · <b>${["Gold", "Silver", "Bronze"][h.rank - 1]} medal!</b>` : ""}`
+        : `Career Cup${h.rank <= 3 ? " · <b>Top 3!</b>" : ""}`;
+      f.append(
+        he(
+          "div",
+          "x-cup x-hd",
+          `${icon ? `<img class="${n.headline ? "pic" : ""}" src="${icon}" alt="">` : ""}<div><span>${n.title} Result</span><small>${modeLine}</small></div>`,
+        ),
+      );
       let p = t.order.slice(0, 3);
       h.rank > 3 && p.push(h);
       let m = t.order[0].finishT;
@@ -590,8 +603,14 @@ export function initialize() {
             w.place === 1
               ? BD(w.finishT)
               : "+" + (w.finishT - m).toFixed(2) + "s";
+        // places 1-3: the course's medal on the Headline Cup, gold / silver / bronze cups elsewhere
+        const pi = he("i", "x-p", _s(w.place));
+        if (w.place <= 3)
+          pi.innerHTML = n.headline
+            ? `<img src="./img/medals/${slug}-${w.place}.webp" alt="">`
+            : `<img class="cup p${w.place}" src="./img/feature/club-cup.webp" alt="">`;
         (S.append(
-          he("i", "x-p", _s(w.place)),
+          pi,
           Lv(w.num),
           he("b", "", w.name),
           he("em", "", E),
@@ -607,7 +626,10 @@ export function initialize() {
       f.appendChild(g);
       let v = he("div", "x-gain"),
         x = he("span", "", "+0");
-      if ((v.append(Xa("coin"), x), s)) {
+      const coinChip = he("div", "x-chip");
+      coinChip.append(Xa("coin"), he("div", "", "<b>Prize</b>"));
+      coinChip.lastChild.append(x);
+      if ((v.append(coinChip), s)) {
         let w = he("div", "x-hat" + (r ? " got" : ""));
         (w.append(
           c3(s.id),
@@ -630,8 +652,9 @@ export function initialize() {
           v.append(S));
       }
       f.appendChild(v);
-      let b = he("div", "p-start tap", "Race Again"),
-        y = he("div", "p-back tap", o || "Ranch");
+      // buttons where Back / ENTER sit on the prep screens: Again (white), DONE (green)
+      let b = he("div", "p-back tap x-again", "Again"),
+        y = he("div", "p-start tap x-done", "DONE");
       (b.addEventListener("click", () => {
         (dt.click(), a());
       }),

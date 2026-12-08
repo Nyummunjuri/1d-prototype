@@ -2,6 +2,7 @@
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { oe } from "../platform/bundle-helpers.js";
 import { rc, xs } from "../app/navigation.js";
+import { showRaceUnlock } from "../ui/race-unlock.js";
 import { Dt, GT, He, M, VT, ao, vn } from "../ui/components.js";
 var JM, Ac, iz, ZM, Nx, g0;
 function tC(i, t = 700) {
@@ -21,6 +22,10 @@ function tC(i, t = 700) {
       return;
     }
     i.st.letters.push(n.id);
+    if (n.unlock) {
+      showRaceUnlock(n.unlock, { go: (r) => i.go(r) });
+      return;
+    }
     let s = null,
       r = !1,
       o = i.popup((a, l) => {

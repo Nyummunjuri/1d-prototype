@@ -15,7 +15,7 @@ const CSS = `
 .rs-a .hl-m.on img{filter:none}
 .rs-a .hl-m.next{box-shadow:inset 0 0 0 3px #ffb92e}
 .rs-a .hl-m.pk{box-shadow:inset 0 0 0 3px #f6a9c0}
-.rs-trk{position:relative;display:flex;height:209px;padding:0 35px;box-sizing:border-box;border-radius:34px;background:linear-gradient(#fffdf6,#fbf3e2);box-shadow:0 0 0 5px #fff,0 10px 24px #0a194640;pointer-events:auto}
+.rs-trk{position:relative;display:flex;height:209px;padding:0 35px;box-sizing:border-box;border-radius:34px;background:linear-gradient(#ffffff,#f0f5fd);box-shadow:0 0 0 5px #fff,0 10px 24px #0a194640;pointer-events:auto}
 .rs-ln{position:absolute;top:65px;height:11px;border-radius:6px;background:#e4dfd3}
 .rs-ln.f{background:#4cb52c}
 .rs-nd{position:relative;z-index:1;flex:1;min-width:0;padding-top:13px;display:flex;flex-direction:column;align-items:center;cursor:pointer}

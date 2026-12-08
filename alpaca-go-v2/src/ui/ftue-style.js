@@ -54,7 +54,7 @@ s.textContent = `
 .cc-lk{position:absolute;right:10px;top:10px;width:44px}
 .cc-tag{display:inline-block;margin-top:4px;padding:0 12px;border-radius:10px;background:#ffd23a;color:#6a3f1c;font:20px/28px Lilita;font-style:normal}
 .cc-tag.train{background:#fff;color:#e0702a}.cc-tag.wait{background:#fff;color:#6a3f1c}
-.cc-card{display:flex;gap:26px;margin-top:22px;height:336px;box-sizing:border-box;padding:18px 22px;border-radius:30px;background:linear-gradient(#fffdf6,#fbf3e2);
+.cc-card{display:flex;gap:26px;margin-top:22px;height:336px;box-sizing:border-box;padding:18px 22px;border-radius:30px;background:linear-gradient(#ffffff,#f0f5fd);
   box-shadow:0 0 0 5px #fff,0 10px 24px #0a194640;pointer-events:auto}
 .cc-thumb{width:416px;height:298px;flex:none;border-radius:24px;background:url(./img/ftue/course-grass.webp) center/cover;box-shadow:inset 0 0 0 5px #fff;position:relative;overflow:hidden}
 .cc-thumb.mud{background-image:url(./img/ftue/course-mud.webp)}.cc-thumb.snow{background-image:url(./img/ftue/course-snow.webp)}

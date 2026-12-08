@@ -3,6 +3,7 @@
 // the Medal Book page and the "new medal" pop. Art is placeholder.
 import { showDialogue } from "./dialogue.js";
 import { openHurdleHop, setHopCtx } from "./hurdle-hop.js";
+import { showRaceUnlock } from "./race-unlock.js";
 import { BOOK_GEMS, COURSE_SET_GEMS, MEDAL_BANDS, MEDAL_GEMS, TRAIN_SLOT2_COST, hopState, medalCount, trainSlots } from "../data/balance-v2.js";
 import { Px, Tc } from "../systems/headline-cup.js";
 import { ensureEvents } from "../systems/live-events.js";
@@ -162,7 +163,7 @@ export function startV2Ui(ctx) {
   setInterval(() => {
     const o = st.original || {};
     const route = ctx.originalRoute;
-    const quiet = !document.querySelector(".dlg8, .hop, .mbk, .qte, .v2-ring, .hw-panel, #shield.on") && !ctx.hopLive;
+    const quiet = !document.querySelector(".dlg8, .ru, .hop, .mbk, .qte, .v2-ring, .hw-panel, #shield.on") && !ctx.hopLive;
     // The Headline screen keeps the race stage in "prep" as its preview, so judge by route too.
     const raceOff = route !== "race" && (route === "headline" || !["run", "result", "prep"].includes(ctx.race?.state));
     const ready = o.ftueGift && o.v2Intro;
@@ -212,6 +213,14 @@ export function startV2Ui(ctx) {
         );
       }
     }
+    // 8 Dec: the Headline Cup opens with the race-unlock popup (once, right before the FTUE sends you there).
+    if (ready && o.pairDone && !o.hlMedal && !medalCount(st) && !o.hlOpen && !busy && quiet && raceOff && route === "home") {
+      busy = true;
+      o.hlOpen = true;
+      (st.letters ||= []).includes("headline") || st.letters.push("headline");
+      try { ctx.original?.save(true); } catch {}
+      showRaceUnlock("headline", { go: (r) => ctx.go(r), done: () => (busy = false) });
+    }
     // FTUE v2 beat 13: after the Medal Book, George challenges you to the Hurdle Hop (once)
     if (ready && o.hlMedal && !o.hopIntro && !busy && quiet && (route === "home" || route === "headline" || route === "races")) {
       busy = true;
@@ -222,7 +231,7 @@ export function startV2Ui(ctx) {
           { who: "george", face: "open", text: "Beat me at the <b>Hurdle Hop</b>!" },
           { who: "rosa", face: "smile", text: "Win <b>Coach Whistles</b> there: training x3!" },
         ],
-        () => (busy = false),
+        () => showRaceUnlock("hop", { go: () => { o.hopSeen = true; openHurdleHop(ctx); }, done: () => (busy = false) }),
       );
     }
     // New medal pop after a Headline race
@@ -246,7 +255,7 @@ export function startV2Ui(ctx) {
           { who: "rosa", face: "open", text: "Next goal: the <b>Debut</b>. Train <b>Starry</b> and <b>Pip</b>, then race in <b>Career</b>!" },
           { who: "rosa", face: "smile", text: "The whole ranch is yours now: <b>orders</b>, <b>missions</b> and more." },
         ],
-        () => (busy = false),
+        () => showRaceUnlock("career", { go: (r) => ctx.go(r), done: () => (busy = false) }),
       );
     }
     // FTUE (7 Dec): the first medal opens the Medal Book; FTUE v2 continues with the Hurdle Hop after it.

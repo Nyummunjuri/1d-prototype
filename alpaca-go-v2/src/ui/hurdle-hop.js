@@ -7,6 +7,7 @@ import {
   hopEnter,
   hopAfterRun,
   hopGeorge,
+  hopBoardRows,
   hopReward,
   hopStage,
   hopRunsLeft,
@@ -99,17 +100,72 @@ const CSS = `
 .qte-say.on{opacity:1}.qte-say.bad{-webkit-text-stroke-color:#e0557a}
 .qte-score{position:absolute;left:50%;top:13vh;transform:translateX(-50%);padding:.8vh 2.4vh;border-radius:3vh;background:#fffd;font-size:4vh;color:#2d3f7a}
 body.hop-live .r-skip{display:none!important}
+body.hop-res-on #feat>*:not(.d3-title){visibility:hidden}
+.hop.hop-res{background:none;pointer-events:none}.hop-res>*{pointer-events:auto}
+.hr-big{position:absolute;left:4%;top:6%;font:400 24.65vh/27.00vh Lilita;font-style:italic;color:#fff;-webkit-text-stroke:2.35vh #3468de;paint-order:stroke fill;filter:drop-shadow(0 1.17vh 0 rgba(10,30,110,.5));animation:stamp .42s cubic-bezier(.2,1.4,.4,1) .2s both}
+.hr-big.gold{color:#ffe066;-webkit-text-stroke-color:#e8590c;filter:drop-shadow(0 1.17vh 0 rgba(120,40,0,.5))}
+.hr-card{position:absolute;right:2%;top:12%;width:86.85vh;box-sizing:border-box;padding:2.58vh 3.05vh 2.35vh;border-radius:4.23vh;background:linear-gradient(#ffffff,#f0f5fd);box-shadow:0 0.94vh 2.58vh #14326e66,inset 0 0 0 0.35vh #fff;color:#6a4522;animation:hrin .4s cubic-bezier(.2,1.3,.4,1) .55s both}
+@keyframes hrin{from{opacity:0;transform:translateY(8.22vh)}to{opacity:1;transform:none}}
+.hr-hd{display:flex;align-items:center;justify-content:center;gap:1.88vh;margin-bottom:1.17vh}
+.hr-hd img{width:10.33vh;height:7.51vh;object-fit:contain;padding:0.70vh;border-radius:1.88vh;background:#e8f4ff;box-shadow:0 0 0 0.35vh #fff}
+.hr-hd span{display:block;font:400 4.23vh/4.69vh Lilita;color:#2d3f7a}
+.hr-hd small{display:block;font:600 2.82vh/3.52vh Signika;color:#8e7a62}.hr-hd small b{font:400 2.93vh Lilita;color:#d93576}
+.hr-bh{display:flex;align-items:center;justify-content:space-between;margin:0 0.94vh 0.70vh;font:400 3.29vh Lilita;color:#2d3f7a}
+.hr-bh small{padding:0.23vh 1.64vh;border-radius:1.64vh;background:#e8f4ff;font:400 2.35vh Lilita;color:#2d6fc0}
+.hr-board{display:flex;flex-direction:column;gap:0.47vh}
+.hb-row{position:relative;display:flex;align-items:center;gap:1.64vh;height:5.16vh;padding:0 1.88vh;border-radius:1.64vh;font:400 3.17vh Lilita;color:#6a3f1c}
+.hb-row em{width:5.63vh;font-style:normal;color:#a99c88}.hb-row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-row i{font:600 2.82vh Signika;color:#8e7a62;font-style:normal}.hb-row i.up{color:#3a9a1e}
+.hb-row.me{background:#fff3d6;box-shadow:inset 0 0 0 0.47vh #ffb92e;color:#2d3f7a}
+.hb-row.g .nm{color:#c2325f}
+.hb-dots{height:1.88vh;text-align:center;color:#b9c0cf;font:400 2.82vh/0.94vh Lilita}
+.hb-gf{position:absolute;left:-10.09vh;top:50%;width:9.62vh;height:9.62vh;margin-top:-4.81vh;border-radius:50%;overflow:hidden;background:#cfe9ff;border:0.59vh solid #fff;box-shadow:0 0 0 0.47vh #f0457a,0 0.70vh 1.41vh #0004;transform:rotate(-12deg);cursor:pointer;z-index:3;animation:hopGwob 1.6s ease-in-out infinite}
+.hb-gf.used{animation:none}
+.hb-gf img{position:absolute;left:50%;top:-0.94vh;width:19.01vh;transform:translate(-50%)}
+.hb-say{position:absolute;right:calc(100% + 5.16vh);bottom:calc(50% + 4.69vh);padding:1.41vh 2.58vh;border-radius:2.82vh;background:#f0457a;box-shadow:0 0.70vh 1.88vh #0004;font:400 2.82vh/3.52vh Lilita;color:#fff;white-space:nowrap;opacity:0;transform:scale(.6);transform-origin:100% 100%;pointer-events:none;transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1);z-index:4}
+.hb-say:before{content:"";position:absolute;right:2.82vh;bottom:-1.64vh;border:1.41vh solid transparent;border-top:1.88vh solid #f0457a;border-bottom:0}
+.hb-say.on{opacity:1;transform:scale(1)}
+.hr-rw{display:flex;gap:1.41vh;flex-wrap:wrap;margin-top:1.88vh}
+.hr-c{display:flex;align-items:center;gap:0.94vh;padding:0.70vh 2.58vh 0.70vh 0.70vh;border-radius:3.52vh;background:#f1ece0;box-shadow:inset 0 0 0 0.35vh #dccfb6}
+.hr-c img{width:6.57vh;height:6.57vh;object-fit:contain}.hr-c span{font:600 2.58vh/3.05vh Signika;color:#8e7a62}.hr-c span b{display:block;font:400 3.05vh/3.52vh Lilita;color:#6a3f1c}
+.hr-c.gb{box-shadow:inset 0 0 0 0.35vh #f6a9c0}.hr-c.gb span b{color:#c2325f}
+.hr-none{font:600 2.82vh Signika;color:#8e7a62}
+.hr-entry{position:absolute;right:calc(2% + 39.91vh + 24.88vh + 5.63vh);bottom:4.69vh;height:8.45vh;padding:0 3.05vh;display:flex;align-items:center;gap:1.17vh;border-radius:4.23vh;background:#ffffffeb;box-shadow:0 0.47vh 1.17vh #28323c4d;font:400 3.29vh Lilita;color:#2d3f7a;white-space:nowrap}
+.hr-entry img{width:6.10vh;height:6.10vh;object-fit:contain}.hr-entry small{font:600 2.58vh Signika;color:#8e7a62}
+.hr-btn{position:absolute;bottom:3.76vh;height:10.09vh;border-radius:5.05vh;font:400 4.93vh/9.39vh Lilita;text-align:center;cursor:pointer;animation:hrin .34s cubic-bezier(.2,1.2,.4,1) 1s both}
+.hr-btn.again{right:calc(2% + 42.72vh);width:24.88vh;background:linear-gradient(#fff,#e9e5de);color:#6a4522;box-shadow:0 0.59vh #b7afa3,0 0.82vh 1.17vh #00000040,inset 0 0 0 0.35vh #fff}
+.hr-btn.done{right:2%;width:39.91vh;height:11.74vh;bottom:3.05vh;line-height:11.03vh;font-size:6.57vh;background:linear-gradient(#8fe43a,#49c317 55%,#2ba910);color:#fff;-webkit-text-stroke:0.59vh #1f8010;paint-order:stroke fill;box-shadow:0 0.70vh #1f7a10,0 0.94vh 1.64vh #0000004d,inset 0 0 0 0.35vh #fffc}
+.hop.hop-shoe{background:#0a194680;z-index:90}
+.hs-card{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:min(64vw,133.80vh);box-sizing:border-box;padding:3.99vh 4.69vh 3.29vh;border-radius:4.69vh;background:linear-gradient(#ffffff,#f0f5fd);box-shadow:0 2.35vh 5.87vh #0a194680,inset 0 0 0 0.59vh #fff;text-align:center}
+.hs-ic{position:absolute;left:50%;top:-7.28vh;width:14.55vh;height:14.55vh;margin-left:-7.28vh;border-radius:50%;background:radial-gradient(#fff8d8,#ffe08a);box-shadow:0 0 0 0.94vh #fff,0 0 0 1.64vh #ffb92e,0 1.17vh 2.82vh #0003;display:grid;place-items:center}
+.hs-ic img{width:10.56vh;height:10.56vh;object-fit:contain}
+.hs-card h3{margin:6.10vh 0 0.47vh;font:400 4.93vh Lilita;color:#2d3f7a}
+.hs-sb{font:600 2.93vh Signika;color:#8e7a62}.hs-sb b{font:400 3.05vh Lilita;color:#c46a00}
+.hs-row{display:grid;grid-template-columns:repeat(5,1fr);gap:1.88vh;margin:3.05vh 0 1.17vh}
+.hs-c{padding:0 0 1.64vh;border-radius:2.82vh;background:#fff;box-shadow:inset 0 0 0 0.47vh #e3e9f5;overflow:hidden;cursor:pointer}
+.hs-c h6{margin:0 0 0.94vh;height:5.40vh;display:flex;align-items:center;justify-content:center;gap:0.70vh;font:400 2.93vh Lilita;color:#fff;background:linear-gradient(#67a4f2,#3f7fe0)}
+.hs-c h6 img{height:3.29vh}
+.hs-c .cap{font:400 3.05vh Lilita;color:#8e7a62}.hs-c .cap b{display:block;font:400 4.93vh/5.40vh Lilita;color:#2d3f7a}.hs-c .cap b i{font-style:normal;color:#3a9a1e;font-size:3.29vh}
+.hs-c .now{margin-top:0.47vh;font:600 2.46vh Signika;color:#a9b0c2}
+.hs-c .pips{display:flex;justify-content:center;gap:0.59vh;margin-top:1.17vh}.hs-c .pips i{width:1.29vh;height:1.29vh;border-radius:50%;background:#e3e7f1}.hs-c .pips i.on{background:#ffb92e}
+.hs-c.on{box-shadow:inset 0 0 0 0.70vh #ffb92e,0 0 2.82vh #ffd96a;background:#fffaf0}.hs-c.on h6{background:linear-gradient(#ffb23e,#f58a12)}
+.hs-c.max{opacity:.5;cursor:default}
+.hs-hint{margin:0.94vh 0 2.82vh;font:600 2.70vh Signika;color:#8e7a62}
+.hs-bt{display:flex;justify-content:center;gap:3.05vh}
+.hs-bt span{width:35.21vh;height:10.33vh;border-radius:5.16vh;font:400 4.93vh/10.33vh Lilita;cursor:pointer}
+.hs-bt .later{background:linear-gradient(#fff,#f1efea);box-shadow:0 0.70vh 0 #c9c2b6;color:#6a3f1c}
+.hs-bt .use{background:linear-gradient(#9be04c,#4cb52c 60%,#3a9a1e);box-shadow:0 0.94vh 0 #2a7a14,inset 0 0 0 0.47vh #c7f59a;color:#fff;text-shadow:0 0.35vh 0 #2a7a14}
 .hop-on .cc-card{position:relative;overflow:visible}
 .hop-on .hop-rules{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
-.hop-on .hop-rule{min-width:0}.hop-on .hop-rule div{padding:0 6px}.hop-on .hop-rule img{min-width:0;max-width:48%;height:48px;object-fit:contain}.hop-on .hop-rule small{display:block;padding:0 4px;white-space:nowrap}
-.hop-rule.new{box-shadow:inset 0 0 0 4px #ffc23d}.hop-rule+.hop-rule.new{box-shadow:inset 0 0 0 4px #ffc23d}
-.hop-rule h6 em{margin-left:6px;padding:0 8px;border-radius:12px;background:#ffc23d;color:#6b3d00;font:400 16px/22px Lilita;font-style:normal;vertical-align:2px}
-.hop-g{position:absolute;z-index:3;left:-22px;top:-22px;width:109px;height:109px;border-radius:50%;overflow:hidden;background:#cfe9ff;box-shadow:0 0 0 6px #fff,0 0 0 11px #f0457a,0 6px 12px #0005;cursor:pointer;transform:rotate(-15deg);animation:hopGwob 1.6s ease-in-out infinite;pointer-events:auto}
-.hop-g img{position:absolute;left:50%;top:-11px;width:207px;transform:translate(-50%)}
+.hop-on .hop-rule{min-width:0}.hop-on .hop-rule div{padding:0 0.70vh}.hop-on .hop-rule img{min-width:0;max-width:48%;height:5.63vh;object-fit:contain}.hop-on .hop-rule small{display:block;padding:0 0.47vh;white-space:nowrap}
+.hop-rule.new{box-shadow:inset 0 0 0 0.47vh #ffc23d}.hop-rule+.hop-rule.new{box-shadow:inset 0 0 0 0.47vh #ffc23d}
+.hop-rule h6 em{margin-left:0.70vh;padding:0 0.94vh;border-radius:1.41vh;background:#ffc23d;color:#6b3d00;font:400 1.88vh/2.58vh Lilita;font-style:normal;vertical-align:0.23vh}
+.hop-g{position:absolute;z-index:3;left:-2.58vh;top:-2.58vh;width:12.79vh;height:12.79vh;border-radius:50%;overflow:hidden;background:#cfe9ff;box-shadow:0 0 0 0.70vh #fff,0 0 0 1.29vh #f0457a,0 0.70vh 1.41vh #0005;cursor:pointer;transform:rotate(-15deg);animation:hopGwob 1.6s ease-in-out infinite;pointer-events:auto}
+.hop-g img{position:absolute;left:50%;top:-1.29vh;width:24.30vh;transform:translate(-50%)}
 .hop-g.used{animation:none;cursor:default}
 @keyframes hopGwob{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(-7deg)}}
-.hop-say{position:absolute;z-index:4;left:98px;top:-36px;padding:11px 22px;border-radius:26px;background:#f0457a;box-shadow:0 6px 16px #0004;font:24px/28px Lilita;color:#fff;white-space:nowrap;opacity:0;transform:scale(.6);transform-origin:0 50%;pointer-events:none;transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
-.hop-say:before{content:"";position:absolute;left:-15px;top:12px;border:13px solid transparent;border-right:17px solid #f0457a;border-left:0}
+.hop-say{position:absolute;z-index:4;left:11.50vh;top:-4.23vh;padding:1.29vh 2.58vh;border-radius:3.05vh;background:#f0457a;box-shadow:0 0.70vh 1.88vh #0004;font:2.82vh/3.29vh Lilita;color:#fff;white-space:nowrap;opacity:0;transform:scale(.6);transform-origin:0 50%;pointer-events:none;transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+.hop-say:before{content:"";position:absolute;left:-1.76vh;top:1.41vh;border:1.53vh solid transparent;border-right:2.00vh solid #f0457a;border-left:0}
 .hop-say.on{opacity:1;transform:scale(1)}
 .hop-gwin{display:flex;align-items:center;justify-content:center;gap:2vh;margin:1.5vh 0}
 .hop-gwin .gh{position:relative;width:12vh;height:12vh;border-radius:50%;overflow:hidden;background:#cfe9ff;box-shadow:0 0 0 .6vh #fff,0 0 0 1.1vh #f0457a;flex:none}
@@ -220,62 +276,104 @@ async function startRace(ctx, who) {
     ctx.hopLive = null;
   }
   const reward = hopReward(st, res.place);
-  // Did you pass George? The race may report each rival's place (res.rivals: [{name, place}]);
-  // without it, George is the fastest rival, so only 1st place is sure to be ahead of him.
-  const g = (res.rivals || []).find((r) => r.name === "George");
-  const beatGeorge = g ? res.place < g.place : res.place === 1;
-  const wasAhead = hopGeorge(st).ahead;
-  reward.carrots = hopAfterRun(st, beatGeorge);
-  reward.georgeBeaten = wasAhead && beatGeorge;
-  showResult(ctx, { result: { place: res.place, reward }, who, hits: res.hits, time: res.time });
+  // 8 Dec 2026: George is judged on Today's Best Times (the Association board), not on this race's order.
+  const run = hopAfterRun(st, res.time);
+  reward.carrots = run.carrots;
+  showResult(ctx, { place: res.place, reward, who, hits: res.hits, time: res.time, run });
 }
 
-// ---------- rewards ----------
+// ---------- rewards: the race-result frame (big place left, one card right, buttons bottom right) ----------
+const ICON = { whistle: "./img/hop-ui/whistle.webp", shoe: "./img/hop-ui/horseshoe.webp", carrot: "./img/feature/carrot-1.webp" };
+function boardHTML(st, run) {
+  const rows = hopBoardRows();
+  const me = run.best;
+  const all = [...rows, ...(me != null ? [{ name: "You", me: true, t: me }] : [])].sort((x, y) => x.t - y.t || (x.me ? -1 : 1));
+  all.forEach((r, k) => (r.rank = k + 1));
+  const mi = all.findIndex((r) => r.me), gi = all.findIndex((r) => r.george);
+  const show = new Set([0, 1, 2]);
+  const around = mi >= 0 ? mi : gi;
+  for (const k of [around - 1, around, around + 1, gi]) if (k >= 0 && k < all.length) show.add(k);
+  const ks = [...show].sort((x, y) => x - y);
+  let html = "", last = -1;
+  for (const k of ks) {
+    if (k > last + 1) html += `<div class="hb-dots">···</div>`;
+    const r = all[k];
+    const up = r.me && run.rankBefore && run.rankBefore > r.rank ? `<i class="up">▲ ${run.rankBefore - r.rank}</i>` : "";
+    html += `<div class="hb-row${r.me ? " me" : ""}${r.george ? " g" : ""}">${r.george ? `<span class="hb-gf">${GEORGE_FACE}</span>` : ""}<em>${r.rank}</em><span class="nm">${r.me ? "You · " + esc(live_name) : r.name}</span>${up}<i>${r.t.toFixed(1)}s</i></div>`;
+    last = k;
+  }
+  return html;
+}
+let live_name = "";
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function showResult(ctx, live) {
-  const st = ctx.st, { place, reward } = live.result, who = live.who;
+  const st = ctx.st, { place, reward, who, run } = live;
   const save = () => { try { ctx.original?.save(true); } catch {} };
-  const root = el("div", "hop");
-  const hop = hopState(st);
-  const card = el("div", "hop-card" + (reward.georgeBeaten ? " gw" : ""));
-  card.innerHTML = `
-    <div class="hop-place">${ord(place)}</div>
-    <h2>${place === 1 ? "You won!" : place <= 3 ? "On the podium!" : "Good try!"}</h2>
-    <p>Time ${live.time}s · Hits ${live.hits}</p>
-    ${reward.georgeBeaten ? `<div class="hop-gwin"><span class="gh">${GEORGE_FACE}</span><span>"${pickLine(GEORGE_LOSES)}"<small>George</small></span><b class="hop-gc"><img src="./img/feature/carrot-1.webp" alt="">+${reward.carrots}</b></div>` : ""}
-    <div class="hop-row">
-      ${reward.whistles ? `<span class="hop-chip">Coach Whistle <b>x${reward.whistles}</b><br><small style="font:600 3vh Signika,sans-serif;color:#8e7a62">turn one on in training for x3 (you hold ${hop.whistles})</small></span>` : `<span class="hop-chip">No reward below 3rd. Try again!</span>`}
-
-      ${reward.shoe ? `<span class="hop-chip">Golden Horseshoe <b>x1</b><br><small style="font:600 3vh Signika,sans-serif;color:#8e7a62">raises one stat's cap by +5</small></span>` : ""}
+  style();
+  live_name = who.name;
+  const root = el("div", "hop hop-res");
+  const S5 = HOP_STAGES[(run.stage || 1) - 1];
+  const left = Math.max(0, hopRunsLeft(st, who.id)), next = HOP_STAGES[hopStage(st) - 1];
+  const chips = [
+    reward.whistles ? `<div class="hr-c">${`<img src="${ICON.whistle}" alt="">`}<span><b>Whistle</b>×${reward.whistles}</span></div>` : "",
+    reward.shoe ? `<div class="hr-c">${`<img src="${ICON.shoe}" alt="">`}<span><b>Horseshoe</b>×${reward.shoe}</span></div>` : "",
+    reward.carrots ? `<div class="hr-c gb">${`<img src="${ICON.carrot}" alt="">`}<span><b>Beat George</b>+${reward.carrots}</span></div>` : "",
+  ].join("") || `<div class="hr-none">No reward below 3rd. Try again!</div>`;
+  root.innerHTML = `<div class="hr-big ${place <= 3 ? "gold" : "blue"}">${ord(place)}</div>
+    <div class="hr-card">
+      <div class="hr-hd"><img src="${S5.art}" alt=""><div><span>Hurdle Hop Result</span><small>Stage ${run.stage} · ${(+live.time).toFixed(1)}s${run.newBest ? " · <b>NEW BEST!</b>" : ""}</small></div></div>
+      <div class="hr-bh">Today's Best Times<small>Resets at midnight</small></div>
+      <div class="hr-board">${boardHTML(st, run)}</div>
+      <div class="hr-rw">${chips}</div>
     </div>
-    <div class="hop-shoe"></div>
-    <div class="hop-btns"></div>`;
-  const shoeBox = card.querySelector(".hop-shoe");
-  const renderShoe = () => {
-    shoeBox.innerHTML = "";
-    if (hopState(st).shoes <= 0) return;
-    shoeBox.append(el("p", "", `Use a Golden Horseshoe on ${who.name}: pick a stat (cap now → after)`));
-    // shared stat cell (stat-cell.js) in "cap" mode: the big number is the cap, the label shows the current value
-    const row = el("div", "sc-row hop-shoes");
-    STATS.forEach((name, i) => {
-      const full = (who.shoes?.[i] || 0) >= 10, cap = statCap(who, i);
-      const b = el("div", "hop-shoe-cell" + (full ? " max" : ""), statCellHTML(i, who.st?.[i] ?? 0, cap, { mode: "cap", capTo: full ? null : cap + 5 }));
-      b.onclick = () => { if (useHorseshoe(st, who, i)) { save(); renderShoe(); } };
-      row.append(b);
-    });
-    shoeBox.append(row);
-  };
-  renderShoe();
-  const btns = card.querySelector(".hop-btns");
-  const again = el("button", "hop-btn plain", "Again");
-  again.onclick = () => { root.remove(); openHurdleHop(ctx); };
-  const ok = el("button", "hop-btn", "DONE");
-  ok.onclick = () => { root.remove(); save(); };
-  btns.append(again, ok);
-  root.append(card);
+    <div class="hr-entry"><img src="${HOP_TICKET}" alt=""><b>${left} run${left === 1 ? "" : "s"} left</b><small>· next: Stage ${hopStage(st)} ${next.name}</small></div>
+    <div class="hr-btn again">Again</div><div class="hr-btn done">DONE</div>`;
   document.body.append(root);
+  document.body.classList.add("hop-res-on");
+  // George at the left edge of his row; his line comes out when you pass him, or once on tap
+  const gf = root.querySelector(".hb-gf");
+  if (gf) {
+    const say = el("div", "hb-say", "");
+    gf.after(say);
+    const talk = (line) => { say.textContent = line; say.classList.add("on"); setTimeout(() => say.classList.remove("on"), 2000); };
+    if (run.beatGeorge) setTimeout(() => talk(pickLine(GEORGE_LOSES)), 900);
+    else { let used = false; gf.onclick = () => { if (used) return; used = true; gf.classList.add("used"); talk(pickLine(GEORGE_TAUNTS)); }; }
+  }
+  const close = () => { root.remove(); document.body.classList.remove("hop-res-on"); save(); };
+  root.querySelector(".again").onclick = () => { close(); openHurdleHop(ctx); };
+  root.querySelector(".done").onclick = () => {
+    if (hopState(st).shoes > 0) { root.remove(); showShoes(ctx, who, () => { document.body.classList.remove("hop-res-on"); save(); ctx.hopPaint?.(); }); }
+    else { close(); ctx.hopPaint?.(); }
+  };
   save();
 }
 
+// ---------- Golden Horseshoe: pick a stat, +5 cap (after DONE; Later keeps it) ----------
+function showShoes(ctx, who, done) {
+  const st = ctx.st;
+  const root = el("div", "hop hop-shoe");
+  let pick = 0;
+  const paint = () => {
+    const have = hopState(st).shoes;
+    const cells = STATS.map((n, i) => {
+      const used = who.shoes?.[i] || 0, cap = statCap(who, i), full = used >= 10;
+      return `<div class="hs-c${i === pick && !full ? " on" : ""}${full ? " max" : ""}" data-i="${i}"><h6><img src="./img/feature/stat-${n.toLowerCase()}.webp" alt="">${n}</h6><div class="cap">cap<b>${cap}${i === pick && !full ? ` <i>→ ${cap + 5}</i>` : ""}</b></div><div class="now">${full ? "Max +50" : "now " + (who.st?.[i] ?? 0)}</div><div class="pips">${Array.from({ length: 10 }, (_, j) => `<i class="${j < used ? "on" : ""}"></i>`).join("")}</div></div>`;
+    }).join("");
+    root.innerHTML = `<div class="hs-card"><div class="hs-ic"><img src="${ICON.shoe}" alt=""></div><h3>Golden Horseshoe</h3>
+      <div class="hs-sb">Raise one stat's cap for <b>${esc(who.name)}</b> by +5 · You have <b>${have}</b></div>
+      <div class="hs-row">${cells}</div><div class="hs-hint">Up to 10 horseshoes per stat. Pick the stat you train most.</div>
+      <div class="hs-bt"><span class="later">Later</span><span class="use">USE</span></div></div>`;
+    root.querySelectorAll(".hs-c").forEach((c) => (c.onclick = () => { if (!c.classList.contains("max")) { pick = +c.dataset.i; paint(); } }));
+    root.querySelector(".later").onclick = () => { root.remove(); done(); };
+    root.querySelector(".use").onclick = () => {
+      if (useHorseshoe(st, who, pick)) { try { ctx.original?.save(true); } catch {} }
+      if (hopState(st).shoes > 0) paint(); else { root.remove(); done(); }
+    };
+  };
+  if ((who.shoes?.[pick] || 0) >= 10) pick = STATS.findIndex((_, i) => (who.shoes?.[i] || 0) < 10);
+  paint();
+  document.body.append(root);
+}
 
 // ---------- lobby screen (route "hop"), 8 Dec 2026 race set ----------
 // Same frame as Career / Headline Cup: runner on the left with the picker, a strip of today's runs,
@@ -359,7 +457,7 @@ export function createHopScreen(i) {
             <div><div class="rs-zone">How to win · clean jumps and slides add speed</div>
             <div class="hop-rules" style="--n:${S5.rules.length}">${S5.rules.map(rule).join("")}</div></div>
             <div class="hl-meds"><div class="hl-m on">${img("./img/hop-ui/whistle.webp")}<span><b>Whistle</b>×${HOP.whistles[1]} · ×${HOP.whistles[2]} · ×${HOP.whistles[3]}</span></div><div class="hl-m on">${img("./img/hop-ui/horseshoe.webp")}<span><b>1st bonus</b>Horseshoe</span></div>${G.ahead ? `<div class="hl-m on pk">${img("./img/feature/carrot-1.webp")}<span><b>Beat George</b>×${HOP.georgeCarrots[0]}–${HOP.georgeCarrots[1]}</span></div>` : ""}</div>
-            <div class="cc-note">${G.ahead ? "George beat you last run. Pass him to win carrots." : `Coach Whistle: turn one on in training for <b>×${HOP.whistleBoost}</b>. You hold <b>${hop.whistles}</b>.`}</div></div>`;
+            <div class="cc-note">${G.ahead ? "George is ahead of you on today&#39;s board. Pass him to win carrots." : `Coach Whistle: turn one on in training for <b>×${HOP.whistleBoost}</b>. You hold <b>${hop.whistles}</b>.`}</div></div>`;
           // George's face: tap once per appearance for one line (2 s)
           const gf = card.querySelector(".hop-g");
           if (gf && !G.tapped)

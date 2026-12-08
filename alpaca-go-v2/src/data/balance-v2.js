@@ -149,23 +149,65 @@ export const HOP = {
   georgeCarrots: [1, 3],
 };
 export const hopStage = (state) => hopState(state).stage || 1;
-// After a finished run: next stage (5 -> 1) and George's state. Returns carrots won from George (0 if none).
-export function hopAfterRun(state, beatGeorge, rand = Math.random) {
-  const hop = hopState(state);
-  hop.stage = (hopStage(state) % HOP.stages) + 1;
-  const g = (hop.george ||= { ahead: true, tapped: false });
+
+// ---- Today's Best Times (8 Dec 2026): a fake Association board, new every day ----
+// 47 members + Uncle George, seeded by the date so it stays the same all day.
+const HOP_NAMES = ["MooMoo_Ranch", "WoolyWendy", "Captain Fluff", "Hayley Hooves", "Pip Squeak", "Fuzzy Logic", "Llamarama", "Daisy Dash",
+  "Biscuit Barn", "Snowpuff", "Nutmeg Ranch", "Clover Kid", "Sunny Side", "Maple Moo", "Tumbleweed", "Cotton Top", "Pebble Pals",
+  "Lucky Lasso", "Honey Hoof", "Rosie Run", "Barnaby", "Marsh Mellow", "Cocoa Bean", "Fern Gully", "Hopscotch", "Thistle",
+  "Wooly Bully", "Peaches", "Gingersnap", "Button Farm", "Pumpkin Patch", "Juniper", "Toffee", "Bramble", "Pudding", "Sprout Co",
+  "Windmill", "Haystack", "Muffin Top", "Kiwi Ranch", "Waffles", "Lemon Drop", "Noodle", "Olive", "Mocha", "Pepper", "Fig"];
+export const HOP_BOARD_SIZE = HOP_NAMES.length + 1;
+const dayKey = (now = Date.now()) => new Date(now).toDateString();
+function seeded(str) {
+  let h = 2166136261;
+  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+}
+// The others' best times today (sorted, fastest first). George sits in the middle of the pack.
+export function hopBoardRows(now = Date.now()) {
+  const r = seeded("hop " + dayKey(now));
+  const rows = HOP_NAMES.map((name) => ({ name, t: +(28 + Math.pow(r(), 0.8) * 14).toFixed(1) }));
+  rows.push({ name: "George", george: true, t: +(31.4 + r() * 1.4).toFixed(1) });
+  return rows.sort((a, b) => a.t - b.t);
+}
+export const hopBest = (state, now = Date.now()) => {
+  const b = hopState(state).best;
+  return b && b.day === dayKey(now) ? b.t : null;
+};
+// Rank of a time on today's board (1 = fastest); null without a time.
+export function hopRank(t, now = Date.now()) {
+  if (t == null) return null;
+  return 1 + hopBoardRows(now).filter((x) => x.t < t).length;
+}
+// George's face shows on the Hurdle Hop screen while his best time today beats yours.
+export function hopGeorgeAhead(state, now = Date.now()) {
+  const me = hopBest(state, now), g = hopBoardRows(now).find((x) => x.george);
+  return me == null || g.t < me;
+}
+export const hopGeorge = (state) => {
+  const hop = hopState(state), day = dayKey();
+  if (!hop.george || hop.george.day !== day) hop.george = { day, tapped: false };
+  hop.george.ahead = hopGeorgeAhead(state);
+  return hop.george;
+};
+// After a finished run: next stage (5 -> 1), today's best time, and carrots the first time you pass George today.
+export function hopAfterRun(state, time, rand = Math.random) {
+  const hop = hopState(state), now = Date.now();
+  const stage = hopStage(state);
+  hop.stage = (stage % HOP.stages) + 1;
+  const before = hopBest(state, now), rankBefore = hopRank(before, now), wasBehind = hopGeorgeAhead(state, now);
+  const newBest = before == null || time < before;
+  if (newBest) hop.best = { day: dayKey(now), t: +(+time).toFixed(1) };
+  const nowBehind = hopGeorgeAhead(state, now);
   let carrots = 0;
-  if (g.ahead && beatGeorge) {
+  if (wasBehind && !nowBehind) {
     const [lo, hi] = HOP.georgeCarrots;
     carrots = lo + Math.floor(rand() * (hi - lo + 1));
     state.carrots[0] = (state.carrots[0] || 0) + carrots;
   }
-  // every run he wins is a new appearance: his icon can be tapped once more
-  if (!beatGeorge) g.tapped = false;
-  g.ahead = !beatGeorge;
-  return carrots;
+  return { stage, carrots, newBest, prevBest: before, best: hopBest(state, now), rankBefore, rank: hopRank(hopBest(state, now), now), beatGeorge: wasBehind && !nowBehind };
 }
-export const hopGeorge = (state) => (hopState(state).george ||= { ahead: true, tapped: false });
 export function hopState(state, now = Date.now()) {
   const hop = (state.hop ||= { tickets: HOP.ticketHold, at: now, runs: {}, whistles: 0, shoes: 0 });
   if (hop.tickets >= HOP.ticketHold) hop.at = now;

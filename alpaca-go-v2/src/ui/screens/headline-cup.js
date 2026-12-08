@@ -84,6 +84,7 @@ export function initialize() {
     });
     Ac({
       id: "headline",
+      unlock: "headline",
       from: "Rosa",
       title: "Headline Cup is open!",
       go: "headline",
