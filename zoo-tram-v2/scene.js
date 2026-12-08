@@ -2462,11 +2462,41 @@ export async function createScene(canvas) {
     for (const side of [-1, 1])
       box(tray, 0xf6fcff, x, 1.65, z + side * 0.44, 0.74, 0.1, 0.05, 0.02);
     batchStatic(tray);
+    tray.userData.baseX = x;
     const food = new THREE.Group();
     food.position.set(x, 1.66, z);
     kitchen.add(food);
     plateFoods.push(food);
     plateAnchors.push(new THREE.Vector3(x, 1.65, z));
+  }
+  // 2.10.4 · trays sit centred with gaps; when one is added the set slides apart and stays centred
+  const plateLocal = plateAnchors.map((v) => v.clone()),
+    trayX = [0, 0, 0, 0],
+    trayPop = [1, 1, 1, 1];
+  let trayLayoutN = 0;
+  const TRAY_GAP = { 1: 0.3, 2: 0.34, 3: 0.2, 4: 0.06 };
+  function layoutTrays(n, dt) {
+    const pitch = 0.9 + (TRAY_GAP[n] ?? 0.06),
+      first = trayLayoutN === 0;
+    for (let i = 0; i < 4; i++) {
+      const target = (i - (n - 1) / 2) * pitch,
+        base = trayGroups[i].userData.baseX;
+      if (first || i >= trayLayoutN) {
+        // a new tray pops up in its place; the first layout snaps
+        if (!first && i < n && i >= trayLayoutN) trayPop[i] = 0;
+        trayX[i] = target;
+      } else trayX[i] += (target - trayX[i]) * Math.min(1, dt * 6);
+      trayPop[i] = Math.min(1, trayPop[i] + dt * 3);
+      const pop = 1 - Math.pow(1 - trayPop[i], 3),
+        dx = trayX[i] - base;
+      trayGroups[i].position.x = dx;
+      trayGroups[i].scale.setScalar(Math.max(0.001, pop));
+      plateFoods[i].position.x = trayX[i];
+      plateAnchors[i].copy(plateLocal[i]);
+      plateAnchors[i].x = trayX[i];
+      plateAnchors[i].applyMatrix4(kitchenRest);
+    }
+    trayLayoutN = n;
   }
   // Small useful details stay at the edges of the worktop.
   // The utensil pot makes room for the food launcher once it is bought.
@@ -2547,11 +2577,32 @@ export async function createScene(canvas) {
   const machineFire = { launcher: -9, timer: -9 },
     machineQueue = new Set();
   // ---- 2.10 · food box crate: rides in along the rail and parks on the tram's front rim ----
+  // 2.10.4 · the crate rides a little flatbed tram car (red and cream, like ours) on the rail
+  const crateCart = new THREE.Group();
+  crateCart.userData.dynamic = true;
+  crateCart.visible = false;
+  crateCart.scale.set(1, 1, 2); // undo the kitchen's z squash
+  kitchen.add(crateCart);
+  box(crateCart, 0xe2533f, 0, 0.11, 0, 0.78, 0.07, 0.5, 0.03); // deck
+  for (const sz of [-1, 1]) box(crateCart, 0xfff1d6, 0, 0.115, sz * 0.255, 0.8, 0.04, 0.02, 0.008); // cream stripes
+  box(crateCart, 0xb83a2b, 0, 0.065, 0, 0.6, 0.05, 0.36, 0.02); // chassis
+  for (const sx of [-1, 1]) box(crateCart, 0x8a9aa6, sx * 0.44, 0.1, 0, 0.08, 0.03, 0.06, 0.01); // couplers
+  const cartWheels = [];
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const wheel = new THREE.Group();
+      wheel.userData.dynamic = true;
+      wheel.position.set(sx * 0.26, 0.06, sz * 0.25);
+      crateCart.add(wheel);
+      cylinder(wheel, 0x37414d, 0, 0, 0, 0.06, 0.06, 0.04, 14).rotation.x = Math.PI / 2;
+      cylinder(wheel, 0xfff1d6, 0, 0, sz * 0.022, 0.025, 0.025, 0.012, 10).rotation.x = Math.PI / 2;
+      box(wheel, 0xfff1d6, 0, 0.035, sz * 0.024, 0.016, 0.03, 0.006, 0.003); // spoke mark shows the roll
+      cartWheels.push(wheel);
+    }
   const foodCrate = new THREE.Group();
   foodCrate.userData.dynamic = true;
-  foodCrate.visible = false;
-  foodCrate.scale.set(1, 1, 2); // undo the kitchen's z squash
-  kitchen.add(foodCrate);
+  foodCrate.position.y = 0.17;
+  crateCart.add(foodCrate);
   const crateBody = new THREE.Group();
   crateBody.userData.dynamic = true;
   foodCrate.add(crateBody);
@@ -2641,7 +2692,10 @@ export async function createScene(canvas) {
     crateHop = -9,
     crateHopPending = false,
     lidOff = false,
-    lidPop = -9;
+    lidPop = -9,
+    crateLag = 0, // how far the car trails when the tram swings
+    cratePrevOffset = 0,
+    crateCartX = 0;
   kitchen.scale.z = 0.5;
   kitchen.position.z = 3.6;
   const anchors = {
@@ -2668,6 +2722,7 @@ export async function createScene(canvas) {
   const machineAnchors = { launcher: new THREE.Vector3(1.66, 1.95, 6.45) };
   kitchen.updateWorldMatrix(true, true);
   for (const [id, anchor] of Object.entries(anchors)) if (id !== "food-crate") kitchen.localToWorld(anchor);
+  const kitchenRest = kitchen.matrixWorld.clone(); // tray anchors are laid out against the resting kitchen
   kitchen.localToWorld(machineAnchors.launcher);
   for (const station of stations) {
     station.userData.animals.forEach(prepareAnimal);
@@ -3635,6 +3690,7 @@ export async function createScene(canvas) {
       puff.scale.setScalar(0.08 + phase * 0.12);
       puff.material.opacity = (1 - phase) * 0.24;
     }
+    layoutTrays(Math.min(4, state.plates.length), Math.min(dt, 0.05));
     for (let i = 0; i < plateFoods.length; i++) {
       trayGroups[i].visible = i < state.plates.length;
       plateFoods[i].visible = trayGroups[i].visible && dragSource !== "plate-" + i;
@@ -3644,16 +3700,16 @@ export async function createScene(canvas) {
         plateKeys[i] = key;
       }
     }
-    // 2.10 · food crate on the tray rail
+    // 2.10.4 · food crate on its little flatbed car on the rail
     {
       const live = state.meta?.live,
         count = live?.crateCount || 0,
         playing = state.mode === "playing" && !state.paused,
-        park = 0.55, // on the tram's front rim, just in front of the rail, clear of the trays
-        z = 2.12;
+        park = 0.55, // on the rail just behind the trays, so its wheels show
+        z = 1.5,
+        dtc = Math.min(dt, 0.05);
       if (state.mode !== "playing") {
         cratePhase = "away";
-        foodCrate.visible = false;
       } else if (cratePhase === "away" && count > 0 && playing) {
         cratePhase = "in";
         crateT = 0;
@@ -3671,46 +3727,54 @@ export async function createScene(canvas) {
           crateHop = time;
         }
       }
-      const dtc = Math.min(dt, 0.05);
       crateT += dtc;
-      let x = park,
-        y = 1.5,
+      let cartX = park, // the car on the rail
+        y = 0.17, // the crate on the car
         spin = 0,
         size = 1;
       if (cratePhase === "in") {
-        // slides in from the right, runs a little past its spot, rolls back
+        // the car rolls in from the right, runs a little past its spot, rolls back
         const a = Math.min(1, crateT / 0.75),
           b = Math.max(0, Math.min(1, (crateT - 0.75) / 0.35));
         const ease = 1 - Math.pow(1 - a, 3),
           back = b * b * (3 - 2 * b);
-        x = park + 3.6 * (1 - ease) - 0.32 * ease + 0.32 * back;
+        cartX = park + 3.6 * (1 - ease) - 0.32 * ease + 0.32 * back;
         if (b >= 1) cratePhase = "parked";
       } else if (cratePhase === "out") {
-        // the empty crate spins away; the next one spins in with its new number
+        // the empty crate spins off the car; the next one spins on with its new number
         const a = Math.min(1, crateT / 0.4);
         spin = a * Math.PI * 2;
         size = 1 - a;
         y += a * 0.35;
-        x += a * 0.5;
         if (a >= 1) {
+          crateT = 0;
           if (count > 0) {
             cratePhase = "swap";
-            crateT = 0;
             crateShown = count;
             paintNumeral(count);
             lidOff = false;
             lidPop = -9;
-          } else cratePhase = "away";
+          } else cratePhase = "leave";
         }
       } else if (cratePhase === "swap") {
         const a = Math.min(1, crateT / 0.4),
           e = 1 - Math.pow(1 - a, 3);
         spin = (1 - e) * -Math.PI * 2;
         size = e;
-        x += (1 - e) * 0.5;
         y += (1 - e) * 0.35;
         if (a >= 1) cratePhase = "parked";
+      } else if (cratePhase === "leave") {
+        // no boxes left: the empty car rolls away
+        const a = Math.min(1, crateT / 0.8);
+        cartX = park + 3.8 * a * a;
+        size = 0;
+        if (a >= 1) cratePhase = "away";
       }
+      // the car trails the tram: when the tram swings to another cage it lags behind, then settles
+      const trackVel = dtc > 0 ? (currentOffset - cratePrevOffset) / Math.max(dt, 1e-3) : 0;
+      cratePrevOffset = currentOffset;
+      const lagTarget = Math.max(-0.5, Math.min(0.5, -trackVel * 0.15));
+      crateLag += (lagTarget - crateLag) * Math.min(1, dtc * 3.5);
       // a tap: quick hop; the first tap on a crate knocks its lid off for good
       if (crateHopPending) {
         crateHop = time;
@@ -3732,13 +3796,23 @@ export async function createScene(canvas) {
         crateLid.rotation.set(0, 0, 0);
         crateLid.scale.setScalar(1);
       }
-      foodCrate.visible = cratePhase !== "away";
-      foodCrate.position.set(x, y, z);
-      foodCrate.rotation.y = spin;
-      foodCrate.scale.set(Math.max(0.001, size), Math.max(0.001, size), 2 * Math.max(0.001, size));
-      crateAnchor.copy(crateLocal.set(x, y + 0.22, z));
+      const x = cartX + crateLag * 0.8;
+      // wheels roll with every bit of movement
+      const roll = (x - crateCartX) / 0.06;
+      crateCartX = x;
+      for (const w of cartWheels) w.rotation.z -= roll;
+      crateCart.visible = cratePhase !== "away";
+      crateCart.position.set(x, 1.5, z);
+      crateCart.rotation.y = crateLag * 0.7;
+      // the crate sits loose on the deck: it rocks a little on the move and breathes when parked
+      const sway = Math.sin(time * 1.6) * 0.012 + crateLag * 0.12;
+      foodCrate.visible = cratePhase !== "leave" && size > 0.001;
+      foodCrate.position.set(0, y, 0);
+      foodCrate.rotation.set(0, spin, sway);
+      foodCrate.scale.setScalar(Math.max(0.001, size));
+      crateAnchor.copy(crateLocal.set(x, 1.5 + y + 0.22, z));
       kitchen.localToWorld(crateAnchor);
-      if (!foodCrate.visible) crateAnchor.set(0, -999, 0);
+      if (!foodCrate.visible || !crateCart.visible) crateAnchor.set(0, -999, 0);
     }
     // Upgrade machines.
     for (const kind of machineQueue) machineFire[kind] = time;
