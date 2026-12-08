@@ -1302,5 +1302,5 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 .order .patience{width:10cqw;height:1.8cqw;margin-top:2.2cqw;border-width:.35cqw}
 .order .bubble .recipe svg{width:5cqw;height:5cqw}.order .bubble .recipe{top:-2.6cqw}
 .order.neighbor{width:9cqw}.order.neighbor .bubble{height:8.3cqw}.order.neighbor svg{width:6.5cqw;height:6.5cqw}.order.neighbor .patience{width:7cqw;height:1.4cqw;margin-top:1.6cqw}
-/* 2.12.2 · left/right arrows sit on the rail */
-.navigation{top:57.5%}
+/* 2.12.3 · left/right arrows sit on the rail (mock position) */
+.navigation{top:59.5%}
