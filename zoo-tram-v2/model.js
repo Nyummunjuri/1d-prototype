@@ -642,6 +642,11 @@ export class ZooGame {
     if (!this.shelfFruits.includes(fruit)) return { ok: false, reason: "locked" };
     if (this.blender === "ready" || this.blender === "burnt") return { ok: false, reason: "busy" };
     if (this.fruits.includes(fruit) || this.fruits.length >= 3) return { ok: false, reason: "full" };
+    // 2.14.14 · a fruit only goes in if today's menu has a smoothie that uses everything in the
+    // jug (two fruits on a day without the mixed smoothie used to jam the blender)
+    const jug = [...this.fruits, fruit];
+    if (!Object.entries(FOODS).some(([food, r]) => r.fruits && this.servable(food) && jug.every((f) => r.fruits.includes(f))))
+      return { ok: false, reason: "norecipe" };
     this.start();
     this.fruits.push(fruit);
     if (this.blender !== "blend") {

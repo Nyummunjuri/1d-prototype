@@ -192,7 +192,8 @@ export function createFtue({ root, game, meta, sound }) {
       quick,
       t: 0,
       speed: 1,
-      dur: quick ? Math.min(3.2, 1.3 + n * 0.3) : 2.4 + n * 1.1,
+      // 2.14.14 · the later-day ride was too fast to follow (2.2 s for three cages)
+      dur: quick ? Math.min(6.5, n * 1.3) : 2.4 + n * 1.1,
       L: game.trackLength,
       last: performance.now(),
     };
