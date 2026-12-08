@@ -68,6 +68,21 @@ export function createHud({
     }
   };
   const percent = (n) => (n * 100).toFixed(2) + "%";
+  // 2.10.3 · recipe hints on order bubbles: ingredient(s) + the station that makes it
+  const RECIPE_ICONS = {
+    steak: ["raw", "fire"],
+    chicken: ["raw-chicken", "fire"],
+    corn: ["raw-corn", "fire"],
+    fish: ["raw-fish", "board", "fire"],
+    leaves: ["leaves", "board"],
+    carrot: ["raw-carrot", "board"],
+    vegetables: ["vegetables", "board"],
+    salad: ["salad", "board"],
+    "smoothie-banana": ["banana", "blender"],
+    "smoothie-apple": ["apple", "blender"],
+    "smoothie-orange": ["orange", "blender"],
+    smoothie: ["banana", "apple", "orange"],
+  };
   const fillScale = (el, value) =>
     style(
       el,
@@ -172,6 +187,9 @@ export function createHud({
         : "No boost",
     );
     fillScale($("progress-fill"), game.elapsed / game.dayLength);
+    // 2.10.3 · the day's progress lives in the timer pill at the top
+    fillScale($("timer-fill"), game.elapsed / game.dayLength);
+    toggle($("timer-pill"), "urgent", game.mode === "playing" && game.started && !game.inPrep && game.time <= 10 && game.time > 0);
     toggle(root, "traveling", game.travel > 0);
     for (const { id, el, badge, meter, fill } of stations) {
       const status = game[id],
@@ -231,7 +249,7 @@ export function createHud({
       el.hidden = i >= game.plates.length;
       toggle(el, "filled", !!food);
       toggle(el, "has-food", !!food);
-      text(badge, food === "fillet" ? "→" : food ? "↑" : "");
+      text(badge, ""); // 2.10.3: no arrows on tray food
       attr(
         el,
         "aria-label",
@@ -338,7 +356,14 @@ export function createHud({
               : "clock";
       // 2.9 · a two-dish order shows the second dish as a small side bubble
       const combo = o.active && o.reactionLeft <= 0 && o.extra;
-      html(bubble, icon(symbol) + (combo ? `<span class="combo-extra">${icon(o.extra)}</span>` : ""));
+      // 2.10.3 · how to make it, as small icons under the dish (instead of a walkthrough)
+      const how = o.active && o.reactionLeft <= 0 ? RECIPE_ICONS[o.food] : null;
+      html(
+        bubble,
+        icon(symbol) +
+          (combo ? `<span class="combo-extra">${icon(o.extra)}</span>` : "") +
+          (how ? `<span class="recipe">${how.map((n) => icon(n)).join("")}</span>` : ""),
+      );
       attr(bubble, "data-food", symbol);
       toggle(el, "combo", !!combo);
       prop(
@@ -437,13 +462,37 @@ export function createHud({
       playing = game.mode === "playing";
     if (!live) return;
     prop($("extend-time"), "hidden", !game.canExtend);
-    prop($("blender"), "hidden", !(game.servable("smoothie") || game.blender !== "empty"));
+    prop($("blender"), "hidden", !(game.shelfFruits.length || game.blender !== "empty"));
     // 2.9 · cookie jar (from day 7): glows when the animal here is free for a treat
     prop($("cookie-jar"), "hidden", !game.cookiesUnlocked || game.mode !== "playing" || game.inPrep);
     text($("cookie-left"), game.cookiesLeft);
     toggle($("cookie-jar"), "can-treat", game.canTreat());
     toggle($("cookie-jar"), "empty", !game.cookiesLeft);
     text($("extend-left"), live.adsLeft + " left today");
+    // 2.10.3 · fruit shelf under the counter and the blender gauge
+    {
+      const shelf = game.mode === "playing" ? game.shelfFruits : [];
+      $("fruit-shelf").hidden = !shelf.length;
+      for (const f of ["banana", "apple", "orange"]) {
+        const b = $("fruit-" + f);
+        b.hidden = !shelf.includes(f);
+        toggle(b, "in-jug", game.fruits.includes(f));
+      }
+      const g = $("blend-gauge"),
+        on = game.mode === "playing" && game.blender === "blend";
+      g.hidden = !on;
+      if (on) {
+        const zone = game.blendZone;
+        const z = g.querySelector(".zone");
+        style(z, "display", zone ? "block" : "none");
+        if (zone) (style(z, "left", percent(zone[0])), style(z, "width", percent(zone[1] - zone[0])));
+        const key = game.fruits.join(",");
+        if (g.dataset.jug !== key) {
+          g.dataset.jug = key;
+          html(g.querySelector(".jug"), game.fruits.map((f) => icon(f)).join(""));
+        }
+      }
+    }
     // 2.10 · the food crate on the tray rail is its own tap target
     $("food-crate").hidden = !(view.crateReady && playing && !game.inPrep);
     // Event chips: never more than two at once.
@@ -578,6 +627,14 @@ export function createHud({
       const p = view.project(anchor);
       style(el, "left", percent(p.x));
       style(el, "top", percent(p.y));
+    }
+    // 2.10.3 · the blender gauge follows the blender and its needle moves every frame
+    if (game.blender === "blend") {
+      const g = $("blend-gauge"),
+        p = view.project(view.anchors.blender);
+      style(g, "left", percent(Math.max(0.2, Math.min(0.8, p.x))));
+      style(g, "top", percent(p.y - 0.085));
+      style(g.querySelector(".needle"), "left", percent(game.gauge));
     }
     const positions = view.orderPositions(),
       targets = view.enclosurePositions();

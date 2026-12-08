@@ -96,6 +96,17 @@ export class ZooLive {
     d.costumeLog ||= null;
     this.migrateAccessories();
     this.ensureGoals();
+    // 2.10.3 · Starter Pack buyers from before: the crown comes at MAX (spin trick), worn by the lion
+    if (this.meta.data.purchases?.starter && !this.meta.data.starterCrown) this.royalCrown();
+  }
+  // the Starter Pack crown: MAX level (spin trick) and worn by the lion straight away
+  royalCrown(species = 0) {
+    const levels = L.costumes.levels,
+      c = this.d.costumes;
+    c.crown = { copies: Math.max(c.crown?.copies ?? 0, levels[levels.length - 1]) };
+    this.meta.data.equipped ||= {};
+    this.meta.data.equipped[species] = "crown";
+    this.meta.data.starterCrown = true;
   }
   get d() {
     return this.meta.data.live;

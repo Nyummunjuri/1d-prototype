@@ -21,7 +21,7 @@
     <div class="sun-wash" aria-hidden="true"></div>
     <header class="hud">
       <div class="pill coins" aria-label="Coins"><span data-icon="coin"></span><b id="coins">0</b></div>
-      <div class="pill timer" aria-label="Day time remaining"><span data-icon="sun"></span><b id="timer">1:30</b></div>
+      <div class="pill timer" id="timer-pill" aria-label="Day time remaining"><span data-icon="sun"></span><b id="timer">1:30</b><span class="timer-track" aria-hidden="true"><i id="timer-fill"></i></span></div>
       <div class="pill rating" aria-label="Collected stars"><span data-icon="star"></span><b id="rating">0</b></div>
     </header>
     <button id="pause" class="round pause" aria-label="Pause game"><span data-icon="pause"></span></button>
@@ -55,6 +55,8 @@
       <button id="plate-2" class="world-button plate-button" aria-label="Serve third holding tray"><span class="plate-badge"></span></button>
       <button id="plate-3" class="world-button plate-button" aria-label="Serve fourth holding tray"><span class="plate-badge"></span></button>
       <button id="food-crate" class="world-button crate-button" aria-label="Food box: serve a ready dish" hidden></button>
+    <div id="fruit-shelf" class="fruit-shelf" hidden><button id="fruit-banana" data-fruit="banana" aria-label="Banana"><span data-icon="banana"></span></button><button id="fruit-apple" data-fruit="apple" aria-label="Apple"><span data-icon="apple"></span></button><button id="fruit-orange" data-fruit="orange" aria-label="Orange"><span data-icon="orange"></span></button></div>
+    <div id="blend-gauge" class="blend-gauge" hidden aria-hidden="true"><i class="zone"></i><b class="needle"></b><span class="jug"></span></div>
     </div>
     <div id="prep-banner" hidden><div><b>Prep time</b><span id="prep-left">0:15</span></div><small>Cook ahead · fill your trays</small><button id="prep-go" aria-label="Leave the depot now">Go!</button></div>
     <div id="day-badge" hidden></div>

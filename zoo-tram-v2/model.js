@@ -105,13 +105,17 @@ export const FOODS = {
     method: "Grill · burns fast",
   },
   smoothie: {
-    name: "Fruit smoothie",
+    name: "Mixed fruit smoothie",
     raw: "fruit",
     station: "blender",
     seconds: 1.8,
-    price: 11,
-    method: "Blend",
+    price: 14,
+    method: "Banana + apple + orange · blend",
+    fruits: ["banana", "apple", "orange"],
   },
+  "smoothie-banana": { name: "Banana smoothie", raw: "banana", station: "blender", seconds: 1.8, price: 9, method: "Blend", fruits: ["banana"] },
+  "smoothie-apple": { name: "Apple smoothie", raw: "apple", station: "blender", seconds: 1.8, price: 10, method: "Blend", fruits: ["apple"] },
+  "smoothie-orange": { name: "Orange smoothie", raw: "orange", station: "blender", seconds: 1.8, price: 10, method: "Blend", fruits: ["orange"] },
   hay: {
     name: "Hay",
     raw: "hay",
@@ -373,6 +377,9 @@ export class ZooGame {
     this.blender = "empty";
     this.blend = 0;
     this.blenderFood = null;
+    this.fruits = []; // 2.10.3 · fruit in the blender jug
+    this.gauge = 0;
+    this.gaugeDir = 1;
     this.pantry = { grill: "steak", binder: "leaves" };
     this.summary = null;
     this.spawnCountdown = 0;
@@ -533,26 +540,29 @@ export class ZooGame {
       return "flipped";
     }
     if (this[key] === "chop") {
+      const need = this.prepTaps(this.binderFood);
       this.chops++;
-      this.bind = (this.chops / B.chopTaps) * this.foodSeconds("carrot");
-      if (this.chops >= B.chopTaps) {
+      this.bind = (this.chops / need) * this.foodSeconds(this.binderFood);
+      if (this.chops >= need) {
         this.binder = "ready";
-        this.meta?.record("cooked");
+        if (this.binderFood !== "fillet") this.meta?.record("cooked");
         return "chopped";
       }
       return "chop";
     }
+    // 2.10.3 · blender: stop the sweeping needle inside the zone; a miss just keeps it going
+    if (key === "blender" && this.blender === "blend") return this.stopBlend();
     if (this[key] === "cooking") return "waiting";
     if (!this.held || ingredientTarget(this.held) !== key) return "ingredient";
     if (this.held === "fish") this.held = "fillet";
     const food = this.held;
     this.start();
     this.held = null;
-    this[key] = food === "carrot" ? "chop" : "cooking";
+    this[key] = key === "binder" ? "chop" : "cooking";
     this[key + "Food"] = food;
     this[STATIONS[key]] = 0;
     if (key === "grill") this.burn = 0, this.flipped = false;
-    if (food === "carrot") {
+    if (key === "binder") {
       this.chops = 0;
       return "chop";
     }
@@ -603,6 +613,54 @@ export class ZooGame {
     this[source + "Food"] = null;
     this[STATIONS[source]] = 0;
     if (source === "grill") this.burn = 0;
+    if (source === "blender") (this.fruits = []), (this.gauge = 0), (this.gaugeDir = 1);
+  }
+  // 2.10.3 · prep board: taps by hand; each Prep board upgrade level takes one tap off (min 2)
+  prepTaps(food) {
+    return Math.max(2, (B.prepTaps[food] ?? B.chopTaps) - (this.upgrades.prep || 0));
+  }
+  // fruit on today's shelf
+  get shelfFruits() {
+    return Object.entries(B.fruits)
+      .filter(([, day]) => day <= this.round)
+      .map(([f]) => f)
+      .filter(() => this.availableFoods.some((f) => FOODS[f]?.fruits));
+  }
+  // the smoothie the fruit in the jug makes (null: not a recipe)
+  get blendRecipe() {
+    const set = [...this.fruits].sort().join("+");
+    for (const [food, r] of Object.entries(FOODS))
+      if (r.fruits && [...r.fruits].sort().join("+") === set && this.servable(food)) return food;
+    return null;
+  }
+  addFruit(fruit) {
+    if (!this.active) return { ok: false, reason: "blocked" };
+    if (!this.shelfFruits.includes(fruit)) return { ok: false, reason: "locked" };
+    if (this.blender === "ready" || this.blender === "burnt") return { ok: false, reason: "busy" };
+    if (this.fruits.includes(fruit) || this.fruits.length >= 3) return { ok: false, reason: "full" };
+    this.start();
+    this.fruits.push(fruit);
+    if (this.blender !== "blend") {
+      this.blender = "blend";
+      this.blenderFood = null;
+      this.gauge = 0;
+      this.gaugeDir = 1;
+    }
+    return { ok: true, fruit };
+  }
+  get blendZone() {
+    const food = this.blendRecipe;
+    return food ? B.blendZones[food] || null : null;
+  }
+  stopBlend() {
+    const food = this.blendRecipe,
+      zone = this.blendZone;
+    if (!food || !zone || this.gauge < zone[0] || this.gauge > zone[1]) return "blend-miss";
+    this.blender = "ready";
+    this.blenderFood = food;
+    this.blend = this.foodSeconds(food);
+    this.meta?.record("cooked");
+    return "blended";
   }
   takeFood(source, { storeOnly = false } = {}) {
     if (!this.active) return { ok: false, reason: "blocked" };
@@ -1070,6 +1128,12 @@ export class ZooGame {
     return true;
   }
   stationStep(step, events) {
+    if (this.blender === "blend") {
+      // the needle sweeps back and forth until the player stops it in the zone
+      this.gauge += this.gaugeDir * step * B.blendSweep;
+      if (this.gauge >= 1) (this.gauge = 2 - this.gauge), (this.gaugeDir = -1);
+      if (this.gauge <= 0) (this.gauge = -this.gauge), (this.gaugeDir = 1);
+    }
     for (const [station, timer] of Object.entries(STATIONS)) {
       if (
         station === "grill" &&

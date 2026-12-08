@@ -520,13 +520,13 @@ export class ZooMeta {
     else if (id === "starter" && !this.data.purchases.starter) {
       this.game.coins += B.starter.coins;
       this.data.gems += B.starter.gems;
-      if (!this.live.d.costumes.crown) this.live.addCostume("crown");
+      this.live.royalCrown(0);
     } else if (id === "removeAds" && !this.data.purchases.removeAds) {
     } else if (this.live.purchase(id)) return true;
     else return false;
     this.data.purchases[id] = true;
     this.queueReward("Purchased (prototype)", id === "starter" ? "gold" : "silver", id === "starter" ? [
-      { art: "coin", label: "Coins", value: B.starter.coins }, { art: "gem", label: "Gems", value: B.starter.gems }, { art: "crown", label: "Lion crown", value: 1 }
+      { art: "coin", label: "Coins", value: B.starter.coins }, { art: "gem", label: "Gems", value: B.starter.gems }, { art: "crown", label: "Lion crown · spin show", value: "MAX" }
     ] : pack ? [{ art: "gem", label: "Gems", value: pack.gems }] : [{ art: "noads", label: "Remove Ads", value: 1 }]);
     this.notify("Purchased (prototype)");
     return true;

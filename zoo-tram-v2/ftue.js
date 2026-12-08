@@ -32,6 +32,12 @@ const SOURCE = {
   carrot: "carrot-source",
   salad: "salad-source",
 };
+const FOOD_FRUITS = {
+  "smoothie-banana": ["banana"],
+  "smoothie-apple": ["apple"],
+  "smoothie-orange": ["orange"],
+  smoothie: ["banana", "apple", "orange"],
+};
 const FEVER_SECONDS = 15;
 const IDLE_HINT_MS = 3500;
 
@@ -208,7 +214,16 @@ export function createFtue({ root, game, meta, sound }) {
     const food = o.food,
       tray = game.plates.findIndex((f) => f === food);
     if (game.grill === "flip" && game.grillFood === food) return $("grill");
-    if (game.binder === "chop" && game.binderFood === food) return $("binder");
+    if (game.binder === "chop" && (game.binderFood === food || (food === "fish" && game.binderFood === "fillet"))) return $("binder");
+    // 2.10.3 · smoothies: fruit from the shelf, then stop the gauge on the blender
+    const fruits = FOOD_FRUITS[food];
+    if (fruits && game.blender !== "ready" && tray < 0) {
+      if (game.blender === "blend" && game.blendRecipe === food) return $("blender");
+      const next = fruits.find((f) => !game.fruits.includes(f));
+      if (next && game.blender !== "blend") return $("fruit-" + next);
+      if (next && fruits.length > 1) return $("fruit-" + next);
+      return $("blender");
+    }
     if (tray >= 0) return $("plate-" + tray);
     for (const key of ["grill", "binder", "blender"])
       if (game[key] === "ready" && (game[key + "Food"] === food || (food === "fish" && game[key + "Food"] === "fillet")))
@@ -288,9 +303,8 @@ export function createFtue({ root, game, meta, sound }) {
       spotlight(arrow, right ? "right" : "left");
       return show(arrow, 300);
     }
-    // 4b. 2.9.6/2.9.8 · each new dish (grilled fish at the raccoon first) is taught
-    // step by step; the clock waits while it cooks.
-    if (dishStep()) return;
+    // 4b. 2.10.3 · no per-dish walkthroughs: cooking is taught once (steak);
+    // every other dish shows its recipe as icons on the order bubble
     // 5. free play on the first day: a hand only after a few idle seconds
     if (firstDay()) {
       const t = hintTarget() || waitingArrow();
@@ -404,7 +418,7 @@ export function createFtue({ root, game, meta, sound }) {
     }
     if (Object.keys(ALL).every((k) => done[k])) {
       // 2.9.8 · a new dish is walked through step by step the first time it is ordered
-      if (game.mode === "playing" && !game.paused && dishStep()) return;
+      // 2.10.3 · dishes are no longer walked through one by one (recipe icons on bubbles instead)
       // 2.9 · new verbs later in the week get one ghost hand at the moment of need
       if (game.mode === "playing" && !game.paused && teachLater(now)) return;
       if (target || game.hold) clear();

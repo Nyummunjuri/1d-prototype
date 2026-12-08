@@ -16,7 +16,8 @@ export const ingredientById = (id) =>
 // Only dishes an owned animal can eat today appear on the counter.
 export const unlockedIngredients = (state) =>
   INGREDIENTS.filter((item) =>
-    state.availableFoods
+    // 2.10.3 · fruit lives on the shelf under the counter now, not in this row
+    item.food !== "smoothie" && state.availableFoods
       ? state.availableFoods.includes(item.food)
       : false,
   );

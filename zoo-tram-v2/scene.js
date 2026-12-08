@@ -1668,11 +1668,16 @@ export function foodModel(type, raw = false) {
       ball(g, 0x8c5bd6, x, 0.07, z, 0.055);
     return g;
   }
-  if (type === "smoothie") {
-    // A tall pink cup with a straw: readable at tray size.
+  if (type === "smoothie" || type.startsWith?.("smoothie-")) {
+    // A tall cup with a straw: readable at tray size. 2.10.3: colour per fruit.
+    const [body, foam] = {
+      "smoothie-banana": [0xffd84a, 0xfff1a8],
+      "smoothie-apple": [0xff6b6f, 0xffc2c4],
+      "smoothie-orange": [0xffa12e, 0xffd49a],
+    }[type] || [0xff8fb8, 0xffe6ef];
     cylinder(g, 0xffffff, 0, 0.2, 0, 0.16, 0.12, 0.4, 18);
-    cylinder(g, 0xff8fb8, 0, 0.22, 0, 0.145, 0.11, 0.34, 18);
-    ball(g, 0xffe6ef, 0, 0.4, 0, 0.14, 0.04, 0.14);
+    cylinder(g, body, 0, 0.22, 0, 0.145, 0.11, 0.34, 18);
+    ball(g, foam, 0, 0.4, 0, 0.14, 0.04, 0.14);
     const straw = cylinder(g, 0x55c6e8, 0.05, 0.52, 0, 0.018, 0.018, 0.34, 8);
     straw.rotation.z = -0.25;
     ball(g, 0x8c5bd6, -0.05, 0.43, 0.04, 0.04);
@@ -1924,7 +1929,7 @@ export async function createScene(canvas) {
   });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.VSMShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; // 2.10.3: VSM blur passes cost too much on phones
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -2368,17 +2373,25 @@ export async function createScene(canvas) {
   cylinder(blender, 0x2a7fb5, 0, 0.95, 0, 0.29, 0.29, 0.07, 20);
   const blendFill = cylinder(blender, 0xff8fb8, 0, 0.34, 0, 0.24, 0.2, 0.2, 20);
   blendFill.userData.dynamic = true;
+  blendFill.material = blendFill.material.clone(); // tinted per fruit (2.10.3)
+  const FRUIT_TINT = { banana: 0xffd84a, apple: 0xff6b6f, orange: 0xffa12e, "smoothie-banana": 0xffd84a, "smoothie-apple": 0xff6b6f, "smoothie-orange": 0xffa12e, smoothie: 0xff8fb8 };
   const blade = new THREE.Group();
   blade.position.y = 0.3;
   blade.userData.dynamic = true;
   blender.add(blade);
   box(blade, 0xb9c8d2, 0, 0, 0, 0.32, 0.02, 0.05, 0.01);
   box(blade, 0xb9c8d2, 0, 0, 0, 0.05, 0.02, 0.32, 0.01);
-  const blenderCup = foodModel("smoothie");
-  blenderCup.position.set(0.5, 0, 0.12);
-  blenderCup.scale.set(1.1, 0.55, 1.1);
-  blenderCup.userData.dynamic = true;
-  blender.add(blenderCup);
+  // one finished cup per flavour; the ready one waits beside the blender
+  const blenderCups = {};
+  for (const flavour of ["smoothie", "smoothie-banana", "smoothie-apple", "smoothie-orange"]) {
+    const cup = foodModel(flavour);
+    cup.position.set(0.5, 0, 0.12);
+    cup.scale.set(1.1, 0.55, 1.1);
+    cup.userData.dynamic = true;
+    cup.visible = false;
+    blender.add(cup);
+    blenderCups[flavour] = cup;
+  }
   const hay = new THREE.Group();
   hay.position.set(1.1, 1.5, 5.3);
   hay.scale.setScalar(0.65);
@@ -2672,6 +2685,10 @@ export async function createScene(canvas) {
     hay.userData.dynamic =
       true;
   batchStatic(kitchen);
+  // 2.10.3 · the counter is right under the camera: its shadows add a full extra pass for little
+  kitchen.traverse((o) => {
+    if (o.isMesh) o.castShadow = false;
+  });
   kitchen.userData.dynamic = true;
   batchStatic(scene);
   const aimPoint = new THREE.Vector3();
@@ -2781,12 +2798,37 @@ export async function createScene(canvas) {
     }),
   );
 
+  // 2.10.3 · dynamic resolution: drop the pixel ratio while frames run slow, raise it back when there is room
+  let qualityScale = 1,
+    frameAvg = 16.7,
+    lastFrameAt = 0,
+    qualityCheckAt = 0;
+  function pixelRatio() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    return Math.max(0.8, Math.min(devicePixelRatio, 1.5, Math.sqrt(1200000 / (w * h))) * qualityScale);
+  }
+  function adaptQuality() {
+    const now = performance.now();
+    if (lastFrameAt && document.visibilityState === "visible") {
+      const gap = now - lastFrameAt;
+      if (gap < 200) frameAvg += (gap - frameAvg) * 0.05;
+    }
+    lastFrameAt = now;
+    if (now < qualityCheckAt) return;
+    qualityCheckAt = now + 1500;
+    const before = qualityScale;
+    if (frameAvg > 24) qualityScale = Math.max(0.6, qualityScale - 0.1);
+    else if (frameAvg < 17.5) qualityScale = Math.min(1, qualityScale + 0.05);
+    if (qualityScale !== before) {
+      renderer.setPixelRatio(pixelRatio());
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    }
+  }
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.5, Math.sqrt(1200000 / (w * h))),
-    );
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Tall phones: keep the 9:16 horizontal view (whole counter visible) and
@@ -3569,16 +3611,19 @@ export async function createScene(canvas) {
         : Math.abs(Math.sin(time * 10)) * 0.12;
     spoon.visible = state.binder === "cooking" && bf === "salad";
     // Blender: jug fills while blending, a finished cup waits beside it.
-    const blending = state.blender === "cooking";
+    const blending = state.blender === "blend";
     // 2.9.8 · the blender only stands on the counter once smoothies are on the menu
-    blender.visible = state.servable ? state.servable("smoothie") || state.blender !== "empty" : true;
+    blender.visible = state.shelfFruits ? state.shelfFruits.length > 0 || state.blender !== "empty" : true;
     blade.rotation.y = blending ? time * 40 : blade.rotation.y;
     blendFill.visible = state.blender !== "empty" && dragSource !== "blender";
-    blendFill.scale.y = blending
-      ? 0.6 + Math.min(1, state.blend / Math.max(0.01, state.foodSeconds("smoothie"))) * 1.6
-      : 2.2;
+    blendFill.scale.y = blending ? 0.6 + Math.min(3, state.fruits?.length || 0) * 0.45 : 2.2;
     blendFill.position.y = 0.24 + blendFill.scale.y * 0.1;
-    blenderCup.visible = state.blender === "ready" && dragSource !== "blender";
+    for (const [flavour, cup] of Object.entries(blenderCups))
+      cup.visible = state.blender === "ready" && state.blenderFood === flavour && dragSource !== "blender";
+    {
+      const tintKey = state.blender === "ready" ? state.blenderFood : state.fruits?.length === 1 ? state.fruits[0] : "smoothie";
+      blendFill.material.color.setHex(FRUIT_TINT[tintKey] ?? 0xff8fb8);
+    }
     blender.position.y = 1.5 + (blending ? Math.sin(time * 60) * 0.006 : 0);
     spoon.position.set(Math.sin(time * 8) * 0.12, 0, Math.cos(time * 8) * 0.12);
     for (let i = 0; i < steam.length; i++) {
@@ -3823,6 +3868,8 @@ export async function createScene(canvas) {
     }
     renderer.render(scene, camera);
     framesRendered++;
+    if (state.mode === "playing") adaptQuality();
+    else lastFrameAt = 0;
     return true;
   }
   async function prepare(state) {

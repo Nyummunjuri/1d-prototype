@@ -19,6 +19,10 @@ export async function loadPackManifest() {
   return manifest;
 }
 export const hasPack = (id) => !!manifest[id];
+// 2.10.3 · warm every pack in the background so the shop opens with its art ready
+export function preloadPacks() {
+  for (const id of Object.keys(manifest)) if (!id.includes("__")) load(id);
+}
 
 // Placeholder markup the UI uses. Without Studio art it is exactly the old picture.
 export const packArt = (id, placeholder) =>

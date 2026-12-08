@@ -34,7 +34,7 @@ import { icon, fillIcons, EVENT_ART, BOOST_ART } from "./icons.js";
 import { ZooSound } from "./sound.js";
 import { flyChest } from "./chest-fly.js";
 import { createFtue } from "./ftue.js";
-import { loadPackManifest, watchPacks } from "./pack-player.js";
+import { loadPackManifest, watchPacks, preloadPacks } from "./pack-player.js";
 import { installKitchenDrag } from "./drag.js";
 import { createHud } from "./hud.js";
 import { PARK_ZONES } from "./park-map.js";
@@ -167,6 +167,8 @@ const ftue = createFtue({ root, game, meta, sound });
 loadPackManifest().then(() => {
   watchPacks(root);
   overlayKey = "";
+  // fetch pack layers a few seconds after start, off the critical path
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(preloadPacks), 4000);
 });
 if (game.mode === "playing")
   game.dayStart.daily = structuredClone(meta.data.daily);
@@ -517,6 +519,20 @@ function tapIngredient(item) {
   }
   sync();
 }
+// 2.10.3 · fruit shelf: a tapped fruit flies into the blender and the gauge starts
+function tapFruit(fruit) {
+  if (!game.active) return;
+  const r = game.addFruit(fruit);
+  if (r.ok) {
+    flyIngredient(fruit, "fruit-" + fruit, "blender");
+    sound.play("place", 0.22, 0, 1.15);
+  } else {
+    shake($(r.reason === "busy" || r.reason === "full" ? "blender" : "fruit-" + fruit));
+    sound.play("busy", 0.3);
+  }
+  sync();
+}
+for (const f of ["banana", "apple", "orange"]) $("fruit-" + f).addEventListener("click", () => tapFruit(f));
 function select(food) {
   foodFeedback(game.selectIngredient(food), "hay");
 }
@@ -535,6 +551,21 @@ function station(source) {
     void el.offsetWidth;
     el.classList.add("chop-hit");
     if (result === "chopped") sound.play("place", 0.3, 0.05, 1.2);
+  }
+  if (result === "blend-miss") {
+    shake($("blend-gauge"));
+    sound.play("busy", 0.25);
+    sync();
+    return;
+  }
+  if (result === "blended") {
+    sound.play("place", 0.35, 0, 1.3);
+    const g = $("blend-gauge");
+    g.classList.remove("hit");
+    void g.offsetWidth;
+    g.classList.add("hit");
+    sync();
+    return;
   }
   foodFeedback(result, source);
 }
@@ -1494,6 +1525,7 @@ try {
   window.__zoo = {
     version: GAME_VERSION,
     ready: true,
+    renderInfo: () => ({ ...view.renderer.info.render, geometries: view.renderer.info.memory.geometries, textures: view.renderer.info.memory.textures, programs: view.renderer.info.programs?.length }),
     snapshot: () =>
       JSON.parse(
         JSON.stringify({
@@ -1525,6 +1557,12 @@ try {
           burn: game.burn,
           plates: game.plates,
           crate: meta.live?.crateCount ?? 0,
+          blender: game.blender,
+          blenderFood: game.blenderFood,
+          fruits: game.fruits,
+          gauge: game.gauge,
+          zone: game.blendZone,
+          shelf: game.shelfFruits,
           orders: game.orders,
           upgrades: game.upgrades,
           animalCounts: game.animalCounts,

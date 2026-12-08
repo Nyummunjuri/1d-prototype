@@ -133,6 +133,17 @@ Object.assign(shapes, {
   "raw-carrot": '<path d="M20 14 46 52 28 20Z" fill="#ff8a2a"/><path d="M20 14l-4-10m4 10 6-9m-6 9-9-3" stroke="#5fbf45" stroke-width="4" stroke-linecap="round"/>',
   carrot: '<path d="M18 36h28l-4 20H22Z" fill="#7fc8f8"/><path d="M24 36V12m8 24V8m8 28V12" stroke="#ff8a2a" stroke-width="6" stroke-linecap="round"/>',
 });
+// 2.10.3 · fruit shelf, smoothies and recipe hints (clay webp; vector fallbacks)
+Object.assign(shapes, {
+  banana: '<path d="M18 14q-6 26 18 38 10 4 14-2-18-6-24-36Z" fill="#ffd84a"/>',
+  apple: '<circle cx="32" cy="36" r="18" fill="#ff5a5f"/><path d="M32 18v-6" stroke="#8a5a2a" stroke-width="3"/>',
+  orange: '<circle cx="32" cy="34" r="18" fill="#ffa12e"/><circle cx="32" cy="16" r="3" fill="#6aa53a"/>',
+  "smoothie-banana": '<path d="M20 22h24l-3 32H23Z" fill="#ffd84a"/><path d="M36 22l6-14" stroke="#8fd4ff" stroke-width="3"/>',
+  "smoothie-apple": '<path d="M20 22h24l-3 32H23Z" fill="#ff6b6f"/><path d="M36 22l6-14" stroke="#8fd4ff" stroke-width="3"/>',
+  "smoothie-orange": '<path d="M20 22h24l-3 32H23Z" fill="#ffa12e"/><path d="M36 22l6-14" stroke="#8fd4ff" stroke-width="3"/>',
+  blender: '<rect x="18" y="44" width="28" height="12" rx="4" fill="#3fb98a"/><path d="M22 16h20l-3 28H25Z" fill="#cfefff"/><rect x="20" y="12" width="24" height="6" rx="3" fill="#2a77c4"/>',
+  board: '<rect x="10" y="30" width="44" height="18" rx="5" fill="#e6b97c"/><path d="M16 36h22" stroke="#dfe8ee" stroke-width="4" stroke-linecap="round"/>',
+});
 // 2.10.1 · Food trays upgrade (clay webp; vector fallback)
 Object.assign(shapes, {
   trays: '<rect x="12" y="34" width="44" height="14" rx="5" fill="#3f93cf"/><rect x="8" y="22" width="44" height="14" rx="5" fill="#6cbcec"/><ellipse cx="32" cy="24" rx="11" ry="6" fill="#c5683a"/>',

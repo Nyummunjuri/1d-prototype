@@ -23,11 +23,11 @@ export const BALANCE = Object.freeze({
     night: { name: "Night zoo", symbol: "🏮", detail: "Lantern night · shows pay ×2 · giant chest", show: 2 },
   },
   // New dishes arrive one per day in the first week.
-  menuDay: { chicken: 2, smoothie: 3, corn: 4, carrot: 5 },
+  menuDay: { chicken: 2, "smoothie-apple": 2, "smoothie-orange": 3, smoothie: 3, corn: 4, carrot: 5 }, // 2.10.3: banana smoothie from Mon, apple Tue, orange + mixed Wed
   diets: [
     ["steak", "chicken"],
     ["hay"],
-    ["leaves", "smoothie", "carrot"],
+    ["leaves", "smoothie-banana", "smoothie-apple", "smoothie-orange", "smoothie", "carrot"],
     ["vegetables", "smoothie"],
     ["salad"],
     ["fish", "chicken", "smoothie", "corn"],
@@ -36,6 +36,12 @@ export const BALANCE = Object.freeze({
   // 2.9 · week-one verbs
   flipSeconds: 4.5, // corn waits this long for a flip before it burns
   chopTaps: 5, // taps on the board to chop carrots
+  // 2.10.3 · every prep-board dish is tapped by hand (the Prep board upgrade takes one tap off per level, min 2)
+  prepTaps: { leaves: 4, fillet: 4, vegetables: 5, salad: 5, carrot: 5 },
+  // 2.10.3 · blender: tap fruit in, a needle sweeps the gauge, tap the blender inside the zone (miss = keep trying)
+  fruits: { banana: 1, apple: 2, orange: 3 }, // day each fruit joins the shelf
+  blendSweep: 0.9, // gauge widths per second
+  blendZones: { "smoothie-banana": [0.12, 0.32], "smoothie-apple": [0.42, 0.6], "smoothie-orange": [0.68, 0.86], smoothie: [0.46, 0.58] },
   combo: { day: 6, chance: 0.45, patience: 1.6 }, // Saturday: two dishes in one order
   cookies: { day: 7, perDay: 3, coins: 10 }, // Sunday: a treat makes an idle animal show off
   travelSeconds: 0.6,
@@ -45,6 +51,9 @@ export const BALANCE = Object.freeze({
     steak: 1.7,
     chicken: 2.4,
     smoothie: 1.8,
+    "smoothie-banana": 1.8,
+    "smoothie-apple": 1.8,
+    "smoothie-orange": 1.8,
     fillet: 1.3,
     fish: 1.9,
     leaves: 1.25,
@@ -57,7 +66,10 @@ export const BALANCE = Object.freeze({
   foodPrices: {
     steak: 12,
     chicken: 13,
-    smoothie: 11,
+    smoothie: 14, // mixed fruit: three fruits
+    "smoothie-banana": 9,
+    "smoothie-apple": 10,
+    "smoothie-orange": 10,
     fish: 14,
     fillet: 0,
     leaves: 8,
@@ -306,7 +318,7 @@ export const BALANCE = Object.freeze({
       targets: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 100],
       factors: [1.3, 1.12, 0.9, 0.78, 0.66],
       perOrder: 2.2,
-      paws: { hay: 1, leaves: 1, vegetables: 1, salad: 2, steak: 2, fish: 3, chicken: 3, smoothie: 3 },
+      paws: { hay: 1, leaves: 1, vegetables: 1, salad: 2, steak: 2, fish: 3, chicken: 3, smoothie: 4, "smoothie-banana": 2, "smoothie-apple": 2, "smoothie-orange": 2 },
       showBonus: 1,
       // place 1, 2, 3 for each round; the last round is the big one
       rewards: (round) =>

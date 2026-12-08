@@ -1242,3 +1242,42 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 #cookie-jar.empty{filter:grayscale(1);opacity:.6}
 
 .world-button[hidden]{display:none}
+
+/* 2.10.3 · Keeper bar: rewards sit on the bar with no panel; only ready and collected show a state */
+.keeper-prize,.keeper-milestone.grand .keeper-prize{background:none;border-color:transparent;box-shadow:none}
+.keeper-milestone.ready .keeper-prize{background:radial-gradient(circle,#fff6c8 0,#ffe27a88 45%,#ffe27a00 72%);box-shadow:none}
+.keeper-milestone.claimed .keeper-prize{background:none;box-shadow:none}
+.keeper-milestone.claimed .keeper-prize>:not(i){opacity:.5}
+.keeper-days{gap:6px;grid-template-columns:repeat(7,minmax(40px,1fr));padding:6px 2px 8px}
+.keeper-day{min-width:40px}
+
+/* 2.10.3 · day progress moved into the timer pill; the bottom bar is gone (the fruit shelf uses that space) */
+.day-progress{display:none!important}
+#timer-pill{position:relative;overflow:hidden}
+.timer-track{position:absolute;left:16%;right:16%;bottom:1cqw;height:1.2cqw;border-radius:1cqw;background:#0d4f7a2e;overflow:hidden;pointer-events:none}
+.timer-track>i{display:block;width:100%;height:100%;border-radius:1cqw;background:#49cf65;transform-origin:left center;transform:scaleX(0)}
+#timer-pill.urgent b{color:#ff7a1a}
+#timer-pill.urgent .timer-track>i{background:#ff9a3c}
+
+/* 2.10.3 · fruit shelf: a wooden plank under the counter, one tap = the fruit flies into the blender */
+.fruit-shelf{position:absolute;left:31%;right:17%;bottom:2.2%;height:12cqw;display:flex;align-items:flex-end;justify-content:center;gap:3cqw;padding:0 3cqw 1.2cqw;border-radius:3cqw;background:linear-gradient(#f2c88a,#d79f5c);box-shadow:inset 0 -1.2cqw 0 #b97d3e,0 1cqw 2cqw #0002;pointer-events:auto;z-index:4}
+.fruit-shelf[hidden]{display:none}
+.fruit-shelf button{width:13cqw;height:13cqw;margin-bottom:.6cqw;padding:0;border:0;background:none;transition:transform .12s}
+.fruit-shelf button[hidden]{display:none}
+.fruit-shelf button svg{width:100%;height:100%;filter:drop-shadow(0 .8cqw .6cqw #6a3d1455)}
+.fruit-shelf button:active{transform:scale(.88)}
+.fruit-shelf button.in-jug{opacity:.45}
+/* blender gauge: the needle sweeps; stop it in the green zone */
+.blend-gauge{position:absolute;width:34cqw;height:5.4cqw;transform:translate(-50%,-50%);border-radius:3cqw;background:#ffffffe8;border:.6cqw solid #fff;box-shadow:0 .8cqw 1.6cqw #1a3d5a40,inset 0 0 0 .5cqw #cfe6f3;z-index:6;pointer-events:none}
+.blend-gauge[hidden]{display:none}
+.blend-gauge .zone{position:absolute;top:.8cqw;bottom:.8cqw;border-radius:2cqw;background:linear-gradient(#7ee37a,#45c34a);box-shadow:0 0 0 .4cqw #45c34a33}
+.blend-gauge .needle{position:absolute;top:-1.4cqw;bottom:-1.4cqw;width:1.4cqw;margin-left:-.7cqw;border-radius:1cqw;background:#ff7a1a;box-shadow:0 0 0 .4cqw #fff}
+.blend-gauge .jug{position:absolute;left:50%;top:-7.4cqw;transform:translateX(-50%);display:flex;gap:.6cqw}
+.blend-gauge .jug svg{width:6cqw;height:6cqw}
+.blend-gauge.hit{animation:gauge-hit .35s ease-out}
+@keyframes gauge-hit{50%{transform:translate(-50%,-50%) scale(1.12)}}
+
+/* 2.10.3 · recipe hint row under the dish in an order bubble */
+.order .bubble .recipe{position:absolute;left:50%;bottom:-2.4cqw;transform:translateX(-50%);display:flex;gap:.2cqw;padding:.3cqw .9cqw;border-radius:3cqw;background:#ffffffee;box-shadow:0 .4cqw .8cqw #1a3d5a30;white-space:nowrap}
+.order .bubble .recipe svg{width:4.6cqw;height:4.6cqw;filter:none}
+.order.neighbor .bubble .recipe{display:none}
