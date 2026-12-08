@@ -32,6 +32,7 @@ import {
   tintObject,
   disposeGeometry,
   createFoodSlot,
+  createSharedModelFactory,
 } from "./render-utils.js";
 
 // Camera offset at the top of the day-start tour (added to the play camera).
@@ -543,6 +544,7 @@ function reactiveGrass(parent, width) {
   // One draw for all fifteen blades; only upload matrices during a show.
   const grass = new THREE.InstancedMesh(grassGeometry, mat(0xffffff), 15);
   grass.userData.dynamic = true;
+  grass.castShadow = true;
   grass.receiveShadow = true;
   const blade = new THREE.Object3D(),
     rests = [];
@@ -1272,6 +1274,7 @@ function addAnimal(g, type, index, j) {
     j === 0 ? (HABITAT_LAYOUTS[index].feedDock?.z ?? 0.2) : -1.8,
   );
   animal.userData.baseScale = scale * 0.75;
+  animal.userData.groundY = 0.035 - new THREE.Box3().setFromObject(animal).min.y;
   g.add(animal);
   if (type === "lion") {
     const mouth = new THREE.Group();
@@ -1403,12 +1406,7 @@ function addAnimal(g, type, index, j) {
   meal.add(mealFood);
   animal.userData.meal = meal;
   animal.userData.mealFood = mealFood;
-  animal.userData.mealSlot = createFoodSlot(mealFood, (key) => {
-    const f = foodModel(key);
-    batchStatic(f);
-    freezeStatic(f);
-    return f;
-  });
+  animal.userData.mealSlot = createFoodSlot(mealFood, sharedMealFood);
   batchStatic(meal);
   meal.visible = false;
   return animal;
@@ -1521,7 +1519,9 @@ function enclosure(type, index) {
     g.userData.showRock = {
       x: r.x,
       z: r.z,
-      top: Math.max(0.12, b.max.y - 0.04),
+      top: Math.max(0.12, b.max.y),
+      rx: (b.max.x - b.min.x) / 2,
+      rz: (b.max.z - b.min.z) / 2,
       radius: Math.max(
         0.25,
         Math.min(b.max.x - b.min.x, b.max.z - b.min.z) * 0.42,
@@ -1586,6 +1586,13 @@ function enclosure(type, index) {
   g.userData.width = width;
   return g;
 }
+
+const sharedMealFood = createSharedModelFactory((key) => {
+  const food = foodModel(key);
+  batchStatic(food);
+  freezeStatic(food);
+  return food;
+});
 
 export function foodModel(type, raw = false) {
   const g = new THREE.Group();
@@ -1974,7 +1981,7 @@ export async function createScene(canvas) {
   });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; // 2.10.3: VSM blur passes cost too much on phones
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -2022,10 +2029,11 @@ export async function createScene(canvas) {
   sun.shadow.camera.right = 13;
   sun.shadow.camera.top = 12;
   sun.shadow.camera.bottom = -12;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.far = 50;
+  sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.0002;
-  sun.shadow.radius = 4;
-  sun.shadow.blurSamples = 8;
+  sun.shadow.radius = 1.5;
   sun.shadow.intensity = 0.65;
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0x9bcbc9, 0.3);
@@ -3400,6 +3408,8 @@ export async function createScene(canvas) {
           head = animal.userData.head,
           isActive = j === activeIndex,
           side = j % 2 ? -1 : 1;
+        const onShowRock = isActive && showAge >= 0;
+        const rockClearance = animal.userData.baseScale * 0.65;
         showAccessory(head, state.meta?.data.equipped[i]);
         // The giraffe keeps browsing when the tram arrives; it only walks over
         // after the leaves have been tossed onto its feeding pole.
@@ -3465,6 +3475,8 @@ export async function createScene(canvas) {
         dryTarget.z = tz;
         for (const pond of HABITAT_LAYOUTS[i].ponds)
           keepOnDryBank(dryTarget, pond);
+        if (perch && !onShowRock)
+          keepOnDryBank(dryTarget, perch, rockClearance);
         tx = dryTarget.x;
         tz = dryTarget.z;
         tx = THREE.MathUtils.clamp(
@@ -3484,6 +3496,8 @@ export async function createScene(canvas) {
           animal.position.x += (dx / distance) * step;
           animal.position.z += (dz / distance) * step;
         }
+        if (perch && !onShowRock && !animal.userData.perchFrom && !animal.userData.perchExit)
+          keepOnDryBank(animal.position, perch, rockClearance);
         animal.userData.walking = walking;
         animal.userData.gait = (animal.userData.gait || 0) + step * 13;
         const desiredHeading =
@@ -3504,12 +3518,12 @@ export async function createScene(canvas) {
         animal.rotation.z = walking
           ? Math.sin(animal.userData.gait) * 0.018
           : 0;
-        animal.position.y = walking
+        animal.position.y = animal.userData.groundY + (walking
           ? Math.abs(Math.sin(animal.userData.gait)) * 0.025
-          : Math.sin(time * 1.5 + i + j) * 0.012;
+          : (1 + Math.sin(time * 1.5 + i + j)) * 0.006);
         if (perch) {
           // Show leap: from the meal spot onto the ledge, then stand on it while roaring.
-          if (isActive && showAge >= 0) {
+          if (onShowRock) {
             const from = (animal.userData.perchFrom ||= {
                 x: animal.position.x,
                 z: animal.position.z,
@@ -3521,19 +3535,24 @@ export async function createScene(canvas) {
               );
             animal.position.x = THREE.MathUtils.lerp(from.x, perch.x, p);
             animal.position.z = THREE.MathUtils.lerp(from.z, perch.z, p);
-            animal.position.y += Math.sin(p * Math.PI) * 0.5;
-          } else if (isActive) animal.userData.perchFrom = null;
-          const onRock = THREE.MathUtils.clamp(
-            (perch.radius -
-              Math.hypot(
-                animal.position.x - perch.x,
-                animal.position.z - perch.z,
-              )) /
-              0.3,
-            0,
-            1,
-          );
-          animal.position.y += perch.top * onRock;
+            animal.position.y += (perch.top - 0.035) * p + Math.sin(p * Math.PI) * 0.65;
+            animal.userData.perchExit = null;
+          } else {
+            if (animal.userData.perchFrom) {
+              const landing = { x: perch.x + perch.rx + rockClearance + 0.12, z: perch.z + 0.45 };
+              animal.userData.perchExit = { ...landing, age: 0 };
+              animal.userData.perchFrom = null;
+            }
+            const exit = animal.userData.perchExit;
+            if (exit) {
+              exit.age += motionDt;
+              const p = THREE.MathUtils.smoothstep(exit.age / 0.36, 0, 1);
+              animal.position.x = THREE.MathUtils.lerp(perch.x, exit.x, p);
+              animal.position.z = THREE.MathUtils.lerp(perch.z, exit.z, p);
+              animal.position.y += (perch.top - 0.035) * (1 - p) + Math.sin(p * Math.PI) * 0.45;
+              if (p === 1) animal.userData.perchExit = null;
+            }
+          }
         }
         head.position.copy(animal.userData.headRest);
         animal.scale.setScalar(animal.userData.baseScale);

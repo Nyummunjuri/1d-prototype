@@ -486,7 +486,7 @@ function foodFeedback(result, source) {
     }
     if (reason === "burnt") {
       shake($("trash"));
-      notice("Burnt food · drag it to the bin");
+      notice("Burnt food · tap it to clear");
     }
     if (reason === "ingredient") {
       $(source === "grill" ? "raw-steak" : "leaves").classList.add("drag-hint");

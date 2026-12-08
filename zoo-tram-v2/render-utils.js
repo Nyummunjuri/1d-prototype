@@ -199,3 +199,42 @@ export function createFoodSlot(parent, create) {
     },
   };
 }
+
+// Prepared food has independent poses/bite visibility, but identical vertex data.
+// Remap named-part references in userData to the clone (Object3D.clone alone
+// serializes those references and breaks e.g. the raccoon's skewer chunks).
+export function createSharedModelFactory(build) {
+  const templates = new Map();
+  return (key) => {
+    if (!templates.has(key)) {
+      const template = build(key);
+      template.traverse((o) => {
+        if (o.isMesh) o.geometry.userData.shared = true;
+      });
+      templates.set(key, template);
+    }
+    const copies = new Map();
+    function copyTree(source) {
+      const metadata = source.userData;
+      let copy;
+      // Avoid serializing Object3D references embedded in the template metadata.
+      source.userData = {};
+      try { copy = source.clone(false); }
+      finally { source.userData = metadata; }
+      copies.set(source, copy);
+      copy.matrixWorldNeedsUpdate = true;
+      for (const child of source.children) copy.add(copyTree(child));
+      return copy;
+    }
+    function remap(value) {
+      if (value?.isObject3D) return copies.get(value) || value;
+      if (Array.isArray(value)) return value.map(remap);
+      if (value && Object.getPrototypeOf(value) === Object.prototype)
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, remap(v)]));
+      return value;
+    }
+    const root = copyTree(templates.get(key));
+    for (const [source, copy] of copies) copy.userData = remap(source.userData);
+    return root;
+  };
+}

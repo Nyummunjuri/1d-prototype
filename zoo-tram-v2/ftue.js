@@ -627,13 +627,14 @@ export function createFtue({ root, game, meta, sound }) {
   let needSince = {};
   function teachLater(now) {
     if (poopLesson()) return true;
-    // 2.14.5 · the first burnt dish: the hand drags it from the grill into the trash, once
+    // 2.14.5 · the first burnt dish, once
+    // 2.14.11 · a tap, not a drag: one tap on the burnt dish throws it away
     if (!done.trash) {
       if (game.grill === "burnt") {
         needSince.trash ||= now;
         if (now - needSince.trash > 600) {
-          pulse($("trash"));
-          showDrag($("grill"), $("trash"));
+          pulse($("grill"));
+          show($("grill"), 0);
           return true;
         }
       } else if (needSince.trash) {
