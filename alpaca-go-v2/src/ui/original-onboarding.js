@@ -431,10 +431,8 @@ export function createOriginalOnboarding(ctx) {
         : !lessons.trainingStarted
           ? "train"
           : !lessons.planted
-            ? "plant"
-            : !lessons.harvested
-              ? "harvest"
-              : !lessons.trained
+            ? "plant" // 9 Dec: harvesting is no longer a forced step; Home's ripe bubble points to it
+            : !lessons.trained
                 ? "training"
                 : !lessons.raced
                   ? "race"
