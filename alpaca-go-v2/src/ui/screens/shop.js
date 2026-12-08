@@ -1,8 +1,9 @@
+import { renderShop } from '../shop-live.js';
 // ui/screens/shop — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { oe } from "../../platform/bundle-helpers.js";
-import { ae, dn, dt } from "../../audio/engine.js";
-import { Ae, Dt, M, Qt, pe, vn } from "../components.js";
+import { dn } from "../../audio/engine.js";
+import { Ae, vn } from "../components.js";
 var KB, VR, WR;
 export { KB, VR, WR };
 export function initialize() {
@@ -47,82 +48,11 @@ export function initialize() {
                 Ae(n, "Shop", {
                   icon: "nav-shop-2d",
                 }));
-              let o = M("div", "sp-purse");
-              n.append(o);
-              let a = () => {
-                o.innerHTML = `<span><img src="./img/ui/coin.webp">${pe(e.coins)}</span><span><img src="./img/ui/gem.webp">${pe(e.gems)}</span>`;
-              };
-              (a(), (i.onCoins = a));
-              let l = M("div", "sp-big");
-              n.append(l);
-              let c = (f) => {
-                  i.toast(f);
-                },
-                h = (f, p, m, g, v) => {
-                  let x = Qt(M("div", "sp-deal"), v);
-                  return (
-                    x.append(
-                      Dt(f, "sp-art"),
-                      M("div", "sp-nm", p),
-                      M("div", "sp-sub", m),
-                      M("div", "sp-price", g),
-                    ),
-                    x
-                  );
-                };
-              l.append(
-                h(
-                  "bundle-starter",
-                  "Starter Bundle",
-                  "5,000 coins and 3 Rainbow Carrots",
-                  "$0.99",
-                  () => c("Prototype: no real purchases"),
-                ),
-                h(
-                  "bundle-rainbow",
-                  "Rainbow Carrots",
-                  "&times;100",
-                  "$4.99",
-                  () => c("Prototype: no real purchases"),
-                ),
-              );
-              let u = M("div", "sp-small");
-              n.append(u);
-              let d = (f, p, m, g) => {
-                let v = Qt(
-                  M("div", "sp-item"),
-                  () => {
-                    i.pay(m) && (g(), a(), dt.coin(4), ae(8));
-                  },
-                  !1,
-                );
-                return (
-                  v.append(
-                    Dt(f, "sp-art"),
-                    M("div", "sp-nm", p),
-                    M("div", "sp-c", `<img src="./img/ui/coin.webp">${pe(m)}`),
-                  ),
-                  v
-                );
-              };
-              (u.append(
-                d("item-seeds", "Golden Carrots", 800, () => {
-                  ((e.carrots[2] += 2), c("+2 Golden Carrots"));
-                }),
-                d("item-collar", "Star Collar", 1500, () =>
-                  c("Star Collar: not wearable yet"),
-                ),
-                d("item-bell", "Lucky Bell", 1200, () => {
-                  ((e.career.mood = Math.min(100, e.career.mood + 20)),
-                    c("Mood up"));
-                }),
-                d("item-boots", "Snow Boots", 2e3, () => {
-                  ((e.career.sp += 20), c("+20 Skill Pts"));
-                }),
-              ),
-                (this._stall = s));
+              this.cleanup = renderShop(i);
+              this._stall = s;
             },
             leave() {
+              this.cleanup?.();
               (this._stall && (this._stall.visible = !1), (i.onCoins = null));
             },
           },

@@ -1,3 +1,7 @@
+import { foalContributions } from "../../systems/breeding-rank.js";
+import { createBreedBoard } from "../breed-board.js";
+import { studBoard, sireAvailable, useStudTicket } from "../../systems/stud-board.js";
+import { scoutAction } from "../../systems/scout-goals.js";
 import { gradeOf } from "../stat-cell.js";
 import { statCap } from "../../data/balance-v2.js";
 import { foalStars } from "../../data/balance-v2.js";
@@ -237,9 +241,10 @@ export function initialize() {
             T && C(T)
               ? (o[0] = T)
               : C(o[0]) || (o[0] = (Xp(e)?.[0] ?? N[0]).id);
+            studBoard(e);
             let I = a(o[0]);
-            jv(e, I).some((L) => L.id === o[1]) ||
-              (o[1] = Mc(e, I)?.id ?? null);
+            jv(e, I).some((L) => L.id === o[1] && sireAvailable(e,L)) ||
+              (o[1] = Yv.find(L => L.tier === "Mid")?.id ?? null);
           },
           d = () =>
             mp
@@ -273,17 +278,10 @@ export function initialize() {
             let I = M("div", "br-par " + N),
               L = M("div", "br-kin"),
               k = v(T);
-            if ((Ko(T).length && L.append(M("div", "br-spk", h(T))), T.stud)) {
+            if ((!T.stud && Ko(T).length && L.append(M("div", "br-spk", h(T))), T.stud)) {
               let B = M("div", "br-found");
-              (B.append(
-                Dt("coin", "", He),
-                M(
-                  "b",
-                  "",
-                  `Rosa's Stud Board · ${T.tier || "Mid"}<br>${e.breeds || T.tier === "Strong" ? pe(T.price) : "Free this time"}`,
-                ),
-              ),
-                L.append(B));
+              B.innerHTML = `<img src="./img/feature/cut-${T.coat}.webp" style="width:96px;height:96px;object-fit:contain"><div class="bm-tchips"><i class="bm-tier">${T.tier}</i><i class="bm-free">${!e.breeds && T.tier === "Mid" ? "Free" : pe(T.price)}</i></div>`;
+              L.append(B);
             } else
               for (let B of k) {
                 let H = M("div", "br-row");
@@ -294,8 +292,8 @@ export function initialize() {
               (B.append(Dt("tuft"), M("b", "", "Ranch founder")), L.append(B));
             }
             return (
-              I.append(g(T), L, M("i", "br-bra")),
-              C && I.append(Qt(M("div", "br-chg", "Change"), C)),
+              I.append(T.stud ? M("div", "br-tag", `<b>${T.name}</b>`) : g(T), L, M("i", "br-bra")),
+              C && N !== "b" && I.append(Qt(M("div", "br-chg", "Change"), C)),
               n.append(I),
               I.querySelectorAll("b").forEach(p),
               I
@@ -407,7 +405,7 @@ export function initialize() {
                   day: dayKey(new Date(Y.bornAt)),
                 }),
               e.breeds++,
-              e.missions.breed++,
+              e.missions.breed++, scoutAction(e, "breeds"),
               e.herd.push(Y),
               {
                 A: T,
@@ -605,7 +603,7 @@ export function initialize() {
                 y(),
                 b());
               let N = M("div", "br-col");
-              n.append(N);
+              let board;
               let C = M("div", "br-card br-est"),
                 I = STAT_NAMES.map(() => M("b")),
                 L = M("div", "br-vals");
@@ -649,14 +647,14 @@ export function initialize() {
               st && n.append(st);
               let W = () => K3(e, a(o[0]), a(o[1])),
                 Y = () => {
-                  let pt = W();
-                  ((it.innerHTML = pt
+                  let pt = W(), ticket = useStudTicket(e,a(o[1]));
+                  ((it.innerHTML = ticket ? "BREED<small>🎫1</small>" : pt
                     ? `BREED<small><img src="${He}coin.webp">${pe(pt)}</small>`
                     : "BREED<small>Free</small>"),
                     it.off(
                       et
                         ? "Stalls full: a stall frees when a racer retires"
-                        : e.coins < pt
+                        : !sireAvailable(e,a(o[1])) ? "Not today" : !ticket && e.coins < pt
                           ? "Not enough coins"
                           : null,
                     ));
@@ -716,7 +714,9 @@ export function initialize() {
                     ),
                       K.append(Nt));
                   }
+                  board?.(Ut,tt,V3(Ut,tt),foalContributions(Ut,tt),l(Ut,tt),mp.map(id=>({src:`${On}coat-${id}.webp`,name:COAT_CATALOG[id].name})),ot.map(skill=>({src:`${On}${skill.icon}.webp`,name:skill.name,chance:X3(Ut,tt,skill.id)})));
                 };
+              board = createBreedBoard(i, Yv, id => { o[1]=id; Xt(1); });
               (_t(0), _t(1), Xt());
               let rt = 0,
                 St = 0;
@@ -799,7 +799,9 @@ export function initialize() {
                 },
                 Lt = () => {
                   let pt = W();
-                  if (pt && !i.pay(pt)) return;
+                  if (z3(e) === 0 || !sireAvailable(e,a(o[1]))) return;
+                  if (useStudTicket(e,a(o[1]))) e.studTickets--;
+                  else if (pt && !i.pay(pt)) return;
                   let Ut = _(a(o[0]), a(o[1]));
                   ((Ut.stood = () => j.map((tt) => tt.root.position.x)),
                     i.go("born", Ut, {

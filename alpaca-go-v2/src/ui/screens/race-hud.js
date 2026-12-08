@@ -629,6 +629,7 @@ export function initialize() {
       const coinChip = he("div", "x-chip");
       coinChip.append(Xa("coin"), he("div", "", "<b>Prize</b>"));
       coinChip.lastChild.append(x);
+      if(this.rewardAd&&e>0){const ad=he('button','x-double','AD · Prize ×2');ad.onclick=()=>this.rewardAd();coinChip.append(ad);}
       if ((v.append(coinChip), s)) {
         let w = he("div", "x-hat" + (r ? " got" : ""));
         (w.append(

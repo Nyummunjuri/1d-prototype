@@ -1,3 +1,6 @@
+import { mockAd } from "../ui/live-ui.js";
+import { passXP, settleTrainingProgress } from "./live-rewards.js";
+import { scoutAction } from "./scout-goals.js";
 import { COAT_CATALOG } from "../scenes/alpaca/model.js";
 import { n_ } from "../scenes/ranch.js";
 import {
@@ -100,10 +103,14 @@ export function createOriginalSession(ctx, storage, key, loaded) {
       return false;
     }
   }
+  ctx.race.ui.rewardAd = () => {const prize=st.lastRacePrize;if(!prize||prize.doubled||prize.amount<=0)return;mockAd(ctx,'race','Double your race prize?','ui/coin',()=>{prize.doubled=true;st.coins+=prize.amount;ctx.race.ui.result.querySelector('.x-double')?.remove();},()=>st.lastRacePrize===prize&&!prize.doubled);};
   const settled = new WeakSet();
   ctx.race.settleOriginal = (spec, place, amount) => {
     if (settled.has(ctx.race.sim)) return 0;
     settled.add(ctx.race.sim);
+    passXP(st,20);
+    st.lastRacePrize={id:Date.now(),amount,doubled:false};
+    if (place <= 3) { scoutAction(st, "wins"); if (ctx.race.way === "Headline") scoutAction(st, "headline"); }
     spec.after?.(place);
     st.coins += amount;
     st.original.lessons.raced = true;
@@ -126,6 +133,7 @@ export function createOriginalSession(ctx, storage, key, loaded) {
   });
   setInterval(() => {
     if (!active) return;
+    settleTrainingProgress(st);
     guide.observe();
     syncHerd();
     save();

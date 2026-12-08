@@ -1,7 +1,7 @@
-// Embed bridge for the screen-mock panels shown inside the game (view-only).
+// Embed bridge for the panels shown inside the game.
 // The game opens a panel as <iframe src="panel.html?embed=1&..."> and passes real times:
 //   start / end = event or season window (ms), exp / plan = membership expiry and plan days.
-// Messages to the game: {hw:'close'}, {hw:'buy', days}. Claims and Premium say "Coming soon".
+// Claims and confirmed prototype purchases are handled by the parent game's saved state.
 (function () {
   const q = new URLSearchParams(location.search);
   const on = q.get("embed") === "1";
@@ -49,6 +49,8 @@
     if (!b) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (b.matches('[data-action="close"],[data-exit],.mk-x,.rp-close')) { stop(); close(); return; }
+    if (page === "scout-goals.html" && b.matches('[data-action="task"],[data-action="reward"]')) return;
+    if (page === 'ranch-pass.html' || page === 'breeders-card.html') return;
     const soon =
       b.matches('[data-action="task"],[data-action="reward"],[data-claim],[data-all],[data-offer],[data-final]') ||
       (page === "ranch-pass.html" && b.matches("[data-buy]")) ||

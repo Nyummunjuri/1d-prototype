@@ -61,12 +61,12 @@ export function statCellHTML(i, v, cap, o = {}) {
   const need = o.need ?? null, met = need != null && v >= need;
   const cls = ["sc-cell", o.cls || "", o.key ? "key" : "", met ? "met" : "", o.dim ? "dim" : ""].join(" ");
   const g = gradeOf(v, cap);
-  const big = o.mode === "cap" ? `${cap}${o.capTo ? `<em class="cap">→ ${o.capTo}</em>` : ""}` : `${v}${o.plus ? `<em>+${o.plus}</em>` : ""}`;
+  const big = o.range ? o.range.join("–") : o.mode === "cap" ? `${cap}${o.capTo ? `<em class="cap">→ ${o.capTo}</em>` : ""}` : `${v}${o.plus ? `<em>+${o.plus}</em>` : ""}`;
   const label =
     o.mode === "cap" ? `now ${v}` : need != null ? `${met ? "✓ " : ""}need ${need}` : o.noCap ? "" : `/ ${cap}`;
   return `<div class="${cls}" data-stat="${i}"><div class="sc-h"><img src="./img/feature/stat-${STAT_NAMES5[i].toLowerCase()}.webp" draggable="false">${STAT_NAMES5[i]}</div>
-    <div class="sc-v">${o.mode === "cap" ? "" : `<span class="sc-g ${g}">${g}</span>`}${big}</div>
-    <div class="sc-bar"><u style="width:${Math.min(100, (100 * v) / Math.max(1, cap)).toFixed(1)}%"></u>${need != null ? `<s style="left:${Math.min(100, (100 * need) / Math.max(1, cap)).toFixed(1)}%"></s>` : ""}</div>
+    <div class="sc-v">${o.mode === "cap" || o.noGrade ? "" : `<span class="sc-g ${g}">${g}</span>`}${big}</div>
+    <div class="sc-bar">${o.parentSplit ? o.parentSplit.map((p,j) => `<u class="${j ? "f" : "m"}" style="width:${Math.min(100,100*p/Math.max(1,cap)).toFixed(1)}%"></u>`).join("") : `<u style="width:${Math.min(100, (100 * v) / Math.max(1, cap)).toFixed(1)}%"></u>`}${need != null ? `<s style="left:${Math.min(100, (100 * need) / Math.max(1, cap)).toFixed(1)}%"></s>` : ""}</div>
     ${label ? `<span class="sc-l${need != null ? " need" : ""}">${label}</span>` : ""}</div>`;
 }
 export function statRowHTML(st, caps, o = {}) {

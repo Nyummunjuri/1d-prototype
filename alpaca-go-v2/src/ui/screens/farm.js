@@ -1,3 +1,4 @@
+import { scoutAction } from "../../systems/scout-goals.js";
 const v2Dur = (s) =>
   s >= 3600
     ? s % 3600 >= 60
@@ -337,7 +338,7 @@ export function initialize() {
                     D = z(tt),
                     Nt = Math.min(ot.yield, 4),
                     Et = y[gt].count;
-                  ((e.carrots[gt] += ot.yield), e.missions.harvest++);
+                  ((e.carrots[gt] += ot.yield), e.missions.harvest++, scoutAction(e, "harvests"));
                   for (let U = 0; U < Nt; U++)
                     lo(n, ot.icon, D.x + (U - (Nt - 1) / 2) * 34, D.y, Et, {
                       size: 82,

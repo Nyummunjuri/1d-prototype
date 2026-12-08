@@ -1,3 +1,5 @@
+import { openTrainingRing, openOffer, createRushEntry } from "./live-ui.js";
+import { offerState, settleTrainingProgress } from "../systems/live-rewards.js";
 // v2 additions on top of the original screens (7 Dec 2026):
 // home buttons for the Hurdle Hop and the Medal Book, George's challenge,
 // the Medal Book page and the "new medal" pop. Art is placeholder.
@@ -58,17 +60,6 @@ const CSS = `
 .mbk-help{border-radius:3.6vh;border:.5vh dashed #ffffff55;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;text-align:center;font-size:3.4vh}
 .mbk-help div{display:flex;gap:1.4vh}.mbk-help span{display:flex;align-items:center;gap:.4vh;font-size:3.2vh}.mbk-help img{height:4.4vh}
 .mbk-help small{font:600 2.4vh Signika,sans-serif;color:#c7d2f5}
-.v2-ring{position:fixed;inset:0;z-index:78;background:#0a1946b0;display:flex;align-items:center;justify-content:center;font-family:Lilita,sans-serif}
-.v2-ring .cd{width:min(80vw,120vh);padding:3vh 4vh;border-radius:5vh;background:linear-gradient(#fff,#fbf6ec);box-shadow:0 2vh 5vh #0a194680;text-align:center;color:#4a2f1a}
-.v2-ring h2{margin:0;font-weight:400;font-size:6.4vh;color:#2d3f7a}
-.v2-ring p{margin:1vh 0;font:600 3.6vh/1.3 Signika,sans-serif;color:#8e7a62}
-.v2-ring .slots{display:flex;justify-content:center;gap:3vh;margin:2vh 0}
-.v2-ring .slots div{width:26vh;padding:2vh;border-radius:3vh;background:#fff;box-shadow:inset 0 0 0 .5vh #e7e3da;font-size:3.6vh;color:#2d3f7a}
-.v2-ring .slots div.new{background:linear-gradient(#fff8d8,#ffeaa3);box-shadow:inset 0 0 0 .7vh #f5a51c}
-.v2-ring .slots img{display:block;width:12vh;height:12vh;margin:0 auto 1vh;border-radius:50%;background:#eef4ff}
-.v2-ring button{margin-top:1vh;padding:2vh 7vh;border:0;border-radius:6vh;font:5.6vh Lilita,sans-serif;color:#fff;background:linear-gradient(#7fd35a,#3fa91e);box-shadow:0 1vh #2c7d14}
-.v2-ring button img{height:5vh;vertical-align:-1vh;margin-right:1vh}
-.v2-ring small{display:block;margin-top:1.6vh;font:600 2.8vh Signika,sans-serif;color:#a99c88}
 .v2-pair{position:fixed;left:50%;top:14vh;transform:translate(-50%);z-index:79;display:flex;align-items:center;gap:2vh;padding:1.4vh 3vh 1.4vh 1.4vh;border-radius:6vh;background:linear-gradient(#fff,#ffe6f3);box-shadow:0 1vh 3vh #0a194666,inset 0 0 0 .6vh #ff9cc4;font-family:Lilita,sans-serif;animation:v2pin .5s cubic-bezier(.2,1.4,.4,1) both}
 .v2-pair .hd{position:relative;display:flex;align-items:center}
 .v2-pair .hd img{width:11vh;height:11vh;border-radius:50%;background:#fff;box-shadow:0 0 0 .5vh #fff}
@@ -90,25 +81,7 @@ const medalArt = (i, p) => `./img/medals/${(Px[i]?.name || "").toLowerCase().rep
 
 // FTUE v2 beat 10: Training Ring upgrade, 2nd slot for the Mud Run prize
 export function openRingUpgrade(ctx, done) {
-  const st = ctx.st;
-  const racers = st.herd.filter((a) => !a.retired);
-  const root = el("div", "v2-ring");
-  const head = (a) => `<img src="${faceOf(a)}">`;
-  const ok = (st.coins || 0) >= TRAIN_SLOT2_COST;
-  root.innerHTML = `<div class="cd"><h2>Training Ring Lv 2</h2><p>A 2nd training slot: two racers train at the same time.</p>
-    <div class="slots"><div>${racers[0] ? head(racers[0]) : ""}Slot 1</div><div class="new">${racers[1] ? head(racers[1]) : ""}Slot 2 · NEW</div></div>
-    <button${ok ? "" : " disabled"}><img src="./img/ui/coin.webp">${TRAIN_SLOT2_COST.toLocaleString("en-US")}</button>
-    <small>You have ${(st.coins || 0).toLocaleString("en-US")} coins. What is left goes toward a Strong sire (6,000+).</small></div>`;
-  root.querySelector("button").onclick = () => {
-    if ((st.coins || 0) < TRAIN_SLOT2_COST) return;
-    st.coins -= TRAIN_SLOT2_COST;
-    st.trainSlots = 2;
-    try { ctx.original?.save(true); } catch {}
-    try { ctx.home?.addCoins?.(0); } catch {}
-    root.remove();
-    showDialogue([{ who: "rosa", face: "smile", text: "Two slots! Now train <b>Starry</b> and <b>Pip</b> together." }], () => done?.());
-  };
-  document.body.append(root);
+ return openTrainingRing(ctx,upgraded=>{if(upgraded)showDialogue([{who:'rosa',face:'smile',text:'Two slots! Now train <b>Starry</b> and <b>Pip</b> together.'}],()=>done?.());else done?.();});
 }
 
 export function openMedalBook(ctx) {
@@ -159,17 +132,21 @@ export function startV2Ui(ctx) {
   const widgets = startHomeWidgets(ctx, { openMedalBook, medalCount });
   // Only touch the DOM when a value changes (this runs twice a second).
   const setText = (n, t) => { if (n && n.textContent !== t) n.textContent = t; };
+  const rushEntry=createRushEntry(ctx);
   let busy = false;
   setInterval(() => {
     const o = st.original || {};
     const route = ctx.originalRoute;
-    const quiet = !document.querySelector(".dlg8, .ru, .hop, .mbk, .qte, .v2-ring, .hw-panel, #shield.on") && !ctx.hopLive;
+    const quiet = !document.querySelector(".dlg8, .ru, .hop, .mbk, .qte, .v2-ring, .hw-panel, .dg-layer, #shield.on") && !ctx.hopLive;
     // The Headline screen keeps the race stage in "prep" as its preview, so judge by route too.
     const raceOff = route !== "race" && (route === "headline" || !["run", "result", "prep"].includes(ctx.race?.state));
     const ready = o.ftueGift && o.v2Intro;
     dock.classList.toggle("on", !!ready && quiet && raceOff && (route === "home" || route === "headline"));
     // After the FTUE the Home widgets take over the Medal Book button and the old Missions clipboard.
     const after = !!o.ftueDone;
+    settleTrainingProgress(st);
+    rushEntry(after && quiet && raceOff && route==='home');
+    if(after&&quiet&&raceOff&&route==='home'){const offers=offerState(st);if(!offers.starterShown&&!offers.starterBought){offers.starterShown=true;ctx.original?.save(true);openOffer(ctx,'starter');}}
     widgets.update(after && quiet && raceOff && route === "home");
     const medShow = after && route === "home" ? "none" : "";
     if (medB.style.display !== medShow) medB.style.display = medShow;
@@ -253,7 +230,7 @@ export function startV2Ui(ctx) {
         [
           { who: "rosa", face: "smile", text: "Triple training! <b>Coach Whistles</b> make every session count." },
           { who: "rosa", face: "open", text: "Next goal: the <b>Debut</b>. Train <b>Starry</b> and <b>Pip</b>, then race in <b>Career</b>!" },
-          { who: "rosa", face: "smile", text: "The whole ranch is yours now: <b>orders</b>, <b>missions</b> and more." },
+          { who: "rosa", face: "smile", text: "The whole ranch is yours now: <b>orders</b>, <b>Scout Goals</b> and more." },
         ],
         () => showRaceUnlock("career", { go: (r) => ctx.go(r), done: () => (busy = false) }),
       );

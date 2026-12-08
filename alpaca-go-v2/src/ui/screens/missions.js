@@ -27,6 +27,7 @@ export function initialize() {
           screens: {},
           pops: {
             missions() {
+              if (t.original) { i.openScout?.(); return; }
               i.popup((n) => {
                 n.append(M("div", "fx-pophead", "Missions"));
                 let s = M("div", "ex-list");

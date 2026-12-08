@@ -44,17 +44,11 @@
 <aside class="mk-note"><b>Selected C · Reward Moment</b><p>Clover, chest and gems mirror together to face the task board. The Clover and chest sizes match the original C proposal. A compact ranch title strip leaves room for the scene; the bold timer has its own pill beneath it. Big Chest now uses the same padded cream card as the other milestones.</p><p>Images sit inside reward-card content boxes. The large scene actors deliberately extend behind the opaque reward deck, as in the original C composition. Reward-card contents stay padded and contained. Lilita is reserved for headings, selected numbers and actions; Signika carries goals, thresholds, descriptions and status.</p><p>The right frame is a blue notebook with bottom day tabs. The existing task cards keep their sizes, typography and internal layout; only the group moves upward to make room for the tabs.</p><p>The selected green clover represents Scout points in the total and all five task cards.</p><p>Day 1/2 are review fixtures. Future tabs allow preview, not claims. Earlier-day tasks can be caught up. Milestone claims do not consume points and apply once. X returns to Home. The week timer is illustrative. No live game or purchase integration.</p><p><a href="12-scout-goals-notes.md">Current notebook review and verification</a> · <a href="12-scout-goals-reference-choices.html#C%20%C2%B7%20Reward%20Moment">Original A/B/C alternatives</a> · <a href="ART-STYLE.md">Art style</a></p></aside>
 <script>if(!location.hash)history.replaceState(null,"","#"+encodeURIComponent("C · Reward Moment"));</script>
 <script src="kit/mock.js"></script>
-<script>
+<script type="module">
+import { SCOUT_RATES as rates, SCOUT_TASKS as tasks, SCOUT_REWARDS as rewards } from "../src/systems/scout-goals.js";
 (() => {
 'use strict';
 const stage=document.getElementById('ui'),bar=document.querySelector('.mk-states'),notice=document.querySelector('.sx-toast');
-const rates=[0,20,30,30,40,40,50,50];
-const tasks={
-1:[['login','Log in 1 day','logins',1,'ui/nav-home'],['feed','Feed 5 carrots','feeds',5,'feature/tub'],['train','Train 3 times','trains',3,'feature/btn-training'],['race','Win 1 race','wins',1,'ui/nav-race'],['shear','Shear 1 alpaca','shears',1,'feature/sack']],
-2:[['login','Log in 2 days','logins',2,'ui/nav-home'],['train','Train 10 times','trains',10,'feature/btn-training'],['headline','Headline top 3 ×2','headline',2,'feature/club-cup'],['orders','Deliver 2 wool orders','orders',2,'feature/wool-cream'],['care','Care 10 times','care',10,'feature/heart']],
-3:[['login','Log in 3 days','logins',3,'ui/nav-home'],['race','Win 4 races','wins',4,'ui/nav-race'],['train','Train 18 times','trains',18,'feature/btn-training'],['spend','Spend 20 gems','spentGems',20,'ui/gem'],['harvest','Harvest 20 plots','harvests',20,'feature/carrot-1']]};
-for(let d=4;d<=7;d++)tasks[d]=[['login','Log in '+d+' days','logins',d,'ui/nav-home'],...Array.from({length:4},(_,i)=>['hidden'+i,'Revealed on Day '+d,null,0,null])];
-const rewards=[{at:100,title:'20 gems',art:'ui/gem',gems:20},{at:250,title:'1,500 coins',art:'ui/coin',coins:1500},{at:500,title:'Stud ticket',detail:'Strong-sire',illustration:'illustration_strong_sire_ticket'},{at:800,title:'Accessory',art:'gear/wizard'},{at:1050,title:'Big chest',detail:'50 gems + rare accessory',illustration:'illustration_scout_big_chest',gems:50}];
 const names=['C · Reward Moment'];
 let view=bar.querySelector('[data-s].on')?.dataset.s||names[0],today=2,day=2,open=true,counters={},taken=new Set(),rewardTaken=new Set(),gems=40,coins=2150,timer;
 const image=(path,cls='',alt='')=>'<img src="../img/'+path+'.webp" class="'+cls+'" alt="'+alt+'" draggable="false">';
@@ -62,7 +56,8 @@ const scoutPointIcon=()=>'<img src="art/scout-points-clover-v1.webp" data-art-id
 const num=n=>n.toLocaleString('en-US');
 const key=t=>day+':'+t[0];
 const points=()=>[...taken].reduce((n,k)=>n+rates[Number(k.split(':')[0])],0);
-const ready=(d,t)=>d<=today&&t[2]&&(counters[t[2]]||0)>=t[3]&&!taken.has(d+':'+t[0]);
+const weekOpen=()=>!EMBED.on||Date.now()<Number(new URLSearchParams(location.search).get('end'));
+const ready=(d,t)=>weekOpen()&&d<=today&&t[2]&&(counters[t[2]]||0)>=t[3]&&!taken.has(d+':'+t[0]);
 const active=()=>stage.querySelector('[data-state="'+view+'"]');
 const badge=()=>'<span class="sx-badge">'+scoutPointIcon()+'<strong>'+num(points())+'</strong><span>Scout points</span></span>';
 const time=()=>'<span class="sx-time" aria-label="Time remaining">'+image('feature/tr-clock')+EMBED.left('end')+'</span>';
@@ -86,12 +81,13 @@ const sceneArt={
 };
 function sceneImage(key,cls){const [id,file,alt]=sceneArt[key];return '<img class="'+cls+'" src="art/'+file+'" data-art-id="'+id+'" alt="'+alt+'" draggable="false">';}
 function rewardCard(r,grand=false){
- const claimed=rewardTaken.has(r.at),can=points()>=r.at&&!claimed;
+ const claimed=rewardTaken.has(r.at),can=weekOpen()&&points()>=r.at&&!claimed;
  const label=r.at===100?'20':r.at===250?'1,500':r.at===500?'Stud ticket':r.at===800?'Accessory':'Big Chest';
  const name='<strong class="'+(r.at>250?'sg-item-name':'')+'">'+label+'</strong>';
  return '<article class="sg-card '+(grand?'sg-grand ':'')+(claimed?'sg-collected':can?'sg-ready':'')+'" data-reward="'+r.at+'" aria-label="'+num(r.at)+' points: '+r.title+(r.detail?', '+r.detail:'')+(claimed?', collected':can?', ready to claim':', locked')+'" title="'+r.title+(r.detail?' · '+r.detail:'')+'"><div class="sg-card-visual">'+prizeVisual(r)+'</div>'+(grand?'<div>'+name+'<p>50 gems + rare accessory</p></div>':name)+'<span class="sg-threshold">'+(claimed?image('feature/check'):'')+num(r.at)+' pts</span></article>';
 }
 function claimAction(){
+ if(!weekOpen())return '<div class="sg-claim sg-claim-status">Event ended</div>';
  const available=rewards.find(r=>points()>=r.at&&!rewardTaken.has(r.at));
  if(available)return '<button class="sg-claim mk-mini green" data-action="reward" data-reward="'+available.at+'" aria-label="Claim '+available.title+'">'+(available.art?image(available.art):'')+'Claim '+available.title+'</button>';
  const last=[...rewards].reverse().find(r=>rewardTaken.has(r.at));
@@ -110,9 +106,19 @@ function render(){stage.querySelectorAll('[data-state]').forEach(v=>{v.innerHTML
 bar.addEventListener('click',e=>{const layout=e.target.closest('[data-s]');if(layout){view=layout.dataset.s;open=true;render();}});
 for(const d of [1,2]){const b=document.createElement('button');b.className='sx-sample';b.dataset.sample=d;b.textContent='Day '+d;b.addEventListener('click',()=>{reset(d);render();});bar.appendChild(b);}
 bar.querySelectorAll('a[data-s],.mk-notebtn').forEach(a=>{a.tabIndex=0;a.setAttribute('role','button');a.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();a.click();}});});
-stage.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const a=b.dataset.action;if(a==='close'||a==='open'){open=a==='open';render();active().querySelector('button')?.focus();}if(a==='day'){day=Number(b.dataset.day);render();active().querySelector('[data-day="'+day+'"]').focus();}if(a==='task'){const t=tasks[day].find(t=>t[0]===b.dataset.task);if(!t||!ready(day,t))return;taken.add(key(t));render();toast('+'+rates[day]+' Scout points!');}if(a==='reward'){const r=rewards.find(r=>r.at===Number(b.dataset.reward));if(!r||points()<r.at||rewardTaken.has(r.at))return;rewardTaken.add(r.at);coins+=r.coins||0;gems+=r.gems||0;render();toast(r.title+' collected!');}});
+stage.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;const a=b.dataset.action;if(a==='close'||a==='open'){open=a==='open';render();active().querySelector('button')?.focus();}if(a==='day'){day=Number(b.dataset.day);render();active().querySelector('[data-day="'+day+'"]').focus();}if(EMBED.on && (a==='task'||a==='reward')){EMBED.post({hw:'scout',action:a,day,id:b.dataset.task,at:Number(b.dataset.reward)});return;}if(a==='task'){const t=tasks[day].find(t=>t[0]===b.dataset.task);if(!t||!ready(day,t))return;taken.add(key(t));render();toast('+'+rates[day]+' Scout points!');}if(a==='reward'){const r=rewards.find(r=>r.at===Number(b.dataset.reward));if(!r||points()<r.at||rewardTaken.has(r.at))return;rewardTaken.add(r.at);coins+=r.coins||0;gems+=r.gems||0;render();toast(r.title+' collected!');}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const note=document.querySelector('.mk-note.show');if(note){note.classList.remove('show');return;}if(open){open=false;render();active().querySelector('button')?.focus();}}if(e.target.matches('[role="tab"]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();day=e.key==='Home'?1:e.key==='End'?7:Math.max(1,Math.min(7,day+(e.key==='ArrowRight'?1:-1)));render();active().querySelector('[data-day="'+day+'"]').focus();}});
-reset(EMBED.scoutDay());render();
+if (EMBED.on) {
+  today=day=EMBED.scoutDay(); counters={}; taken=new Set(); rewardTaken=new Set();
+  addEventListener('message', e => {
+    if (e.source!==parent || e.origin!==location.origin || e.data?.hw!=='scout-state' || !e.data.progress) return;
+    const s=e.data.progress;today=EMBED.scoutDay(); counters=s.counters; taken=new Set(s.taken); rewardTaken=new Set(s.rewardTaken); coins=e.data.coins;gems=e.data.gems;
+    render(); if(e.data.claimed) toast('Reward collected!');
+  });
+  EMBED.post({hw:'scout'});
+  setInterval(()=>EMBED.post({hw:'scout'}),10000);
+} else reset(EMBED.scoutDay());
+render();
 })();
 </script>
 </body></html>

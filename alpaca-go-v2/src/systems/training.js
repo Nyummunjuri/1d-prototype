@@ -1,4 +1,7 @@
+import { settleTrainingProgress } from "./live-rewards.js";
+import { scoutAction } from "./scout-goals.js";
 import { motherOf, pairMate, statCap, takeWhistle } from "../data/balance-v2.js";
+export const motherTrainingMultiplier = (state, alpaca) => motherOf(state, alpaca) ? 1.1 : 1;
 // These functions retain v1's costs, rounding, timestamps and one-time payout.
 export function trainingGains(
   drill,
@@ -27,6 +30,8 @@ export function startTraining(
   energyCost,
   use = null,
 ) {
+  settleTrainingProgress(state,now);
+  scoutAction(state, 'trains');
   const energy = Math.round(career.energy * 100) - energyCost;
   career.energy = energy / 100;
   // v2: a Coach Whistle from the Hurdle Hop triples a session.
@@ -44,16 +49,18 @@ export function startTraining(
   // v2 slot 2: the other racer trains the same drill; with its mother as partner it gets +10%.
   const main = (state.herd || []).find((a) => a.id === alpacaId);
   const mainMom = motherOf(state, main);
-  if (mainMom) Object.assign(state.training, { k: state.training.k * 1.1, mom: mainMom.id, momKid: alpacaId });
+  if (mainMom) Object.assign(state.training, { k: state.training.k * motherTrainingMultiplier(state, main), mom: mainMom.id, momKid: alpacaId });
   const mate = pairMate(state, alpacaId);
   if (mate) {
     const mom = motherOf(state, mate);
     state.training.who2 = mate.id;
     const whistle2 = !use ? whistle : use.mate ? takeWhistle(state) : 1;
-    state.training.k2 = multiplier * whistle2 * (mom ? 1.1 : 1);
+    state.training.k2 = multiplier * whistle2 * motherTrainingMultiplier(state, mate);
     if (whistle2 > 1) state.training.whistle = true;
     if (mom) Object.assign(state.training, { mom: mom.id, momKid: mate.id });
   }
+  const third = (state.trainSlots||1)>=3 && (state.herd||[]).find(a=>!a.retired&&a.career&&a.id!==alpacaId&&a.id!==mate?.id);
+  if(third){state.training.who3=third.id;state.training.k3=multiplier*motherTrainingMultiplier(state,third);}
   return energy;
 }
 
@@ -64,6 +71,7 @@ export function completeTraining(
   gains,
   displayedStats,
 ) {
+  settleTrainingProgress(state);
   if (training.paid) return false;
   training.paid = true;
   training.before = displayedStats;
@@ -85,6 +93,7 @@ export function completeTraining(
     }
     training.paid2 = true;
   }
+  if(training.who3&&!training.paid3){const third=state.herd.find(a=>a.id===training.who3);if(third){training.gains3=gains.map(g=>Math.round(g*training.k3/training.k));training.gains3.forEach((g,j)=>third.st[j]=Math.min(Math.max(third.st[j],statCap(third,j)),third.st[j]+g));}training.paid3=true;}
   state.missions.train++;
   return true;
 }

@@ -1,3 +1,4 @@
+import { memberHeadline } from "./live-rewards.js";
 // systems/headline-cup — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { oe } from "../platform/bundle-helpers.js";
@@ -25,6 +26,7 @@ function XM(i) {
         left: ez,
         prized: !1,
       }),
+    memberHeadline(i,i.headline),
     i.headline
   );
 }

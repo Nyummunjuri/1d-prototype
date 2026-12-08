@@ -1,3 +1,4 @@
+import { scoutAction } from "../../systems/scout-goals.js";
 // ui/screens/care — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { oe } from "../../platform/bundle-helpers.js";
@@ -554,7 +555,7 @@ export function initialize() {
                   m: el(m),
                   low: r0(m),
                 };
-                (EM(m)[st.id]++,
+                (EM(m)[st.id]++, scoutAction(e, 'care'),
                   st.carrot != null && e.carrots[st.carrot]--,
                   (m.bond = (m.bond ?? 0) + st.hearts),
                   (m.mood = Math.min(100, (m.mood ?? 70) + st.mood)),

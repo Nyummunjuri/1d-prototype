@@ -1,3 +1,4 @@
+import { hopHold } from "../systems/live-rewards.js";
 // Hurdle Hop (v2, 7 Dec 2026): the Alpaca Breeders' Association's practice race.
 // Lobby, tickets and rewards live here; the run itself is the standalone
 // Hurdle Hop track (lane switch, jump, duck) from src/hop/hurdle-hop-race.js.
@@ -223,7 +224,7 @@ export function openHurdleHop(ctx) {
       <div class="hop-who"></div>
       <div class="hop-how"><span>▲▼ change lane</span><span>JUMP hurdles and holes</span><span>DUCK under bars</span><span>Blue pads = boost</span></div>
       <div class="hop-row">
-        <span class="hop-chip${hop.tickets ? "" : " bad"}">Hop Tickets <b>${hop.tickets} / ${HOP.ticketHold}</b></span>
+        <span class="hop-chip${hop.tickets ? "" : " bad"}">Hop Tickets <b>${hop.tickets} / ${hopHold(st)}</b></span>
         <span class="hop-chip${(st.carrots[0] || 0) >= HOP.carrots ? "" : " bad"}">Entry <b>1 ticket + ${HOP.carrots} carrots</b> (you have ${st.carrots[0] || 0})</span>
         <span class="hop-chip">Rewards <b>Coach Whistles 3 / 2 / 1</b> · 1st: <b>Golden Horseshoe</b></span>
       </div>
@@ -433,8 +434,8 @@ export function createHopScreen(i) {
             {
               tickets: {
                 art: HOP_TICKET,
-                label: `Tickets ${hop.tickets} / ${HOP.ticketHold}`,
-                sub: hop.tickets >= HOP.ticketHold ? "Full" : ((m) => "+1 in " + (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m")(Math.max(1, Math.ceil(msLeft / 6e4))),
+                label: `Tickets ${hop.tickets} / ${hopHold(e)}`,
+                sub: hop.tickets >= hopHold(e) ? "Full" : ((m) => "+1 in " + (m >= 60 ? Math.floor(m / 60) + "h " : "") + (m % 60) + "m")(Math.max(1, Math.ceil(msLeft / 6e4))),
               },
             },
           );

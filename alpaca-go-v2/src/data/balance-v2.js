@@ -1,3 +1,5 @@
+import { hopHold, memberDaily, passXP } from "../systems/live-rewards.js";
+import { scoutAction } from "../systems/scout-goals.js";
 // Alpaca Go v2 balance (agreed 7 Dec 2026). One place for the numbers that
 // differ from the original game. The FTUE (until Rosa gives Starry) keeps the
 // fast, generous values so the first minutes stay snappy.
@@ -209,13 +211,16 @@ export function hopAfterRun(state, time, rand = Math.random) {
   return { stage, carrots, newBest, prevBest: before, best: hopBest(state, now), rankBefore, rank: hopRank(hopBest(state, now), now), beatGeorge: wasBehind && !nowBehind };
 }
 export function hopState(state, now = Date.now()) {
-  const hop = (state.hop ||= { tickets: HOP.ticketHold, at: now, runs: {}, whistles: 0, shoes: 0 });
-  if (hop.tickets >= HOP.ticketHold) hop.at = now;
+  memberDaily(state, now);
+  const hold = hopHold(state, now);
+  const hop = (state.hop ||= { tickets: hold, at: now, runs: {}, whistles: 0, shoes: 0 });
+  hop.tickets = Math.min(hold,hop.tickets);
+  if (hop.tickets >= hold) hop.at = now;
   else {
     const gained = Math.floor((now - hop.at) / HOP.ticketMs);
     if (gained > 0) {
-      hop.tickets = Math.min(HOP.ticketHold, hop.tickets + gained);
-      hop.at = hop.tickets >= HOP.ticketHold ? now : hop.at + gained * HOP.ticketMs;
+      hop.tickets = Math.min(hold, hop.tickets + gained);
+      hop.at = hop.tickets >= hold ? now : hop.at + gained * HOP.ticketMs;
     }
   }
   return hop;
@@ -234,7 +239,7 @@ export function hopCanEnter(state, alpaca) {
 }
 export function hopEnter(state, alpaca, day = new Date().toDateString()) {
   const hop = hopState(state);
-  if (hop.tickets >= HOP.ticketHold) hop.at = Date.now();
+  if (hop.tickets >= hopHold(state)) hop.at = Date.now();
   hop.tickets--;
   state.carrots[0] -= HOP.carrots;
   const run = hop.runs[alpaca.id];
@@ -242,7 +247,12 @@ export function hopEnter(state, alpaca, day = new Date().toDateString()) {
 }
 export function hopReward(state, place) {
   const hop = hopState(state);
-  const whistles = HOP.whistles[place] || 0;
+  scoutAction(state, "hopRuns");
+  passXP(state,20);
+  if (place === 1) scoutAction(state, "hopFirst");
+  const firstFtueRun = state.original?.hopIntro && !state.original.ftueDone && !hop.ftueWhistleGranted;
+  const whistles = Math.max(HOP.whistles[place] || 0, firstFtueRun ? 1 : 0);
+  if (firstFtueRun) hop.ftueWhistleGranted = true;
   hop.whistles += whistles;
   const shoe = place === 1 ? 1 : 0;
   hop.shoes += shoe;

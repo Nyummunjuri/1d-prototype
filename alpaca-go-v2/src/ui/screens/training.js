@@ -1,3 +1,5 @@
+import { trainingSlotsColumn } from "../live-ui.js";
+import { motherTrainingMultiplier } from "../../systems/training.js";
 import { gradeOf } from "../stat-cell.js";
 import { HOP, inFtue, pairMate, statCap } from "../../data/balance-v2.js";
 import { trainMainGain, trainSideGain } from "../../data/balance-v2.js";
@@ -765,7 +767,7 @@ export function initialize() {
             B = M("div", "tr-cards"),
             H = _(C, "menu"),
             q = f(C),
-            z = (Y) => Math.round(Y * q * wk()),
+            z = (Y) => Math.round(Y * q * wk() * motherTrainingMultiplier(e, C)),
             G = d(C);
           // 8 Dec 2026: Coach Whistle switch per slot (main racer, and the mate in slot 2).
           // The choice is remembered (hop.useW / hop.useW2); hidden with no whistles or in the early FTUE.
@@ -819,7 +821,7 @@ export function initialize() {
           n.append(B);
           let $ = () => {
               (O.forEach((Y, j) => Y.classList.toggle("on", j === o)),
-                H.preview(UM(Rx[o], q * wk())));
+                H.preview(UM(Rx[o], q * wk() * motherTrainingMultiplier(e, C))));
             },
             K = 0,
             it = (Y) => {
@@ -1019,7 +1021,8 @@ export function initialize() {
             n,
             `SKIP<img src="${He}gem.webp"><small>${Tx}</small>`,
             () => {
-              (i.addGems(-Tx),
+              if (!i.addGems(-Tx)) return;
+              (
                 fn(Mt, e.gems),
                 dt.pass?.(),
                 ae(12),
@@ -1180,6 +1183,7 @@ export function initialize() {
             let I = e.training,
               L = h(r?.who) || h(r?.focus) || h(r?.id),
               k = (I && h(I.who)) || L || i.who();
+            trainingSlotsColumn(i,k);
             if (
               ((s.who = k.id),
               (l ??= kB(t.scene, t.R.world)),

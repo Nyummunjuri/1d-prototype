@@ -1,3 +1,4 @@
+import { scoutAction } from "./scout-goals.js";
 import { ACTIVE_WOOL_MS, gradeFor } from "../data/balance-v2.js";
 // systems/breeding-rank — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
@@ -53,11 +54,12 @@ var D3,
   jv,
   Mc,
   initBreedingAndRank;
+export function foalContributions(mother, father) { return bu.map((_,i) => [pU/2 + mU*N3(mother,i), pU/2 + mU*N3(father,i)]); }
 function retireAlpaca(i, t, e = D3()) {
   if (t.retired) return qv(i, t);
   let n = _c(i);
   return (
-    (t.retired = !0),
+    (t.retired = !0), scoutAction(i, "retires"),
     (t.retiredAt = e),
     (t.sparks = J_(t.st)),
     (t.grade = gradeFor(t)),
@@ -231,7 +233,7 @@ export function initialize() {
       rank: _c(i),
     })),
       (uU = (i) => i.herd.filter((t) => !t.retired)),
-      (Q_ = (i) => ($p(i, "D") ? 3 : 2)),
+      (Q_ = (i) => ($p(i, "D") || i.extraRacingStall ? 3 : 2)),
       (z3 = (i) => Math.max(0, Q_(i) - uU(i).length)),
       (Ya = 0.1),
       (F3 = "SABCDEFG"),

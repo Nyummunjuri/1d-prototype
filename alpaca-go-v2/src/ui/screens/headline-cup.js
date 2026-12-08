@@ -1,3 +1,5 @@
+import { mockAd, liveStyle } from "../live-ui.js";
+import { XM as headlineState } from "../../systems/headline-cup.js";
 // ui/screens/headline-cup — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { STAT_NAMES5, statRowHTML, capsOf } from "../stat-cell.js";
@@ -289,6 +291,7 @@ export function initialize() {
                 (x(), S(), _(), N());
               };
             C();
+            if(e.original?.ftueDone){liveStyle();const ad=M('button','dg-headline-ad','AD · +1 Headline entry');ad.onclick=()=>mockAd(i,'headline','One more Headline race?','feature/club-cup',()=>{headlineState(e).left++;C();});n.append(ad);}
             let I = dayKey();
             ((l = setInterval(() => {
               dayKey() !== I ? ((I = dayKey()), C()) : (S(), N());

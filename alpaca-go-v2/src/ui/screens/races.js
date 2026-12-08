@@ -27,8 +27,8 @@ import {
   jp,
 } from "../../systems/career.js";
 import { OA, a0, o0, s0 } from "./care.js";
-import { HOP, hopState } from "../../data/balance-v2.js";
-import { getHopCtx, openHurdleHop } from "../hurdle-hop.js";
+import { HOP, hopState, hopStage } from "../../data/balance-v2.js";
+import { HOP_STAGES, getHopCtx, openHurdleHop } from "../hurdle-hop.js";
 var nB, jA, iB, KA, ZA, TM;
 export { nB, jA, iB, KA, ZA, TM };
 export function initialize() {
@@ -130,24 +130,29 @@ export function initialize() {
                   byId.career && {
                     id: "career", y: byId.career, tag: "YOUR NEXT RACE", act: "Enter",
                     sub: `${s.name} · ${cs.cup ? cs.cup.name : "Career done"}`,
+                    icon: "feature/club-cup.webp",
                     status: cs.state === "done" ? "Career done" : `${left} ${left === 1 ? "cup" : "cups"} left`,
                     change: jo(e).length > 1,
                   },
                   byId.headline && {
                     id: "headline", y: byId.headline, tag: "TODAY", act: "Enter",
                     sub: String(byId.headline.sub?.(e) || "").split(",")[0],
+                    icon: "medals/bluebell-dash-1.webp",
                     status: txt(byId.headline.side?.(e)).querySelector("span")?.textContent || "",
+                    pips: (() => { const n = +(/(\d+)\s*entr/.exec(txt(byId.headline.side?.(e)).textContent || "")?.[1] ?? NaN); return Number.isFinite(n) ? [n, Math.max(3, n)] : null; })(),
                   },
                   {
                     id: "hurdle", tag: "JUMP & DUCK", act: "Play",
                     lockText: hopOpen ? null : "Opens after your first medal",
-                    sub: "Jump, duck & switch lanes",
-                    status: hop.tickets > 0 ? `1 ticket + ${HOP.carrots} carrots` : "No tickets left",
+                    sub: (() => { const n = hopStage(e), g = HOP_STAGES[n - 1]; return g ? `Stage ${n} · ${g.title}` : "Stage 1"; })(),
+                    icon: "hop-ui/hop-ticket.webp",
+                    status: hop.tickets > 0 ? `${hop.tickets} ${hop.tickets === 1 ? "ticket" : "tickets"} left` : "No tickets left",
+                    pips: [hop.tickets, Math.max(HOP.ticketHold, hop.tickets)],
                     open: () => openHurdleHop(getHopCtx() || i),
                   },
                   byId.champ && {
                     id: "champ", art: "championship", y: byId.champ, tag: "BIG FINAL", act: "Enter",
-                    sub: byId.champ.lock?.(e) ? "Earn fame to unlock" : String(byId.champ.sub?.(e) || ""),
+                    sub: (() => { if (!byId.champ.lock?.(e)) return String(byId.champ.sub?.(e) || ""); const k = /\/\s*([\d,]+)/.exec(txt(byId.champ.side?.(e)).textContent || ""); return k ? `Unlock at ${k[1]} fame` : "Earn fame to unlock"; })(),
                     status: txt(byId.champ.side?.(e)).textContent.trim() || "",
                   },
                 ].filter(Boolean);
@@ -155,10 +160,12 @@ export function initialize() {
                   const w = c.lockText ?? c.y?.lock?.(e) ?? null;
                   const card = M("div", "rb-card" + (w ? " lock" : ""));
                   card.dataset.mode = c.id;
+                  // 8 Dec: no text tags; a red dot only when there is something to do here.
+                  const dot = !w && (c.id === "hurdle" ? hop.tickets > 0 : !!c.y?.ready?.(e));
                   const m = /([\d,]+)\s*\/\s*([\d,]+)/.exec(c.status || ""), pct = m ? Math.min(100, (100 * +m[1].replace(/,/g, "")) / +m[2].replace(/,/g, "")) : null;
-                  card.innerHTML = `<div class="rb-art"><img src="./img/race-hub/${c.art || c.id}.webp" draggable="false"><span class="rb-tag">${w ? "LOCKED" : c.tag}</span></div>
+                  card.innerHTML = `<div class="rb-art"><img src="./img/race-hub/${c.art || c.id}.webp" draggable="false"></div>${dot ? '<i class="rb-dot"></i>' : ""}
                     <div class="rb-info"><h2>${c.y?.name || "Hurdle Hop"}</h2><p class="rb-sub${c.change ? " tap" : ""}">${c.sub}${c.change ? ' <u>⇄</u>' : ""}</p></div>
-                    <div class="rb-bottom"><div class="rb-status">${w && pct != null ? '<div class="rb-meter"><i style="width:' + pct + '%"></i></div>' : ""}${w && c.id === "hurdle" ? "After the Headline Cup" : c.status}</div>
+                    <div class="rb-bottom"><div class="rb-status${c.icon && !w ? " chip" : ""}${c.pips && !w ? " pips" : ""}" title="${c.status}">${w && pct != null ? '<div class="rb-meter"><i style="width:' + pct + '%"></i></div>' : ""}${w ? (c.id === "hurdle" ? "After the Headline Cup" : c.status) : c.pips ? Array.from({ length: c.pips[1] }, (_, k) => '<img class="' + (k < c.pips[0] ? "" : "off") + '" src="./img/' + c.icon + '" draggable="false">').join("") : (c.icon ? '<img src="./img/' + c.icon + '" draggable="false">' : "") + c.status}</div>
                     ${w ? '<div class="rb-lock"><img src="./img/feature/padlock.webp" draggable="false">Locked</div>' : `<div class="fx-cta rb-cta">${c.act}</div>`}</div>`;
                   if (c.change) Qt(card.querySelector(".rb-sub"), (ev) => { ev?.stopPropagation?.(); b(); }, !1);
                   Qt(

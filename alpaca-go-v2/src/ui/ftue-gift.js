@@ -1,5 +1,5 @@
 import { createStarry } from "../state/ftue-player.js";
-import { retireAlpaca } from "../systems/breeding-rank.js";
+
 import { showDialogue } from "./dialogue.js";
 import { startV2Ui } from "./v2-ui.js";
 import { STARTER_CARROTS, bindBalanceState } from "../data/balance-v2.js";
@@ -26,17 +26,17 @@ export function startFtueGift(ctx) {
       busy = true;
       setTimeout(() => {
         let grade = "";
-        try { retireAlpaca(st, c); grade = c.grade ? ` Grade ${c.grade}!` : ""; } catch { c.retired = true; }
+        try { ctx.retire(c); grade = c.grade ? ` Grade ${c.grade}!` : ""; } catch { c.retired = true; }
         st.original.ftueRetired = true;
         save();
-        showDialogue(
+        ctx.go("retire", { id: c.id, onReveal: () => showDialogue(
           [
             { who: "rosa", face: "smile", text: "Clover did it! She beat <b>George</b>!" },
             { who: "george", face: "closed", text: "Hmph. Beginner's luck." },
             { who: "rosa", face: "open", text: `Clover retires today.${grade} Let's <b>shear</b> her wool!` },
           ],
           () => (busy = false),
-        );
+        ) });
       }, 800);
       return;
     }

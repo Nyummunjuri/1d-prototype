@@ -72,6 +72,8 @@ export function createOriginalOnboarding(ctx) {
     if (st.missions.breed) lessons.bred = true;
   }
   const reason = (to) => {
+    // The scripted first retirement presents its reveal before the shearing lesson.
+    if (to === "retire" && lessons.raced && st.original.ftueRetired) return null;
     // v2: once Rosa gives Starry, the FTUE is over and the Headline Cup is open.
     if (to === "headline" && st.original.ftueGift) return null;
     // FTUE v2: breeding is taught right after Starry arrives
@@ -233,7 +235,7 @@ export function createOriginalOnboarding(ctx) {
     const candidates = [...near, ...far.map((c) => [c[0], c[1], ""])];
     const blockers = [
       ...document.querySelectorAll(
-        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head,#feat .cc-card,#feat .cc-row,#feat .rc-side,#feat .rb-grid",
+        "#feat .fx-title,#feat .fx-purse,#feat .fx-back,#feat .fx-dock,#feat .cr-card,#feat .tg-cards,#feat .tg-top,#feat .tr-top,#feat .tr-cards,#feat .tr-stats,#feat .cp-rail,#race .p-stats,#race .p-style,#race .p-start,#race .p-head,#feat .rm-card,#feat .rm-stamp,#feat .cc-card,#feat .cc-row,#feat .rc-side,#feat .rb-grid",
       ),
     ]
       .filter(visible)
@@ -334,7 +336,7 @@ export function createOriginalOnboarding(ctx) {
       !running ||
       route === "title" ||
       !st.original.hints ||
-      document.querySelector("#shield.on,#feat .fx-veil")
+      document.querySelector("#shield.on,#feat .fx-veil,.rm-veil")
     ) {
       clear();
       return;
@@ -364,7 +366,7 @@ export function createOriginalOnboarding(ctx) {
         );
       return;
     }
-    if (route === "train" && lessons.trainingStarted && on("#feat .tr-cards")) {
+    if (route === "train" && lessons.trainingStarted && !(st.original.hopIntro && !st.original.ftueDone) && on("#feat .tr-cards")) {
       teachTraining(false);
       return;
     }
@@ -395,7 +397,7 @@ export function createOriginalOnboarding(ctx) {
                       })() ||
                       (st.original.ftueGift && !st.original.hlMedal && !Object.keys(st.medals || {}).length
                       ? "headline"
-                      : st.original.ftueGift && st.original.hopIntro && !st.original.ftueDone && !(st.hop?.whistles > 0) && !Object.keys(st.hop?.runs || {}).length
+                      : st.original.ftueGift && st.original.hopIntro && !st.original.ftueDone && !(st.hop?.whistles > 0)
                         ? "hop" // FTUE v2 beat 13: George's Hurdle Hop
                         : st.original.ftueGift && st.original.hopIntro && !st.original.ftueDone && st.hop?.whistles > 0
                           ? "whistle" // beat 14: the next training uses the Coach Whistle
@@ -538,13 +540,18 @@ export function createOriginalOnboarding(ctx) {
         point(on("#feat .fx-dock"), "Press ENTER. Your timing wins, not stats.");
       else back("Go back to the ranch.");
     } else if (step === "whistle") {
-      const racer = st.herd.find((a) => /starry/i.test(a.name)) || st.herd.find((a) => !a.retired);
+      const pending = st.training && Date.now() >= st.training.start + st.training.ms;
+      const racer = (pending && st.herd.find((a) => a.id === st.training.who)) || ctx.who?.() || st.herd.find((a) => !a.retired);
       if (route === "home")
         point(on('#bar [data-to="herd"]') || on('#bar [data-to="alpacas"]'), `Use your Coach Whistle: train ${racer?.name || "your alpaca"}.`);
-      else if (route === "herd")
-        point(on("#feat .ah-act", "TRAIN") || on("#feat .ah-act"), `Open training for ${racer?.name || "your alpaca"}.`);
+      else if (route === "herd") {
+        const collect = on("#feat .ah-act", "COLLECT");
+        if (pending && !collect)
+          point(on("#feat .ah-row", racer?.name), `Select ${racer?.name || "your alpaca"} to collect the finished training first.`);
+        else point(collect || on("#feat .ah-act", "TRAIN"), collect ? "Collect the finished training first." : `Open training for ${racer?.name || "your alpaca"}.`);
+      }
       else if (route === "train")
-        point(on("#feat .fx-dock", "TRAIN") || on("#feat .fx-dock"), "The Coach Whistle makes this session x3. Press TRAIN.");
+        point(on("#feat .fx-dock", "DONE") || on("#feat .fx-dock", "TRAIN"), on("#feat .fx-dock", "DONE") ? "Press DONE to collect this session. Then start training with your Coach Whistle." : "The Coach Whistle makes this session x3. Press TRAIN.");
       else back("Go back to the ranch.");
     } else if (step === "headline") {
       if (route === "home")

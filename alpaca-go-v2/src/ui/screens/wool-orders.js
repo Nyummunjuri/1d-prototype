@@ -1,3 +1,5 @@
+import { mockAd, liveStyle } from "../live-ui.js";
+import { scoutAction } from "../../systems/scout-goals.js";
 // ui/screens/wool-orders — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { oe } from "../../platform/bundle-helpers.js";
@@ -98,7 +100,7 @@ export function initialize() {
                 day: b,
                 done: [],
               }),
-              t.orders.day !== b && ((t.orders.day = b), (t.orders.done = [])),
+              t.orders.day !== b && ((t.orders.day = b), (t.orders.done = []), (t.orders.swaps = {})),
               t.orders
             );
           },
@@ -106,7 +108,7 @@ export function initialize() {
             let b = e();
             return Ox[
               (((b.day - b.first) % Ox.length) + Ox.length) % Ox.length
-            ];
+            ].map((order,index)=>b.swaps?.[index]||order);
           },
           s = (b) =>
             b.need.reduce(
@@ -275,6 +277,7 @@ export function initialize() {
                                     ),
                                   ),
                             _.append($));
+                          if(!G&&t.original?.ftueDone){liveStyle();const ad=M('button','wo-ad','AD · Swap order');ad.onclick=()=>mockAd(i,'order','Try a different wool order?','feature/wool-cream',()=>{const orders=e();(orders.swaps||={})[z]=structuredClone(Ox[(((orders.day-orders.first+1)%Ox.length)+Ox.length)%Ox.length][z]);C();},()=>e().day===H&&!e().done.includes(z));$.append(ad);}
                         }),
                         (A.innerHTML = "<b>Your wool:</b>"));
                       for (let q of Object.keys(Ux)) {
@@ -295,7 +298,7 @@ export function initialize() {
                         K = ($.left + $.width / 2 - G.left) / O,
                         it = ($.top + $.height / 2 - G.top) / O;
                       for (let [Y, j] of H.need) t.wool[Y] -= j;
-                      (z.done.push(B), m(), dt.fanfare());
+                      (z.done.push(B), scoutAction(t, "orders"), m(), dt.fanfare());
                       let et = !1,
                         st = () => {
                           et ||

@@ -1,9 +1,13 @@
+import {passState,passClaimable,claimPass,memberDaily,claimMember,joinMember,MEMBER_PLANS,dayId} from '../systems/live-rewards.js';
+import {PASS_REWARDS} from '../data/pass-rewards.js';
+import {confirmPurchase,refreshWallet} from './live-ui.js';
+import { scoutState, scoutClaimable, claimScoutTask, claimScoutReward } from "../systems/scout-goals.js";
 // Home widgets (8 Dec 2026): four small entries at the right edge of Home, from the approved
 // mock screen-mocks/home-compact-widgets.html (art/banner/CLAUDE-HANDOFF.md).
 // 1 Breeders' membership (VIP / active + time left)  2 Medal Book (real count)
 // 3 Ranch Scout Goals (7-day clock)  4 Ranch Pass (14-day clock).
 // Scout, Pass and membership open view-only pages in panels/ (built by tools/build-panels.py).
-import { buyMember, ensureEvents, fmtLeft, memberActive } from "../systems/live-events.js";
+import { ensureEvents, fmtLeft, memberActive } from "../systems/live-events.js";
 
 const ART = "./img/home-widgets/";
 // Design size 1844 x 852 (the mock) converted to vh: 1 px = 100 / 852 vh.
@@ -27,6 +31,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.hw-shine:after{animation:none;display:none}}
 .hw-scout .hw-board{position:absolute;width:11.5vh;height:12.79vh;left:1.76vh;top:0;object-fit:contain}
 .hw-scout .hw-clover{position:absolute;width:8.8vh;height:8.8vh;left:5.4vh;top:4.23vh;object-fit:contain}
+.hw-pass.ready:after,.hw-vip.ready:after,.hw-scoutw.ready:after{content:"";position:absolute;right:1vh;top:0;width:2.3vh;height:2.3vh;border:0.35vh solid white;border-radius:50%;background:#ed4255}
 .hw-panel{position:fixed;inset:0;z-index:70;background:#1b2b5a66}
 .hw-panel iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
 `;
@@ -71,15 +76,38 @@ export function startHomeWidgets(ctx, { openMedalBook, medalCount }) {
   };
   addEventListener("message", (e) => {
     if (!panel || e.source !== panel.querySelector("iframe")?.contentWindow) return;
-    const m = e.data || {};
+    const m = e.data || {}, page=panel.querySelector('iframe')?.title;
+    if((m.hw==='member'&&page==='breeders-card')||(m.hw==='pass'&&page==='ranch-pass')){
+      ensureEvents(st);memberDaily(st);
+      const send=()=>{refreshWallet(ctx);update();e.source.postMessage({hw:m.hw+'-state',member:st.member,pass:passState(st),gems:st.gems,tickets:st.hop?.tickets||0,now:Date.now()},location.origin);};
+      if(m.hw==='member'){
+        if(m.action==='claim')claimMember(st);
+        if(m.action==='join'&&MEMBER_PLANS[m.days]){const p=MEMBER_PLANS[m.days];confirmPurchase(ctx,{title:'Breeders’ Card',price:p.price,contents:m.days+' days · '+p.now+' gems now · '+p.daily+' gems daily + member perks',onConfirm:()=>{const ok=joinMember(st,m.days);send();return ok;}});}
+      }else{
+        const p=passState(st);
+        if(m.action==='claim')claimPass(st,m.track,+m.tier,PASS_REWARDS);
+        if(m.action==='all')for(let n=1;n<=20;n++)for(const t of ['free','premium'])claimPass(st,t,n,PASS_REWARDS);
+        if(m.action==='buy'&&p&&!p.paid&&Date.now()<p.end)confirmPurchase(ctx,{title:'Ranch Pass Premium',price:'4.99',contents:'Premium rewards across all 20 tiers · this season',art:'gear/crown',onConfirm:()=>{if(p.paid||Date.now()>=p.end)return false;p.paid=true;send();return true;}});
+      }
+      send();
+    }
+    if (panel.querySelector("iframe")?.title === "scout-goals" && m.hw === "scout") {
+      ensureEvents(st);
+      let claimed = false;
+      if (m.action === "task") claimed = claimScoutTask(st, Number(m.day), m.id);
+      if (m.action === "reward") claimed = claimScoutReward(st, Number(m.at));
+      if (claimed) ctx.addGems(0); // Refresh both wallet displays after a Scout claim.
+      const progress = scoutState(st); save(); update();
+      e.source.postMessage({hw:"scout-state", progress, coins:st.coins, gems:st.gems, claimed}, location.origin);
+    }
     if (m.hw === "close") closePanel();
-    if (m.hw === "buy" && [7, 15, 30].includes(m.days)) { buyMember(st, m.days); save(); update(); }
+
   });
 
-  vip.onclick = () => openPanel("breeders-card", st.member && memberActive(st) ? { exp: st.member.exp, plan: st.member.plan, layout: "f" } : { layout: "f" });
+  vip.onclick = ctx.openMember = () => openPanel("breeders-card", st.member && memberActive(st) ? { exp: st.member.exp, plan: st.member.plan, layout: "f" } : { layout: "f" });
   medal.onclick = () => openMedalBook(ctx);
-  scout.onclick = () => { const e = ensureEvents(st).scout; openPanel("scout-goals", { start: e.start, end: e.end }); };
-  pass.onclick = () => { const e = ensureEvents(st).pass; openPanel("ranch-pass", { start: e.start, end: e.end }); };
+  scout.onclick = ctx.openScout = () => { const e = ensureEvents(st).scout; if (!e) return; openPanel("scout-goals", { start: e.start, end: e.end }); };
+  pass.onclick = ctx.openPass = () => { const e = ensureEvents(st).pass; openPanel("ranch-pass", { start: e.start, end: e.end }); };
 
   // Called by the v2 UI loop (twice a second). Times are recomputed from the save every call.
   function update(show = group.classList.contains("on")) {
@@ -89,7 +117,10 @@ export function startHomeWidgets(ctx, { openMedalBook, medalCount }) {
     const had = !!st.events?.scout;
     const ev = ensureEvents(st, now);
     if (!had && ev.scout) save();
+    scout.classList.toggle("ready", scoutClaimable(st, now));
+    pass.classList.toggle("ready",passClaimable(st));
     const active = memberActive(st, now);
+    vip.classList.toggle("ready",active&&st.member.claimDay!==dayId(now)&&(st.member.claims||0)<st.member.plan);
     vip.classList.toggle("hw-active", active);
     setLabel(vip, active ? fmtLeft(st.member.exp - now) : "VIP", active ? "Breeders' membership active" : "Breeders' membership");
     const n = medalCount(st);

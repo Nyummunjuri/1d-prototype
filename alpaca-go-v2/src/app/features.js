@@ -1,3 +1,4 @@
+import { scoutAction } from "../systems/scout-goals.js";
 // app/features — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { $x, oe } from "../platform/bundle-helpers.js";
@@ -164,7 +165,10 @@ async function buildFeatures({ ui: i, ranch: t, post: e, home: n, race: s }) {
           : (n.addCoins(-x), l.onCoins?.(), !0);
       },
       addGems(x) {
+        if (x < 0 && a.gems < -x) return false;
+        if (x < 0) scoutAction(a, "spentGems", -x);
         ((a.gems += x), _v(a));
+        return true;
       },
       popup: (x, b) => (
         m || r.classList.add("on", "pop-only"),

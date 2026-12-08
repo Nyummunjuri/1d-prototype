@@ -1,3 +1,4 @@
+import { scoutAction } from "../../systems/scout-goals.js";
 import { WOOL_PER_SHEAR, woolPerShear } from "../../data/balance-v2.js";
 import { tM } from "../../systems/breeding-rank.js";
 // ui/screens/shearing — recovered from Alpaca Go v1; edit this source directly.
@@ -147,9 +148,9 @@ export function initialize() {
               "sd-rank",
               d3
                 ? `Generation<u>${u.generation || 1}</u>`
-                : `Rank<u>${u.rating}</u>`,
+                : u.rating == null ? "" : `Rank<u>${u.rating}</u>`,
             );
-          (w.append(rn(u)), b.append(Sn(u), y, w), n.append(b));
+          (!d3 && u.rating == null && (w.style.display = "none"), w.append(rn(u)), b.append(Sn(u), y, w), n.append(b));
           let S = ys(null, "sd-card " + d),
             E = M("div", "sd-h", "<span></span>"),
             _ = M("div", "sd-slot"),
@@ -469,7 +470,7 @@ export function initialize() {
               x.banked ||
                 ((x.banked = !0),
                 (x.auto = null),
-                !d3 && e.missions.shear++,
+                !d3 && e.missions.shear++, scoutAction(e, "shears"),
                 !d3 && (u.shornAt = gameDate().getTime()),
                 O.off("Nearly there"),
                 (x.timer = setTimeout(Ot, 480)));

@@ -1,3 +1,4 @@
+import { retirementSummary } from '../retirement-summary.js';
 // ui/screens/retirement — recovered from Alpaca Go v1; edit this source directly.
 // initialize() is scheduled by src/main.js to retain original startup order.
 import { leavePresentation } from "../d3-presentations.js";
@@ -8,7 +9,6 @@ import { ae, dn, dt } from "../../audio/engine.js";
 import {
   Ae,
   An,
-  BT,
   Dt,
   He,
   Je,
@@ -22,12 +22,10 @@ import {
 import {
   H3,
   Us,
-  Xv,
   Ya,
   Z_,
   _c,
   _u,
-  bu,
   eM,
   initBreedingAndRank,
   qv,
@@ -199,7 +197,7 @@ export function initialize() {
           }),
           {
             retire: {
-              tab: "alpacas",
+              tab: null,
               keepW: 0,
               enter(c) {
                 let h = (typeof c == "string" ? c : c?.id) ?? e.lastRetired?.id,
@@ -210,7 +208,6 @@ export function initialize() {
                 }
                 let d = qv(e, u),
                   f = e.lastRetired?.id === u.id ? e.lastRetired : null,
-                  p = u.sex === "f" ? "She" : "He",
                   m = !0,
                   g = () => {
                     let z = i.W,
@@ -273,100 +270,8 @@ export function initialize() {
                     icon: "nav-alpacas",
                   }),
                   An(n, e, { gems: !i.session }));
-                let w = M("div", "rt-panel rt-career");
-                w.append(
-                  M(
-                    "div",
-                    "rt-h",
-                    `<img class="fx-img" src="${He}rank-badge.webp" draggable="false"><b>${u.name}'s career</b>`,
-                  ),
-                );
-                let S = new Map(d.log.map((z) => [z.cup, z.place]));
-                Xv.forEach((z, G) => {
-                  let O = S.get(G),
-                    $ = M("div", "rt-row");
-                  ($.append(
-                    M("i", "rt-ic " + yC[G][0], yC[G][1]),
-                    M("b", "", z),
-                    M(
-                      "em",
-                      "rt-place" + (O === 1 ? " gold" : O ? "" : " none"),
-                      O ? _z(O) : "-",
-                    ),
-                  ),
-                    w.append($));
-                });
-                let E = f?.gained ?? d.pts,
-                  _ = M(
-                    "div",
-                    "rt-rank",
-                    `<img class="fx-img" src="${On}club-cup.webp" draggable="false"><b>${i.session ? "Career points" : "Stable Rank"} <u>+${pe(E)}</u></b>`,
-                  );
-                w.append(_);
-                let A = _c(e),
-                  T = f?.before && f.before.name !== A.name,
-                  N = A.next
-                    ? `${pe(A.pts)} / ${pe(A.next.at)} to ${A.next.name}${A.next.opens ? `: ${A.next.opens}` : ""}`
-                    : `${pe(A.pts)} points`;
-                (w.append(
-                  M(
-                    "div",
-                    "rt-next" + (T ? " up" : ""),
-                    i.session
-                      ? "Ready to pass on your sparks"
-                      : T
-                        ? `Rank ${f.before.name} to ${A.name}${A.opens ? `: ${A.opens} opens` : ""}`
-                        : `Rank ${A.name}: ${N}`,
-                  ),
-                ),
-                  n.append(w));
-                let C = w.querySelector(".rt-h b"),
-                  I = () => {
-                    !m ||
-                      !C.isConnected ||
-                      ((C.style.fontSize = ""), BT(C, 36));
-                  };
-                (I(), requestAnimationFrame(I));
-                let L = M("div", "rt-panel rt-now");
-                (L.append(M("div", "rt-h2", `<b>${u.name} retires!</b>`)),
-                  L.append(
-                    M(
-                      "div",
-                      "rt-grade",
-                      `<span>Alpaca Rating</span><i class="g${d.grade}">${d.grade}</i><span class="rt-pts">${pe(d.pts)} career points</span>`,
-                    ),
-                  ));
-                let k = M("div", "rt-sparks");
-                k.append(M("div", "rt-sub", "Sparks"));
-                let B = M("div", "rt-chips");
-                for (let z of d.sparks) {
-                  let G = Qt(M("div", "rt-spark"), () =>
-                    i.toast(
-                      `A foal of ${u.name} starts with more ${bu[z.stat]}`,
-                    ),
-                  );
-                  (G.append(
-                    Dt(Mz[z.stat]),
-                    M("b", "", bu[z.stat]),
-                    M("em", "", "&#9733;".repeat(z.stars)),
-                  ),
-                    B.append(G));
-                }
-                (k.append(B), L.append(k));
-                let H = M("div", "rt-stays");
-                H.append(M("div", "rt-sub", `${p} stays on your ranch`));
-                let q = (z, G, O = On) => {
-                  let $ = M("div", "rt-line");
-                  ($.append(Dt(z, "", O), M("b", "", G)), H.append($));
-                };
-                if (
-                  (q(`wool-${u.wool || "cream"}`, "Wool every 6 hours"),
-                  q("tr-bolt", `Training partner: +${Ya * 100}%`),
-                  q("heart", "Parent of your next foal"),
-                  L.append(H),
-                  n.append(L),
-                  f && !f.shown)
-                ) {
+                this.summary = retirementSummary(i, u, d, f, c?.onReveal);
+                if (f && !f.shown) {
                   ((f.shown = !0), dt.fanfare?.(), ae(30));
                   let z = M("div", "rt-confetti");
                   for (let G = 0; G < 46; G++) {
@@ -407,7 +312,7 @@ export function initialize() {
                   n.querySelector(".fx-dock").id = "d3-retirement-continue";
               },
               leave() {
-                (this.done?.(), (this.done = null));
+                (this.summary?.(), (this.summary = null), this.done?.(), (this.done = null));
               },
             },
           }
