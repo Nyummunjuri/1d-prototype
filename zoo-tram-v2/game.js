@@ -1583,6 +1583,8 @@ try {
     lastTime = now;
     if (!document.hidden) {
       if (!game.eventIntro) ftue.update();
+      // 2.14.13 · the event banner opens once the camera has landed on the cage
+      eventIntro.update(!ftue.touring && view.blend < 0.02 && !(game.tourLift > 0.02) && !game.travel);
       // 2.8.23 · the tutorial can slow time for the first-feed hero moment
       const dt = realDt * ftue.timeScale;
       if (game.active) clock += dt;

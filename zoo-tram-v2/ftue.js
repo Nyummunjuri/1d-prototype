@@ -717,6 +717,10 @@ export function createFtue({ root, game, meta, sound }) {
     get active() {
       return !!tour || (!!target && !hand.hidden);
     },
+    // 2.14.13 · a day-start camera ride is running or about to start
+    get touring() {
+      return !!tour || !!quickTourAt;
+    },
     // real time → game time. Slow while the first meal flies in and is caught.
     get timeScale() {
       if (!heroAt) return 1;
