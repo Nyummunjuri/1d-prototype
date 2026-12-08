@@ -279,7 +279,7 @@ export const BALANCE = Object.freeze({
   },
   // ---- 2.7 · LiveOps: timed events stack on top of normal days ----
   live: {
-    ads: { perDay: 5, perRound: 1, seconds: 60, offerAt: 10 },
+    ads: { perDay: 5, perRound: 1, seconds: 30, offerAt: 10 },
     foodBox: { gems: 12, dishes: 3, pack: { id: "boxes5", count: 5, price: "$1.99" } }, // 2.10: one box serves 3 dishes
     michelin: {
       unlockDay: 4,

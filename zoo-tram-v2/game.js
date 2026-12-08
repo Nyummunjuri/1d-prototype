@@ -1,5 +1,6 @@
 import { ZooMeta } from "./meta.js";
 import { createRewardReveal } from "./reward-reveal.js";
+import { createEventIntro } from "./event-intro.js";
 import { BALANCE as B, dayInfo, dayEvent, dayLabel } from "./balance.js";
 import {
   META_PHASE,
@@ -64,6 +65,8 @@ let meta,
   shopOpen = false,
   campaignReady = testMode,
   noticeTimeout;
+const eventIntro = createEventIntro({root,game,getMeta:()=>meta,save,
+  enabled:!testMode || new URLSearchParams(location.search).has('ftue')});
 const orderButtons = [],
   animalButtons = [],
   mapDots = [];
@@ -82,7 +85,7 @@ for (let i = 0; i < SPECIES.length; i++) {
   target.id = "enclosure-" + i;
   target.className = "animal-target";
   target.setAttribute("aria-label", "Visit " + SPECIES[i].id + " enclosure");
-  target.addEventListener("click", () => visit(i));
+  target.addEventListener("click", event => i === game.station ? petAnimal(event) : visit(i));
   $("orders").append(target);
   animalButtons.push(target);
   const dot = document.createElement("span");
@@ -91,6 +94,26 @@ for (let i = 0; i < SPECIES.length; i++) {
   dot.setAttribute("aria-label", "Go to " + SPECIES[i].id);
   $("minimap").append(dot);
   mapDots.push(dot);
+}
+let petGesture = null;
+root.addEventListener('pointerdown', event => {
+  petGesture = {x:event.clientX,y:event.clientY,blocked:!!event.target.closest('#touch-targets,.fruit-shelf,.order,#candies,#poops,.navigation,#overlay,#event-intro')};
+}, {capture:true});
+root.addEventListener('click', event => {
+  if (event.target === $('scene') || event.target === $('orders')) petAnimal(event);
+});
+function petAnimal(event) {
+  if (!view || !game.active || game.travel || game.inPrep || game.eventIntro || !petGesture || petGesture.blocked ||
+      dragController?.snapshot() || Math.hypot(event.clientX-petGesture.x,event.clientY-petGesture.y)>8) return false;
+  const r=root.getBoundingClientRect();
+  const hit=view.petAt((event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height,game);
+  if (!hit) return false;
+  for(let k=0;k<3;k++) {
+    const heart=floatEffect('heart',hit.x+(k-1)*.035,hit.y-(k%2)*.025);
+    heart.classList.add('pet-heart');
+  }
+  sound.play('tap',.15,0,1.3);
+  return true;
 }
 function save() {
   if (testMode || !campaignReady) return;
@@ -174,16 +197,16 @@ if (game.mode === "playing")
   game.dayStart.daily = structuredClone(meta.data.daily);
 if (META_PHASE >= 3) meta.collectOfflineOnReturn();
 // 2.13.1 · collecting a shop: the bubble pops and a handful of coins fly into the coin counter
-function coinBurst(from) {
+function coinBurst(from, art = 'coin', destination) {
   const a = root.getBoundingClientRect(),
-    pill = document.querySelector(".hud .coins") || $("coins"),
+    pill = destination || document.querySelector(".hud .coins") || $("coins"),
     to = pill?.getBoundingClientRect();
   if (!to) return;
   const n = 7;
   for (let i = 0; i < n; i++) {
     const c = document.createElement("span");
     c.className = "coin-fly";
-    c.innerHTML = icon("coin");
+    c.innerHTML = icon(art);
     const x0 = from.left + from.width / 2 - a.left,
       y0 = from.top + from.height / 2 - a.top,
       x1 = to.left + to.width * 0.22 - a.left,
@@ -198,7 +221,7 @@ function coinBurst(from) {
         { transform: `translate(calc(-50% + ${spread}px), calc(-50% - ${30 + (i % 3) * 12}px)) scale(1)`, opacity: 1, offset: 0.3 },
         { transform: `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(.7)`, opacity: 1 },
       ],
-      { duration: 650 + i * 60, easing: "cubic-bezier(.4,0,.6,1)", delay: i * 35 },
+      { duration: reducedMotion ? 1 : 650 + i * 60, easing: "cubic-bezier(.4,0,.6,1)", delay: reducedMotion ? 0 : i * 35 },
     );
     anim.onfinish = () => {
       c.remove();
@@ -398,7 +421,7 @@ async function playAd(kind, id) {
     sync();
     return;
   }
-  // 2.7: the only ad in the game buys one more minute of the current day.
+  // The ad buys 30 more seconds of the current day.
   if (kind === "extend") {
     if (!game.canExtend) return;
     if (meta.data.purchases.removeAds) {
@@ -436,8 +459,8 @@ async function playAd(kind, id) {
   if (kind === "offline" && cancelled) showOffline();
 }
 function extendFeedback() {
-  notice("+1:00 · no new guests, finish your orders!");
-  floatEffect("clock", 0.5, 0.12, "+1:00");
+  notice("+0:30 · no new guests, finish your orders!");
+  floatEffect("clock", 0.5, 0.12, "+0:30");
   save();
   sync();
 }
@@ -476,17 +499,14 @@ function foodFeedback(result, source) {
         );
     } else if (result.kind === "stored") {
       flyFood(result.food, result.source || source, null, result.slot);
-      if (result.food === "fillet") notice("Raw skewer · tap it to grill");
     }
   } else {
     const reason = result?.reason || result;
     if (reason === "full") {
       for (let i = 0; i < game.plates.length; i++) shake($("plate-" + i));
-      notice("Trays full · food stays on the station");
     }
     if (reason === "burnt") {
       shake($("trash"));
-      notice("Burnt food · tap it to clear");
     }
     if (reason === "ingredient") {
       $(source === "grill" ? "raw-steak" : "leaves").classList.add("drag-hint");
@@ -727,6 +747,7 @@ function pulseCoins() {
   pill.classList.add("coin-hit");
 }
 function resetView() {
+  eventIntro.cancel();
   pendingReactions.length = 0;
   dragController?.cancel();
   sound.stop();
@@ -813,7 +834,6 @@ function handleEvents(events) {
       shake($("grill"));
     }
     if (event.type === "burnt")
-      notice("Food burnt! Tap it to clear the grill.");
     if (event.type === "prepEnd") notice("Prep over · the tram is leaving!");
     if (event.type === "angry") reactionEffect("angry", event.station);
     if (event.type === "end") {
@@ -853,9 +873,6 @@ $("sound").addEventListener("click", () => {
   $("sound").setAttribute("aria-pressed", String(muted));
 });
 $("pause").addEventListener("click", pause);
-$("trash").addEventListener("click", () =>
-  notice("Drag the food you want to discard into this bin."),
-);
 $("pantry").addEventListener("click", () => {
   if (!game.active) return;
   const el = $("food-picker");
@@ -1011,6 +1028,9 @@ $("overlay").addEventListener("click", (event) => {
   const m = button.dataset.meta,
     id = button.dataset.id;
   if (m) {
+    const claimFrom = button.getBoundingClientRect();
+    const claimBefore = {coins:game.coins,stars:game.stars,gems:meta.data.gems};
+    if (m === 'school-tier') meta.live.claimSchoolTier(Number(id));
     if (m === "quest") meta.claimQuest(id);
     if (m === "goal") meta.live.claimGoal(Number(button.dataset.day), Number(id));
     if (m === "goal-track") meta.live.claimTrack(Number(id));
@@ -1065,6 +1085,14 @@ $("overlay").addEventListener("click", (event) => {
     overlayKey = "";
     save();
     sync();
+    if (['goal','goal-track','school-tier'].includes(m)) {
+      for (const [key,art,destination] of [
+        ['coins','coin',document.querySelector('.hud .coins')],
+        ['stars','star',document.querySelector('.hud .rating')],
+        ['gems','gem',document.querySelector('.shop-balance') || document.querySelector('.map-gems')],
+      ]) if ((key==='gems'?meta.data.gems:game[key])>claimBefore[key])
+        coinBurst(claimFrom,art,destination || document.querySelector('.shop-topline') || document.querySelector('.hud .coins'));
+    }
     if (m === "goal-day") document.getElementById("goal-tab-" + id)?.focus({ preventScroll: true });
     return;
   }
@@ -1072,6 +1100,7 @@ $("overlay").addEventListener("click", (event) => {
   if (action === "restart") {
     game.restartDay();
     resetView();
+    eventIntro.start();
   }
   if (action === "end-day") {
     dragController?.cancel();
@@ -1108,6 +1137,7 @@ $("overlay").addEventListener("click", (event) => {
     ftue.nextDay();
     game.shopOpen = false;
     resetView();
+    eventIntro.start();
   }
   // 2.13 · tap the coin bubble over a shop on the globe to collect; nothing stored yet → its upgrades
   if (action === "fac-collect") {
@@ -1146,6 +1176,7 @@ $("overlay").addEventListener("click", (event) => {
   sync();
 });
 document.addEventListener("keydown", (event) => {
+  if (game.eventIntro) return;
   dismissPickerClick = false;
   if (event.key === "Escape" && shopOpen && game.mode === "upgrades") {
     shopOpen = false;
@@ -1512,7 +1543,10 @@ try {
     onDrop(id, target, food) {
       if (target === "trash") {
         const ok = game.discard(id);
-        if (ok) floatEffect("trash", 0.88, 0.93);
+        if (ok) {
+          const r=$('trash').getBoundingClientRect(),a=root.getBoundingClientRect();
+          floatEffect('trash',(r.x+r.width/2-a.x)/a.width,(r.y+r.height/2-a.y)/a.height);
+        }
         sync();
         return ok;
       }
@@ -1539,6 +1573,7 @@ try {
   });
   campaignReady = true;
   save();
+  if (game.mode === 'playing') eventIntro.start();
   lastTime = performance.now();
   let lastUi = 0,
     lastMeta = 0;
@@ -1547,7 +1582,7 @@ try {
     const realDt = Math.min((now - lastTime) / 1000, 1);
     lastTime = now;
     if (!document.hidden) {
-      ftue.update();
+      if (!game.eventIntro) ftue.update();
       // 2.8.23 · the tutorial can slow time for the first-feed hero moment
       const dt = realDt * ftue.timeScale;
       if (game.active) clock += dt;
@@ -1835,7 +1870,7 @@ try {
       meta.live.d.ads = { key: "", used: 0 };
       if (meta.data.chestAds) meta.data.chestAds.used = 0;
     }],
-    ["time", "+1:00 day time", () => game.mode === "playing" && (game.time += 60)],
+    ["time", "+0:30 day time", () => game.mode === "playing" && (game.time += 30)],
     ["fever", "Fever now", () => game.mode === "playing" && !game.fever && ftue.fever()],
     ["end", "End day now", () => {
       if (game.mode !== "playing") return;

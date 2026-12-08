@@ -1,0 +1,22 @@
+/* 2.14.12: approved painted illustrations, with live glass and editable text. */
+#event-intro{position:absolute;inset:0;z-index:80;display:grid;place-items:center;background:#003e4b9c;touch-action:manipulation}
+.event-intro-card{width:87%;padding:4cqw 3.2cqw 4.6cqw;border-radius:10cqw;border:1.5px solid #e1ffffdd;border-top:2px solid white;background:linear-gradient(135deg,#e4ffff8c,#b4f5fa66 65%,#d9ffff80);backdrop-filter:blur(10px);box-shadow:inset 0 2px 5px #ffffffe0,inset 0 -2px 5px #b3ffffce,0 0 12px #60f9ff45,0 8px 22px #003b4a33;text-align:center;color:#075563;outline:none;animation:event-arrive .2s ease-out}
+.event-intro-card h2{font-size:6.5cqw;font-weight:900;line-height:1.15;letter-spacing:-.5px;margin:0 0 2.5cqw;color:var(--event-color)}
+.event-intro-art{display:block;width:100%;height:58cqw;object-fit:contain}
+.event-intro-benefit{display:flex;align-items:center;justify-content:center;gap:1.5cqw;font-size:4.8cqw;font-weight:800;line-height:1.2;margin:3cqw 0 4cqw;white-space:nowrap}
+.event-intro-benefit svg{width:8cqw;height:8cqw;flex:none}.event-intro-card small{font-size:4.1cqw;color:#49727c}
+.event-intro-open .ftue-hand,.event-intro-open .ftue-mask,.event-intro-open .ftue-spot,.event-intro-open #prep-banner{visibility:hidden!important}
+#round-info{width:max-content;max-width:42%;flex-wrap:nowrap;white-space:nowrap}
+#round-number{display:inline-flex;align-items:center;gap:1cqw;white-space:nowrap;line-height:1}
+#round-info svg,#round-number svg{flex-shrink:0;display:block}
+#trash{left:17%;right:auto}
+.ui-tiers>button.school-tier{position:relative;min-width:0;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 3px;border:0;border-radius:12px;background:#ffffffb0}
+.ui-tiers>button.school-tier.now{background:#fff;box-shadow:0 0 0 2px #ff6f9f}
+.ui-tiers>button.school-tier.done{background:#e6f6ea}
+.event-card.school>em{background:#f34a66;color:#f34a66;width:10px;height:10px;min-width:0;padding:0;border:1px solid white;font-size:0}
+.school-tier.ready{animation:tier-ready 1.6s ease-in-out infinite}
+.school-ready-dot{display:block!important;position:absolute!important;right:0;top:0;width:9px;height:9px;min-width:9px!important;padding:0!important;border:1px solid white;border-radius:50%;background:#f34a66!important}
+.pet-heart{pointer-events:none;color:#ff78af}
+@keyframes tier-ready{50%{translate:0 -3px}}
+@keyframes event-arrive{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.event-intro-card,.school-tier.ready{animation:none}.pet-heart{animation:none}}

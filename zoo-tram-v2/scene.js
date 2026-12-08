@@ -3684,6 +3684,14 @@ export async function createScene(canvas) {
           head.rotation.y = -side * 0.16;
           head.rotation.x = Math.sin(time * 5 + j) * 0.04;
         }
+        if (animal.userData.petAge !== undefined) {
+          const occupied = isActive && (order.active || order.reactionLeft > 0);
+          if (occupied || animal.userData.petAge >= 0.95) delete animal.userData.petAge;
+          else {
+            if (state.active) animal.userData.petAge += dt;
+            animateCelebration(animal, i, 'happy', animal.userData.petAge);
+          }
+        }
         if (animal.userData.roarMouth) {
           animal.userData.roarMouth.visible =
             (isActive &&
@@ -4507,6 +4515,27 @@ export async function createScene(canvas) {
     orderPositions,
     enclosurePositions,
     stations,
+    // Click-only hit test against each model's projected head bounds; never
+    // creates a competing DOM layer over orders, cleaning targets or arrows.
+    petAt(x, y, state) {
+      if (!state.active || state.travel || state.inPrep || mapBlend > 0.02) return null;
+      const i=state.station, g=stations[i], order=state.orders[i], now=performance.now();
+      const hits=[];
+      for (const [j, animal] of g.userData.animals.entries()) {
+        if (!animal.visible || j>=state.animalCounts[i]) continue;
+        const box=new THREE.Box3().setFromObject(animal.userData.head), points=[];
+        for (const a of [box.min.x,box.max.x]) for (const b of [box.min.y,box.max.y]) for (const c of [box.min.z,box.max.z])
+          points.push(project(new THREE.Vector3(a,b,c)));
+        const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y)),bottom=Math.max(...points.map(p=>p.y));
+        if (x>=left && x<=right && y>=top && y<=bottom)
+          hits.push({animal,j,x:(left+right)/2,y:top,d:Math.hypot(x-(left+right)/2,y-(top+bottom)/2)});
+      }
+      const hit=hits.sort((a,b)=>a.d-b.d)[0];
+      if (!hit || (hit.j===Math.max(0,order.animalIndex) && (order.active || order.reactionLeft>0)) ||
+          now-(hit.animal.userData.petAt ?? -Infinity)<1000) return null;
+      hit.animal.userData.petAt=now;hit.animal.userData.petAge=0;invalidated=true;
+      return {x:hit.x,y:hit.y,index:hit.j};
+    },
     prepare,
     setDragSource(id) {
       dragSource = id;

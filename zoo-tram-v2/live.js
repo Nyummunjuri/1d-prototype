@@ -208,7 +208,6 @@ export class ZooLive {
       tiers: [],
       double: false,
     });
-    this.notify("School trip! Students throw lollipops for 24h");
   }
   startRace(now = this.now()) {
     Object.assign(this.d.race, {
@@ -321,14 +320,23 @@ export class ZooLive {
     s.piles[station]--;
     s.candy++;
     this.count("candy");
-    L.school.tiers.forEach((t, i) => {
-      if (s.candy >= t.need && !s.tiers.includes(i)) {
-        s.tiers.push(i);
-        this.notify(`School trip tier ${i + 1}! ${this.grant(t.reward)}`);
-      }
-    });
     this.changed();
     return true;
+  }
+  schoolTierReady(i) {
+    const tier = L.school.tiers[i], s = this.d.school;
+    return !!tier && s.candy >= tier.need && !s.tiers.includes(i);
+  }
+  get schoolReadyCount() {
+    return L.school.tiers.filter((_, i) => this.schoolTierReady(i)).length;
+  }
+  claimSchoolTier(i) {
+    if (!this.schoolTierReady(i)) return false;
+    const reward = L.school.tiers[i].reward;
+    this.d.school.tiers.push(i);
+    this.grant(reward);
+    this.changed();
+    return reward;
   }
   // ---------------- Zoo Race + paws ----------------
   pawsFor(food, mood) {

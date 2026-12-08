@@ -73,7 +73,9 @@ export function metaNav(meta) {
       ["store", "bag", "Shop"],
     ].filter(([id]) => id !== "boosts" || meta.unlocked("boosts"));
   const badge = (id) =>
-    id === "quests" && live.goalBadges
+    (id === 'store' || id === 'events') && live.schoolReadyCount
+      ? '<em class="school-ready-dot" aria-label="School trip reward ready"></em>'
+      : id === "quests" && live.goalBadges
       ? `<em>${live.goalBadges}</em>`
       : id === "events" && (live.michelinActive || live.schoolActive)
         ? "<em class='hot'>!</em>"
@@ -328,11 +330,11 @@ function eventsTab(meta, game) {
       }</small></div></div><div class="ui-chef-steps">${LIVE.michelin.rewards.map((rw, k) => `<div><b>${k + 1}</b>${rewardChips(rw)}</div>`).join("")}</div></article>`;
   const tiers = LIVE.school.tiers,
     maxNeed = tiers.at(-1).need;
-  const school = live.schoolActive
+  const school = live.schoolActive || live.schoolReadyCount
     ? `<article class="ui-event-card school"><div class="ui-event-head">${icon("lollipop")}<div><h3>School trip</h3><small>${icon("clock")}${time(sc.endAt, now)} left</small></div><b class="ui-candy">${icon("lollipop")}${sc.candy}</b></div>${hasPack("iap_candy") ? `<div class="iap-hero">${packArt("iap_candy", "")}</div>` : ""}<p>Every meal makes the students throw lollipops into the cage. Tap them to collect.</p><div class="ui-tiers">${tiers
         .map(
           (t, k) =>
-            `<div class="${sc.tiers.includes(k) ? "done" : sc.candy >= (tiers[k - 1]?.need || 0) ? "now" : ""}"><span class="need">${icon("lollipop")}${t.need}</span>${rewardChips(t.reward)}${sc.tiers.includes(k) ? `<i class="ok">${icon("check")}</i>` : ""}</div>`,
+            `<button type="button" class="school-tier ${sc.tiers.includes(k) ? "done" : live.schoolTierReady(k) ? "ready now" : ""}" data-meta="school-tier" data-id="${k}" aria-label="${sc.tiers.includes(k) ? 'Collected' : live.schoolTierReady(k) ? 'Collect' : 'Locked'} School trip tier ${k+1}" ${live.schoolTierReady(k) ? '' : 'disabled'}><span class="need">${icon("lollipop")}${t.need}</span>${rewardChips(t.reward)}${sc.tiers.includes(k) ? `<i class="ok">${icon("check")}</i>` : ""}</button>`,
         )
         .join("")}</div><div class="ui-track-bar slim"><i style="width:${Math.min(100, (sc.candy / maxNeed) * 100)}%"></i></div>${
         sc.double
@@ -391,8 +393,8 @@ export function eventCards(meta) {
   cards.push({ tab: "quests", art: "goalxp", kind: "goals", label: "Keeper Goals", end: live.goalEndsAt(), badge: goalBadge || "" });
   if (live.michelinActive)
     cards.push({ tab: "events", art: "rat", kind: "chef", label: "Michelin Chef", end: d.michelin.endAt, tag: "Lv" + Math.min(5, d.michelin.level + 1) });
-  if (live.schoolActive)
-    cards.push({ tab: "events", art: "lollipop", kind: "school", label: "School trip", end: d.school.endAt, tag: String(d.school.candy) });
+  if (live.schoolActive || live.schoolReadyCount)
+    cards.push({ tab: "events", art: "lollipop", kind: "school", label: "School trip", end: d.school.endAt, tag: String(d.school.candy), badge: live.schoolReadyCount ? '●' : '' });
   // a new zone only shows up once the player can actually open it
   if (!meta.data.polar && meta.canUnlockPolar())
     cards.push({ tab: "polar", art: "snow", kind: "polar", label: "Unlock Polar", note: "Unlock!", tag: "New" });

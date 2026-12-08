@@ -303,7 +303,7 @@ export class ZooGame {
     return this.mode !== "playing";
   }
   get active() {
-    return !this.paused && !this.ended;
+    return !this.paused && !this.eventIntro && !this.ended;
   }
   get cleaning() {
     return false;
@@ -530,8 +530,7 @@ export class ZooGame {
       return this.takeFood(key);
     }
     if (this[key] === "burnt") {
-      this.discard(key);
-      return { ok: true, kind: "discarded", source: key };
+      return { ok: false, reason: "burnt", source: key };
     }
     // 2.9 · corn waits on the grill for a flip; carrots need quick taps
     if (this[key] === "flip") {
@@ -864,7 +863,7 @@ export class ZooGame {
       paws: LIVE.michelin.dishPaws,
     };
   }
-  // ---- watch an ad (max 5 a day, once a day-round): +1 minute ----
+  // ---- watch an ad (max 5 a day, once a day-round): +30 seconds ----
   get canExtend() {
     return (
       this.mode === "playing" &&
