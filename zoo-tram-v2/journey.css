@@ -1296,3 +1296,9 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 .fac-pin:after{content:"";position:absolute;left:50%;bottom:-1.6cqw;width:2.4cqw;height:2.4cqw;background:inherit;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:translateX(-50%) rotate(45deg)}
 .float-effect.facility-hud{font-size:4.6cqw;color:#fff;text-shadow:0 2px 0 #b5487e}
 .float-effect.facility-hud svg{width:7cqw;height:7cqw}
+/* 2.12.1 · smaller order bubble and patience bar: the set stays smaller than the animal */
+.order{width:13cqw}.order .bubble{height:12cqw}.order svg{width:10.5cqw;height:10.5cqw}
+.order .bubble:after{width:2.2cqw;height:2.2cqw;bottom:-1cqw;left:calc(50% - 1.1cqw)}
+.order .patience{width:10cqw;height:1.8cqw;margin-top:2.2cqw;border-width:.35cqw}
+.order .bubble .recipe svg{width:5cqw;height:5cqw}.order .bubble .recipe{top:-2.6cqw}
+.order.neighbor{width:9cqw}.order.neighbor .bubble{height:8.3cqw}.order.neighbor svg{width:6.5cqw;height:6.5cqw}.order.neighbor .patience{width:7cqw;height:1.4cqw;margin-top:1.6cqw}

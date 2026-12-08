@@ -4022,8 +4022,9 @@ export async function createScene(canvas) {
       const animal = g.userData.animal,
         v = new THREE.Vector3(
           0,
+          // 2.12.1 · the bubble sits just above the head (was +0.85: it floated far behind)
           CLAY_HEIGHT[g.userData.type]
-            ? CLAY_HEIGHT[g.userData.type] + 0.85
+            ? CLAY_HEIGHT[g.userData.type] + 0.13
             : g.userData.type === "giraffe"
               ? 3.7
               : 3.2,
