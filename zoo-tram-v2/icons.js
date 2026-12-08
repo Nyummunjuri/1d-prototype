@@ -143,6 +143,8 @@ Object.assign(shapes, {
   "smoothie-orange": '<path d="M20 22h24l-3 32H23Z" fill="#ffa12e"/><path d="M36 22l6-14" stroke="#8fd4ff" stroke-width="3"/>',
   blender: '<rect x="18" y="44" width="28" height="12" rx="4" fill="#3fb98a"/><path d="M22 16h20l-3 28H25Z" fill="#cfefff"/><rect x="20" y="12" width="24" height="6" rx="3" fill="#2a77c4"/>',
   board: '<rect x="10" y="30" width="44" height="18" rx="5" fill="#e6b97c"/><path d="M16 36h22" stroke="#dfe8ee" stroke-width="4" stroke-linecap="round"/>',
+  knife: '<path d="M30 30 54 14 50 26 34 38Z" fill="#d9e6ee"/><path d="M12 48 30 34l4 4-16 14Z" fill="#b06a3a"/>',
+  grill: '<rect x="10" y="34" width="44" height="16" rx="5" fill="#e2533f"/><rect x="12" y="26" width="40" height="8" rx="3" fill="#3a3f4a"/><ellipse cx="32" cy="24" rx="12" ry="5" fill="#c5683a"/>',
 });
 // 2.10.1 · Food trays upgrade (clay webp; vector fallback)
 Object.assign(shapes, {

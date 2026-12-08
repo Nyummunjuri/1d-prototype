@@ -70,14 +70,14 @@ export function createHud({
   const percent = (n) => (n * 100).toFixed(2) + "%";
   // 2.10.3 · recipe hints on order bubbles: ingredient(s) + the station that makes it
   const RECIPE_ICONS = {
-    steak: ["raw", "fire"],
-    chicken: ["raw-chicken", "fire"],
-    corn: ["raw-corn", "fire"],
-    fish: ["raw-fish", "board", "fire"],
-    leaves: ["leaves", "board"],
-    carrot: ["raw-carrot", "board"],
-    vegetables: ["vegetables", "board"],
-    salad: ["salad", "board"],
+    steak: ["raw", "grill"],
+    chicken: ["raw-chicken", "grill"],
+    corn: ["raw-corn", "grill"],
+    fish: ["raw-fish", "knife", "grill"],
+    leaves: ["leaves", "knife"],
+    carrot: ["raw-carrot", "knife"],
+    vegetables: ["vegetables", "knife"],
+    salad: ["salad", "knife"],
     "smoothie-banana": ["banana", "blender"],
     "smoothie-apple": ["apple", "blender"],
     "smoothie-orange": ["orange", "blender"],
@@ -225,8 +225,10 @@ export function createHud({
             : status === "flip"
               ? "replay"
               : status === "chop"
-                ? "bolt"
-                : "clock";
+                ? "knife"
+                : status === "blend"
+                  ? "blender"
+                  : "clock";
       toggle(el, "needs-flip", status === "flip");
       toggle(el, "needs-chop", status === "chop");
       html(badge, icon(symbol));
