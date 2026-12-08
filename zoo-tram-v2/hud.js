@@ -118,8 +118,13 @@ export function createHud({
     anchor,
     el: $(id),
   }));
-  for (const { id, el } of anchors) {
+  for (const a of anchors) {
+    const { id, el } = a;
     const ingredient = !!ingredientById(id);
+    a.w =
+      (id === "grill" ? 30 : id === "food-crate" ? 15 : id.startsWith("plate") ? 21 : ingredient ? 20 : id === "blender" ? 18 : 24) / 100;
+    a.h =
+      (id.startsWith("plate") || id === "food-crate" || ingredient ? 7 : id === "binder" ? 8 : id === "blender" ? 10 : 8.5) / 100;
     style(
       el,
       "width",
@@ -657,10 +662,14 @@ export function createHud({
       }
       return;
     }
-    for (const { el, anchor } of anchors) {
+    // 2.14.6 · kitchen controls stay inside the screen (no hit area past an edge), and
+    // they wait out the camera flight from the globe instead of sliding past the edge
+    const settling = game.mode === "playing" && (view.blend ?? 0) > 0.02;
+    toggle(document.getElementById("game"), "kitchen-settling", settling);
+    for (const { el, anchor, w, h } of anchors) {
       const p = view.project(anchor);
-      style(el, "left", percent(p.x));
-      style(el, "top", percent(p.y));
+      style(el, "left", percent(Math.max(w / 2 + 0.004, Math.min(1 - w / 2 - 0.004, p.x))));
+      style(el, "top", percent(Math.min(1 - h / 2 - 0.004, p.y)));
     }
     // 2.14.3 · the fruit shelf and the trash sit right under the counter (tall phones used to
     // leave a big empty gap above them at the very bottom of the screen)

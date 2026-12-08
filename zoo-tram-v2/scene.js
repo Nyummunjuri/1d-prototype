@@ -2249,6 +2249,7 @@ export async function createScene(canvas) {
     doorPoint = new THREE.Vector3(),
     busEye = new THREE.Vector3();
   let busRides = null,
+    busStart = null,
     roarCue = false;
   function rideOrder(g) {
     // the teachers lead the way out and close the line
@@ -2267,12 +2268,18 @@ export async function createScene(canvas) {
       bus = g.userData.bus;
     if (!bus) return;
     const on = !!state.schoolTrip && state.mode === "playing";
-    bus.visible = on;
     if (!on) {
+      bus.visible = false;
       busRides = null;
+      busStart = null;
       g.userData.welcomeAt = 0;
       return;
     }
+    // 2.14.6 · the bus waits for the day to start (after Prep time), so nothing covers it
+    if (busStart === null && !state.inPrep) busStart = time;
+    bus.visible = busStart !== null;
+    clock = busStart === null ? -1 : time - busStart;
+    busClock = clock;
     // face the long side to the camera when this cage is on screen
     if (state.station === 0) {
       g.updateMatrixWorld();
@@ -2296,10 +2303,11 @@ export async function createScene(canvas) {
     bus.updateMatrix();
     doorPoint.applyMatrix4(bus.matrix);
     doorPoint.y = 0.32;
-    if (!busRides) {
+    if (!busRides && busStart !== null) {
       busRides = new Map();
       rideOrder(g).forEach((j, n) => busRides.set(j, BUS_DOOR + 0.3 + n * RIDE_GAP));
     }
+    if (!busRides) return;
     let last = 0;
     busRides.forEach((start, j) => {
       const v = g.userData.visitors[j],
@@ -2312,8 +2320,15 @@ export async function createScene(canvas) {
     }
   }
   // Where a bus rider is: null once they reached their spot (normal crowd from then on).
-  function busRide(i, j, v, state, clock) {
-    if (i !== 0 || !busRides || !busRides.has(j) || state.mode !== "playing") return null;
+  let busClock = -1;
+  function busRide(i, j, v, state) {
+    if (i !== 0 || !state.schoolTrip || state.mode !== "playing") return null;
+    const clock = busClock;
+    // everyone rides the bus: until it arrives, the class is out of sight
+    if (!busRides || !busRides.has(j))
+      return busRides || v.userData.feverOnly && !v.userData.schoolRow
+        ? null
+        : { x: v.userData.homeX, z: v.userData.homeZ, y: v.userData.homeY, crowd: { dx: 0, walking: false, hidden: true, hey: -1, dir: 0 } };
     const t = clock - busRides.get(j),
       dx = v.userData.homeX - doorPoint.x,
       dz = v.userData.homeZ - doorPoint.z,
@@ -3811,7 +3826,7 @@ export async function createScene(canvas) {
         // 2.8.11 · a living crowd: everyone walks in when the day opens and
         // gives a little "hey!" wave; later people drift off to another cage
         // and someone new strolls in from the other side.
-        const ride = flee ? null : busRide(i, j, v, state, crowdClock);
+        const ride = flee ? null : busRide(i, j, v, state);
         const crowd = flee
           ? null
           : ride
@@ -4408,6 +4423,10 @@ export async function createScene(canvas) {
   resize();
   return {
     // 2.14.2 · true once when the lion roars hello to the school class (game plays the sound)
+    // 2.14.6 · 0 in a cage, 1 on the globe; in between while the camera flies
+    get blend() {
+      return mapBlend;
+    },
     takeRoar() {
       const cue = roarCue;
       roarCue = false;
