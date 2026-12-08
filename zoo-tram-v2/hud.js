@@ -684,6 +684,9 @@ export function createHud({
       style($("fruit-shelf"), "bottom", "auto");
       style($("trash"), "top", percent(top + 0.004));
       style($("trash"), "bottom", "auto");
+      // 2.14.16 · the active-boost badge rides in the same row, left of the trash
+      style($("active-boost"), "top", percent(top + 0.008));
+      style($("active-boost"), "bottom", "auto");
     }
     // 2.10.3 · the blender gauge follows the blender and its needle moves every frame
     if (game.blender === "blend") {

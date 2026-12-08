@@ -5,7 +5,11 @@
 .event-intro-art{display:block;width:100%;max-height:min(46dvh,300px);object-fit:contain;margin:10px 0 0}
 .event-intro-benefit{display:flex;align-items:center;justify-content:center;gap:8px;font-size:19px;font-weight:800;line-height:1.2;margin:10px 0 16px;white-space:nowrap}
 .event-intro-benefit svg{width:44px;height:44px;flex:none}
+.event-intro-benefit{margin-bottom:4px!important}
+.event-intro-ends{display:block;margin:0 0 14px;font-size:14px;font-weight:800;color:#6b97ac}
 .event-intro-card .reward-continue{margin-bottom:10px}
+/* 2.14.16: the active-boost badge sits at the far left of the shelf row (it covered the orange) */
+#active-boost{left:3%;right:auto}
 .event-intro-open .ftue-hand,.event-intro-open .ftue-mask,.event-intro-open .ftue-spot,.event-intro-open #prep-banner{visibility:hidden!important}
 #round-info{width:max-content;max-width:42%;flex-wrap:nowrap;white-space:nowrap}
 #round-number{display:inline-flex;align-items:center;gap:1cqw;white-space:nowrap;line-height:1}
@@ -20,3 +24,4 @@
 .pet-heart{pointer-events:none;color:#ff78af}
 @keyframes tier-ready{50%{translate:0 -3px}}
 @media(prefers-reduced-motion:reduce){.school-tier.ready{animation:none}.pet-heart{animation:none}}
+.kitchen-settling #active-boost{opacity:0!important}
