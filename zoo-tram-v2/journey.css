@@ -1278,7 +1278,7 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 @keyframes gauge-hit{50%{transform:translate(-50%,-50%) scale(1.12)}}
 
 /* 2.10.3 · recipe hint row under the dish in an order bubble */
-.order .bubble .recipe{position:absolute;z-index:2;left:50%;bottom:-3cqw;transform:translateX(-50%);display:flex;gap:.4cqw;padding:.4cqw 1.2cqw;border-radius:3cqw;background:#ffffffee;box-shadow:0 .4cqw .8cqw #1a3d5a30;white-space:nowrap}
+.order .bubble .recipe{position:absolute;z-index:2;left:50%;top:-3cqw;transform:translateX(-50%);display:flex;gap:.15cqw;padding:.1cqw .4cqw;border-radius:3cqw;background:#ffffffee;box-shadow:0 .4cqw .8cqw #1a3d5a30;white-space:nowrap}
 .order .bubble .recipe svg{width:6cqw;height:6cqw;filter:none}
 .order.neighbor .bubble .recipe{display:none}
 
