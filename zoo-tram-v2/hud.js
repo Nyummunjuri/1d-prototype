@@ -736,7 +736,7 @@ export function createHud({
     while (candyButtons.length < sweets.length) {
       const el = document.createElement("button");
       el.className = "candy-target";
-      el.innerHTML = icon("lollipop");
+      // 2.13.6 · the 3D lollipop is the art; this is only its tap area
       el.setAttribute("aria-label", "Pick up lollipop");
       $("candies").append(el);
       candyButtons.push(el);
@@ -747,7 +747,7 @@ export function createHud({
       el.dataset.candy = k;
       style(el, "--tilt", ((k * 47) % 70) - 35 + "deg");
       // Keep every lollipop on screen and above the counter.
-      position(el, Math.max(0.07, Math.min(0.93, p.x)), Math.max(0.3, Math.min(0.6, p.y)));
+      position(el, Math.max(0.05, Math.min(0.95, p.x)), Math.max(0.3, Math.min(0.56, p.y)));
     });
     const piles =
       game.active && game.travel === 0 ? view.poopPositions(game) : [];

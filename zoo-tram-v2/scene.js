@@ -2130,6 +2130,99 @@ export async function createScene(canvas) {
     g.position.z = -0.8;
     scene.add(g);
   });
+  // 2.13.6 · school-trip lollipops are real 3D candy in five colours. A kid at
+  // the fence throws each one over the rail; it spins through the air and lands
+  // on the same ground spots the tap targets use.
+  const CANDY_COLORS = [0xff5fa2, 0x4fb6ff, 0xffd23f, 0x5fd37a, 0xa47bff],
+    candyHead = new THREE.CylinderGeometry(0.08, 0.08, 0.035, 22),
+    candyStick = new THREE.CylinderGeometry(0.013, 0.013, 0.2, 6),
+    candyMats = CANDY_COLORS.map((color) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const x = c.getContext("2d");
+      x.fillStyle = "#" + color.toString(16).padStart(6, "0");
+      x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = "#ffffff";
+      x.lineWidth = 9;
+      x.lineCap = "round";
+      x.beginPath();
+      for (let t = 0; t < 1; t += 0.01) {
+        const a = t * Math.PI * 5,
+          r = 4 + t * 58;
+        x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+      }
+      x.stroke();
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const cap = new THREE.MeshStandardMaterial({ map, roughness: 0.35 });
+      return [mat(color, 0.35), cap, cap];
+    });
+  stations.forEach((g) => {
+    const items = [];
+    for (let k = 0; k < 10; k++) {
+      const pop = new THREE.Group();
+      pop.userData.dynamic = true;
+      const head = new THREE.Mesh(candyHead, candyMats[k % CANDY_COLORS.length]);
+      head.castShadow = true;
+      pop.add(head);
+      const stick = new THREE.Mesh(candyStick, mat(0xfbf7ee, 0.5));
+      stick.rotation.z = Math.PI / 2;
+      stick.position.x = 0.17;
+      stick.castShadow = true;
+      pop.add(stick);
+      pop.scale.setScalar(2.1);
+      pop.visible = false;
+      g.add(pop);
+      items.push(pop);
+    }
+    g.userData.candy = { items, shown: -1 };
+  });
+  function candySpot(g, k) {
+    const spot = g.userData.piles[k % 5].position,
+      ring = Math.floor(k / 5),
+      a = k * 2.4;
+    return new THREE.Vector3(
+      spot.x + Math.cos(a) * (0.16 + ring * 0.2),
+      0.07,
+      spot.z + Math.sin(a) * (0.12 + ring * 0.16),
+    );
+  }
+  function updateCandy(time, state) {
+    const live = state.meta?.live;
+    stations.forEach((g, i) => {
+      const c = g.userData.candy,
+        n = live && state.mode === "playing" ? Math.min(c.items.length, live.pile(i)) : 0;
+      if (c.shown >= 0 && n > c.shown) {
+        const kids = g.userData.visitors.filter((v) => v.visible && !v.userData.exitAge);
+        for (let k = c.shown; k < n; k++) {
+          const item = c.items[k],
+            thrower = kids.length ? kids[(k * 7 + i) % kids.length] : null;
+          item.userData.from = thrower
+            ? thrower.position.clone().add(new THREE.Vector3(0, 1.05 * thrower.scale.y, 0))
+            : candySpot(g, k).add(new THREE.Vector3(0, 2.2, -1.5));
+          item.userData.t0 = time + (k - c.shown) * 0.18;
+          if (thrower) thrower.userData.throwAt = item.userData.t0;
+        }
+      } else if (c.shown < 0) c.items.forEach((item) => (item.userData.t0 = -99));
+      c.shown = n;
+      c.items.forEach((item, k) => {
+        item.visible = k < n && time >= (item.userData.t0 ?? -99);
+        if (!item.visible) return;
+        const to = candySpot(g, k),
+          u = (time - item.userData.t0) / 0.85;
+        if (u < 1 && item.userData.from) {
+          item.position.lerpVectors(item.userData.from, to, u);
+          item.position.y += Math.sin(u * Math.PI) * 1.1;
+          item.rotation.set(u * 9, k, u * 5);
+        } else {
+          const b = Math.max(0, time - item.userData.t0 - 0.85);
+          item.position.copy(to);
+          item.position.y += 0.07 + Math.abs(Math.sin(b * 14)) * 0.08 * Math.exp(-b * 7);
+          item.rotation.set(0.75, ((k % 3) - 1) * 0.5, 0.15); // propped up so the swirl faces the camera
+        }
+      });
+    });
+  }
   const chefRat = makeChefRat(),
     ratSpot = new THREE.Vector3(),
     ratHead = new THREE.Vector3();
@@ -2952,6 +3045,7 @@ export async function createScene(canvas) {
       crowdStart = time;
     }
     const crowdClock = time > 0 ? time - crowdStart : 999;
+    updateCandy(time, state);
     if (state.fever && !feverAt) feverAt = time;
     else if (!state.fever) feverAt = 0;
     // Sunday night zoo: dim the sun, deepen the sky; restore on every other day.
@@ -3596,6 +3690,10 @@ export async function createScene(canvas) {
           i,
           j,
         );
+        // 2.13.6 · the kid who throws a lollipop swings an arm up
+        const throwAge = time - (v.userData.throwAt ?? -99);
+        if (throwAge >= 0 && throwAge < 0.45)
+          v.userData.arms[1].rotation.z = 2.6 * Math.sin((throwAge / 0.45) * Math.PI);
         if (crowd && crowd.walking) {
           v.position.y += Math.abs(Math.sin(time * 9 + j)) * 0.05;
           v.userData.arms.forEach((arm, k) => (arm.rotation.x = Math.sin(time * 9 + k * Math.PI) * 0.35));
