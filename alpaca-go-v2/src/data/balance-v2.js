@@ -131,6 +131,7 @@ export function awardMedal(state, courseIndex, place) {
   if (total === 21) gems += BOOK_GEMS;
   state.gems = (state.gems || 0) + gems;
   state.medalNews = { courseIndex, place, gems, at: Date.now() };
+  state.medalFresh = { courseIndex, place, at: state.medalNews.at };
   return gems;
 }
 export const medalCount = (state) =>

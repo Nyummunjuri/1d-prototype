@@ -30,7 +30,7 @@ const CSS = `
 .mbk-top h2{margin:0;font-weight:400;font-size:7vh;color:#fff}
 .mbk-top .ss{padding:1vh 2vh;border-radius:2.4vh;background:#fff;font-size:3.6vh;color:#e0557a}
 .mbk-top button{margin-left:auto;width:10vh;height:10vh;border:0;border-radius:50%;background:#e0557a;color:#fff;font:6vh Lilita,sans-serif;box-shadow:0 .8vh #a93a58}
-.mbk-body{display:grid;grid-template-columns:52vh 1fr;gap:2.4vh;height:87vh;padding:0 3vh 3vh}
+.mbk-body{display:grid;grid-template-columns:52vh minmax(0,1fr);gap:2.4vh;height:87vh;padding:0 3vh 3vh}
 .mbk-gp{border-radius:4vh;background:linear-gradient(#6a55c4,#3f2f8e);box-shadow:0 1.4vh 3vh #0a194659,inset 0 0 0 .7vh #8f7be0;color:#fff;padding:3vh 2.6vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.4vh}
 .mbk-gp h3{margin:0;font-weight:400;font-size:4.4vh;text-align:center}
 .mbk-rw{display:flex;gap:1.6vh}
@@ -45,7 +45,7 @@ const CSS = `
 .mbk-bar em{position:absolute;inset:0;text-align:center;font:normal 3.6vh/5.4vh Lilita,sans-serif;text-shadow:0 .3vh 0 #0006}
 .mbk-tm{display:inline-flex;align-items:center;gap:1vh;padding:.4vh 2.2vh .4vh .6vh;border-radius:3vh;background:linear-gradient(#fff6c9,#ffe27a);box-shadow:0 0 0 .5vh #ffb61e;color:#6a3f1c;font-size:3.4vh}
 .mbk-tm img{height:5vh}
-.mbk-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:2.4vh}
+.mbk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:2.4vh}
 .mbk-cd{position:relative;display:flex;flex-direction:column;border-radius:3.6vh;background:linear-gradient(#fff,#fbf6ec);padding:1.6vh 1.6vh 1.4vh;box-shadow:0 1.4vh 3vh #0a194659}
 .mbk-cd.today{background:linear-gradient(#fffbe8,#fff1c4);box-shadow:0 1.4vh 3vh #0a194659,inset 0 0 0 .8vh #f5a51c}
 .mbk-cd .nm{display:block;font-weight:400;font-size:3.6vh;line-height:4.4vh;white-space:nowrap;text-align:center}
@@ -56,6 +56,10 @@ const CSS = `
 .mbk-mds{display:flex;justify-content:space-around;margin-top:1vh}
 .mbk-md{width:10vh;height:10vh;position:relative;background:center/contain no-repeat;filter:drop-shadow(0 .4vh .3vh #0003)}
 .mbk-md.no{filter:grayscale(1) brightness(1.15) opacity(.28)}
+.mbk-md.arriving{z-index:3;opacity:0}
+.mbk-md.sparkle:after{content:"✦";position:absolute;inset:-20%;color:#fff5a4;text-align:center;font:8vh/14vh Lilita;text-shadow:0 0 1vh #ffcf3a;pointer-events:none;animation:medal-sparkle .45s ease-out both}
+@keyframes medal-sparkle{0%{opacity:0;transform:scale(.5) rotate(-20deg)}35%{opacity:1}100%{opacity:0;transform:scale(1.5) rotate(20deg)}}
+@media(prefers-reduced-motion:reduce){.mbk-md.sparkle:after{animation:none}}
 .mbk-dot{position:absolute;right:-1vh;top:-1vh;width:5vh;height:5vh;border-radius:50%;background:radial-gradient(circle at 40% 30%,#ff5d7f,#e4284f 70%);border:.4vh solid #fff;color:#fff;font-size:3vh;line-height:4.2vh;text-align:center;box-shadow:0 .3vh .5vh #3c141466;z-index:2}
 .mbk-help{border-radius:3.6vh;border:.5vh dashed #ffffff55;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;text-align:center;font-size:3.4vh}
 .mbk-help div{display:flex;gap:1.4vh}.mbk-help span{display:flex;align-items:center;gap:.4vh;font-size:3.2vh}.mbk-help img{height:4.4vh}
@@ -91,16 +95,17 @@ export function openMedalBook(ctx) {
   // 28-day season from the first visit (placeholder until a real season calendar exists)
   const season = (st.medalSeasonAt ||= Date.now()), left = Math.max(0, season + 28 * 864e5 - Date.now());
   const dd = Math.floor(left / 864e5), hh = Math.floor((left % 864e5) / 36e5);
-  const fresh = st.medalNews && st.medalNews.at > (st.medalBookSeenAt || 0) ? st.medalNews.courseIndex : -1;
+  const arrival = st.medalFresh;
+  const fresh = arrival && book[arrival.courseIndex]?.[arrival.place] ? arrival.courseIndex : -1;
   st.medalBookSeenAt = Date.now();
   const COURSE_ART = { Grass: "grass", Mud: "mud", Snow: "snow" };
   const root = el("div", "mbk");
   const cards = Px.map((c, i) => {
     const row = book[i] || {};
-    return `<div class="mbk-cd${i === today ? " today" : ""}">${i === fresh ? '<div class="mbk-dot">!</div>' : ""}
+    return `<div class="mbk-cd${i === today ? " today" : ""}" data-course="${i}">${i === fresh ? '<div class="mbk-dot">!</div>' : ""}
       <b class="nm">${c.name}</b>
       <div class="mbk-pic" style="background-image:url(./img/headline/${c.name.toLowerCase().replace(/[^a-z]+/g, "-")}.webp);background-position:center"><span class="day">${i === today ? "TODAY" : DAYS[i]}</span><span class="ds">${c.ground} · ${c.m.toLocaleString("en-US")} m</span></div>
-      <div class="mbk-mds">${[1, 2, 3].map((p) => `<i class="mbk-md${row[p] ? "" : " no"}" style="background-image:url(${medalArt(i, p)})"></i>`).join("")}</div></div>`;
+      <div class="mbk-mds">${[1, 2, 3].map((p) => `<i data-place="${p}" class="mbk-md${row[p] ? "" : " no"}${i === fresh && p === arrival.place ? " arriving" : ""}" style="background-image:url(${medalArt(i, p)})"></i>`).join("")}</div></div>`;
   }).join("");
   const gem = `<img src="./img/ui/gem.webp">`;
   root.innerHTML = `<div class="mbk-top"><h2>Medal Book</h2><span class="ss">Season 1 · Meadow Bloom</span><button>✕</button></div>
@@ -112,8 +117,31 @@ export function openMedalBook(ctx) {
       <div class="mbk-grid">${cards}
         <div class="mbk-help">New medal<div><span>${gem}+${MEDAL_GEMS[1]}</span><span>${gem}+${MEDAL_GEMS[2]}</span><span>${gem}+${MEDAL_GEMS[3]}</span></div><small>gold · silver · bronze<br>full course set +${COURSE_SET_GEMS}</small></div></div>
     </div>`;
-  root.querySelector(".mbk-top button").onclick = () => root.remove();
+  let animation;
+  root.querySelector(".mbk-top button").onclick = () => { animation?.cancel(); root.remove(); };
   document.body.append(root);
+  if (fresh >= 0) {
+    const slot = root.querySelector(`[data-course="${fresh}"] [data-place="${arrival.place}"]`);
+    const art = new Image();
+    art.src = medalArt(fresh, arrival.place);
+    art.decode().catch(() => {}).then(async () => {
+      if (!root.isConnected) return;
+      slot.closest('.mbk-cd').scrollIntoView({block:'nearest',inline:'nearest'});
+      const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+      animation = slot.animate([
+        {opacity:0,transform:reduced?'none':'scale(1.8)',filter:'drop-shadow(0 0 2vh #ffcf3a)'},
+        {opacity:1,transform:reduced?'none':'scale(1.35)',filter:'drop-shadow(0 0 1.4vh #ffcf3a)',offset:.35},
+        {opacity:1,transform:'scale(1)',filter:'drop-shadow(0 .4vh .3vh #0003)'}
+      ],{duration:reduced?180:1100,easing:'cubic-bezier(.2,.8,.3,1)',fill:'forwards'});
+      try { await animation.finished; } catch { return; }
+      if (!root.isConnected) return;
+      slot.classList.remove('arriving');
+      animation.cancel();
+      slot.classList.add('sparkle');
+      if (st.medalFresh === arrival) st.medalFresh = null;
+      ctx.original?.save(true);
+    });
+  }
 }
 
 export function startV2Ui(ctx) {
