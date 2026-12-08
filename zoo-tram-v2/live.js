@@ -440,12 +440,29 @@ export class ZooLive {
     this.meta.addXp(B.zooLevel.xp.goal);
     const text = this.grant(t.reward);
     this.notify(`+${t.points} Keeper XP · ${text}`);
-    L.goals.track.forEach((m, k) => {
-      if (g.points >= m.need && !g.track.includes(k)) {
-        g.track.push(k);
-        this.notify(`Goal reward! ${this.grant(m.reward)}`);
-      }
-    });
+    this.changed();
+    return true;
+  }
+  // 2.10 · track rewards wait on the bar until the player taps them
+  trackReady(k) {
+    const g = this.d.goals,
+      m = L.goals.track[k];
+    return !!m && g.points >= m.need && !g.track.includes(k);
+  }
+  claimTrack(k) {
+    if (!this.trackReady(k)) return false;
+    const g = this.d.goals,
+      r = { ...L.goals.track[k].reward },
+      items = [];
+    g.track.push(k);
+    if (r.foodBox) items.push({ art: "foodbox", label: "Food box", value: r.foodBox });
+    if (r.coins) items.push({ art: "coin", label: "Coins", value: r.coins });
+    if (r.gems) items.push({ art: "gem", label: "Gems", value: r.gems });
+    if (r.chest) items.push({ art: "chest" + r.chest, label: r.chest[0].toUpperCase() + r.chest.slice(1) + " chest", value: 1 });
+    const text = this.grant(r, { reveal: false });
+    items.push(...this.lastGrantedCostumes);
+    this.meta.queueReward("Keeper reward!", r.chest || "gold", items);
+    this.notify(`Keeper reward · ${text}`);
     this.changed();
     return true;
   }
@@ -456,6 +473,7 @@ export class ZooLive {
         const t = this.task(day, i);
         if (t.done && !t.claimed) n++;
       }
+    for (let k = 0; k < L.goals.track.length; k++) if (this.trackReady(k)) n++;
     return n;
   }
   // ---------------- ads: only to extend a running day ----------------
@@ -473,6 +491,20 @@ export class ZooLive {
   // ---------------- food boxes ----------------
   get boxCount() {
     return this.d.boxes.basic + this.d.boxes.smart;
+  }
+  // 2.10 · a box serves L.foodBox.dishes dishes, one per tap; the crate shows boxes, not dishes
+  get crateCount() {
+    return this.boxCount + ((this.d.boxes.open || 0) > 0 ? 1 : 0);
+  }
+  useBoxDish() {
+    const b = this.d.boxes;
+    if (!((b.open || 0) > 0)) {
+      if (!this.takeBox()) return false;
+      b.open = L.foodBox.dishes || 3;
+    }
+    b.open--;
+    this.changed();
+    return true;
   }
   takeBox() {
     const b = this.d.boxes;

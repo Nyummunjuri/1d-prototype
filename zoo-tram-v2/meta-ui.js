@@ -259,8 +259,10 @@ function goalsTab(meta) {
   const status = view > today ? (view === today + 1 ? 'Claim tomorrow · progress counts now' : `Rewards unlock on Day ${view} · progress counts now`) : view < today ? 'Catch up today · rewards still available' : 'Play today · progress counts for all days';
   return `<section class="keeper-goals"><header class="keeper-header"><span class="keeper-emblem">${icon("goalxp")}</span><div><h2>Keeper Goals</h2><p>${icon("clock")} <span>Ends in ${time(live.goalEndsAt(), now)}</span></p></div></header><section class="keeper-progress" aria-label="Keeper XP rewards"><div class="keeper-progress-caption"><span>${icon("goalxp")} <b>${g.points}</b><small>Keeper XP</small></span><small>${max} XP grand prize</small></div><div class="keeper-milestones"><div class="keeper-rail"><i style="width:${Math.max(0, progress)}%"></i></div>${track
     .map((m, k) => {
-      const got = g.track.includes(k);
-      return `<div class="keeper-milestone${got ? " claimed" : ""}${k === track.length - 1 ? " grand" : ""}" aria-label="${m.need} XP${got ? ', collected' : ''}"><span class="keeper-prize">${k === track.length - 1 ? chestIcon("giant") : rewardChips(m.reward)}${got ? `<i>${icon("check")}</i>` : ""}</span><b>${m.need}</b></div>`;
+      const got = g.track.includes(k),
+        ready = live.trackReady(k),
+        prize = `${k === track.length - 1 ? chestIcon("giant") : rewardChips(m.reward)}${got ? `<i>${icon("check")}</i>` : ""}`;
+      return `<div class="keeper-milestone${got ? " claimed" : ""}${ready ? " ready" : ""}${k === track.length - 1 ? " grand" : ""}" aria-label="${m.need} XP${got ? ', collected' : ready ? ', ready to collect' : ''}">${ready ? `<button class="keeper-prize" id="goal-track-${k}" data-meta="goal-track" data-id="${k}" aria-label="Collect the ${m.need} XP reward">${prize}</button>` : `<span class="keeper-prize">${prize}</span>`}<b>${m.need}</b></div>`;
     })
     .join("")}</div></section><div class="keeper-day-heading"><b>Day ${view}</b><span>${status}</span></div><div class="keeper-tasks" id="goal-day-panel" role="tabpanel" aria-labelledby="goal-tab-${view}" tabindex="0">${rows}</div><nav class="keeper-days" role="tablist" aria-label="Browse all seven days">${tabs}</nav><p class="keeper-foot">${today < 7 ? `${icon("clock")} Next day in ${time(live.goalUnlockAt(today + 1), now)}` : `${icon("calendar")} All days are open · finish any remaining goals`}</p></section>`;
 }
@@ -323,7 +325,7 @@ function eventsTab(meta, game) {
     : `<article class="ui-event-card school off"><div class="ui-event-head">${icon("lollipop")}<div><h3>School trip</h3><small>${
         !meta.unlocked("school") ? `Opens at Zoo Lv ${B.zooLevel.unlock.school}` : sc.nextAt > now ? `Next trip in ${time(sc.nextAt, now)}` : "Arrives with your next day · 24h"
       }</small></div></div></article>`;
-  const boxes = `<article class="ui-row-card">${icon("foodbox")}<div><b>Food boxes ×${live.boxCount}</b><small>Ride on the mini tram · tap for a ready dish</small></div>${button("box-buy", `${icon("gem")}${LIVE.foodBox.gems}`, "", d.gems === undefined ? false : meta.data.gems < LIVE.foodBox.gems, "gem")}</article>`;
+  const boxes = `<article class="ui-row-card">${icon("foodbox")}<div><b>Food boxes ×${live.boxCount}</b><small>A crate on your tram · each box serves 3 dishes</small></div>${button("box-buy", `${icon("gem")}${LIVE.foodBox.gems}`, "", d.gems === undefined ? false : meta.data.gems < LIVE.foodBox.gems, "gem")}</article>`;
   return `${title("rat", "Events", "Timed bonuses on top of normal days")}${chef}${school}${boxes}${
     new URLSearchParams(location.search).has("debug") || new URLSearchParams(location.search).has("test")
       ? `<div class="debug-grid">${button("force", "Start Chef", 'data-id="michelin"')}${button("force", "Start School", 'data-id="school"')}${button("force", "Start Race", 'data-id="race"')}</div>`

@@ -2429,20 +2429,26 @@ export async function createScene(canvas) {
       box(hay, 0x9f8551, x, 0.28, 0.5, 0.045, 0.5, 0.018, 0.005);
   }
   // Shallow rectangular holding trays sit on the enclosure side.
-  box(kitchen, 0x258fc3, 0, 1.46, 3.14, 3.6, 0.025, 1.18, 0.08);
+  // 2.10: two trays to start; the Trays upgrade shows the 3rd and 4th.
   const plateFoods = [],
-    plateAnchors = [];
+    plateAnchors = [],
+    trayGroups = [];
   for (let i = 0; i < 4; i++) {
-    // Four compact trays: enough to stock dishes during the morning prep.
     const x = (i - 1.5) * 0.9,
-      z = 3.14;
-    box(kitchen, 0x90b8d0, x, 1.52, z, 0.84, 0.1, 1.04, 0.07);
-    box(kitchen, 0xeaf7ff, x, 1.58, z, 0.76, 0.06, 0.94, 0.06);
-    box(kitchen, 0xc6e4ef, x, 1.62, z, 0.64, 0.015, 0.75, 0.05);
+      z = 3.14,
+      tray = new THREE.Group();
+    tray.userData.dynamic = true;
+    kitchen.add(tray);
+    trayGroups.push(tray);
+    box(tray, 0x258fc3, x, 1.46, z, 0.9, 0.025, 1.18, 0.03);
+    box(tray, 0x90b8d0, x, 1.52, z, 0.84, 0.1, 1.04, 0.07);
+    box(tray, 0xeaf7ff, x, 1.58, z, 0.76, 0.06, 0.94, 0.06);
+    box(tray, 0xc6e4ef, x, 1.62, z, 0.64, 0.015, 0.75, 0.05);
     for (const side of [-1, 1])
-      box(kitchen, 0xf6fcff, x + side * 0.37, 1.65, z, 0.05, 0.1, 0.9, 0.02);
+      box(tray, 0xf6fcff, x + side * 0.37, 1.65, z, 0.05, 0.1, 0.9, 0.02);
     for (const side of [-1, 1])
-      box(kitchen, 0xf6fcff, x, 1.65, z + side * 0.44, 0.74, 0.1, 0.05, 0.02);
+      box(tray, 0xf6fcff, x, 1.65, z + side * 0.44, 0.74, 0.1, 0.05, 0.02);
+    batchStatic(tray);
     const food = new THREE.Group();
     food.position.set(x, 1.66, z);
     kitchen.add(food);
@@ -2527,6 +2533,64 @@ export async function createScene(canvas) {
   batchStatic(timerRig);
   const machineFire = { launcher: -9, timer: -9 },
     machineQueue = new Set();
+  // ---- 2.10 · food box crate: rides in along the rail and parks on the tram's front rim ----
+  const foodCrate = new THREE.Group();
+  foodCrate.userData.dynamic = true;
+  foodCrate.visible = false;
+  foodCrate.scale.set(1, 1, 2); // undo the kitchen's z squash
+  kitchen.add(foodCrate);
+  const crateBody = new THREE.Group();
+  crateBody.userData.dynamic = true;
+  foodCrate.add(crateBody);
+  box(crateBody, 0xc98a4b, 0, 0.2, 0, 0.6, 0.4, 0.42, 0.04);
+  for (const y of [0.07, 0.33]) box(crateBody, 0xa96a33, 0, y, 0.215, 0.62, 0.07, 0.02, 0.01);
+  for (const x of [-0.28, 0.28]) box(crateBody, 0x8f5726, x, 0.2, 0.215, 0.06, 0.4, 0.025, 0.01);
+  const crateLid = new THREE.Group();
+  crateLid.userData.dynamic = true;
+  crateLid.position.set(0, 0.41, -0.21); // hinge on the back edge
+  crateBody.add(crateLid);
+  box(crateLid, 0xb87a3e, 0, 0.02, 0.21, 0.64, 0.05, 0.44, 0.03);
+  const numeralCanvas = document.createElement("canvas");
+  numeralCanvas.width = 256;
+  numeralCanvas.height = 96;
+  const numeralTexture = new THREE.CanvasTexture(numeralCanvas);
+  numeralTexture.colorSpace = THREE.SRGBColorSpace;
+  const numeral = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.22),
+    new THREE.MeshBasicMaterial({ map: numeralTexture, transparent: true, depthWrite: false }),
+  );
+  numeral.position.set(0, 0.2, 0.236);
+  numeral.userData.dynamic = true;
+  crateBody.add(numeral);
+  const ROMAN = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  const roman = (n) => {
+    let out = "";
+    for (const [v, t] of ROMAN) while (n >= v) (out += t), (n -= v);
+    return out;
+  };
+  function paintNumeral(n) {
+    const c = numeralCanvas.getContext("2d"),
+      text = roman(Math.max(1, Math.min(3999, n)));
+    c.clearRect(0, 0, 256, 96);
+    let size = 84;
+    c.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+    const w = c.measureText(text).width;
+    if (w > 236) size = Math.floor((size * 236) / w);
+    c.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#3a1f0c";
+    c.globalAlpha = 0.92; // stencilled paint on wood
+    c.fillText(text, 128, 52);
+    numeralTexture.needsUpdate = true;
+  }
+  const crateLocal = new THREE.Vector3(),
+    crateAnchor = new THREE.Vector3();
+  let crateShown = 0, // number painted on the crate in view
+    cratePhase = "away", // away · in · parked · out · swap
+    crateT = 0,
+    crateHop = -9,
+    crateHopPending = false;
   kitchen.scale.z = 0.5;
   kitchen.position.z = 3.6;
   const anchors = {
@@ -2547,11 +2611,12 @@ export async function createScene(canvas) {
     "plate-1": plateAnchors[1],
     "plate-2": plateAnchors[2],
     "plate-3": plateAnchors[3],
+    "food-crate": crateAnchor,
   };
   // Machine anchors are not tap targets, so they live outside the HUD anchor map.
   const machineAnchors = { launcher: new THREE.Vector3(1.66, 1.95, 6.45) };
   kitchen.updateWorldMatrix(true, true);
-  for (const anchor of Object.values(anchors)) kitchen.localToWorld(anchor);
+  for (const [id, anchor] of Object.entries(anchors)) if (id !== "food-crate") kitchen.localToWorld(anchor);
   kitchen.localToWorld(machineAnchors.launcher);
   for (const station of stations) {
     station.userData.animals.forEach(prepareAnimal);
@@ -3488,12 +3553,92 @@ export async function createScene(canvas) {
       puff.material.opacity = (1 - phase) * 0.24;
     }
     for (let i = 0; i < plateFoods.length; i++) {
-      plateFoods[i].visible = dragSource !== "plate-" + i;
+      trayGroups[i].visible = i < state.plates.length;
+      plateFoods[i].visible = trayGroups[i].visible && dragSource !== "plate-" + i;
       const key = state.plates[i] || "";
       if (plateKeys[i] !== key) {
         traySlots[i].show(key);
         plateKeys[i] = key;
       }
+    }
+    // 2.10 · food crate on the tray rail
+    {
+      const live = state.meta?.live,
+        count = live?.crateCount || 0,
+        playing = state.mode === "playing" && !state.paused,
+        park = 0.55, // on the tram's front rim, just in front of the rail, clear of the trays
+        z = 2.12;
+      if (state.mode !== "playing") {
+        cratePhase = "away";
+        foodCrate.visible = false;
+      } else if (cratePhase === "away" && count > 0 && playing) {
+        cratePhase = "in";
+        crateT = 0;
+        crateShown = count;
+        paintNumeral(count);
+      } else if (cratePhase === "parked" && count !== crateShown) {
+        if (count < crateShown) {
+          cratePhase = "out";
+          crateT = 0;
+        } else {
+          crateShown = count;
+          paintNumeral(count);
+          crateHop = time;
+        }
+      }
+      const dtc = Math.min(dt, 0.05);
+      crateT += dtc;
+      let x = park,
+        y = 1.5,
+        spin = 0,
+        size = 1;
+      if (cratePhase === "in") {
+        // slides in from the right, runs a little past its spot, rolls back
+        const a = Math.min(1, crateT / 0.75),
+          b = Math.max(0, Math.min(1, (crateT - 0.75) / 0.35));
+        const ease = 1 - Math.pow(1 - a, 3),
+          back = b * b * (3 - 2 * b);
+        x = park + 3.6 * (1 - ease) - 0.32 * ease + 0.32 * back;
+        if (b >= 1) cratePhase = "parked";
+      } else if (cratePhase === "out") {
+        // the empty crate spins away; the next one spins in with its new number
+        const a = Math.min(1, crateT / 0.4);
+        spin = a * Math.PI * 2;
+        size = 1 - a;
+        y += a * 0.35;
+        x += a * 0.5;
+        if (a >= 1) {
+          if (count > 0) {
+            cratePhase = "swap";
+            crateT = 0;
+            crateShown = count;
+            paintNumeral(count);
+          } else cratePhase = "away";
+        }
+      } else if (cratePhase === "swap") {
+        const a = Math.min(1, crateT / 0.4),
+          e = 1 - Math.pow(1 - a, 3);
+        spin = (1 - e) * -Math.PI * 2;
+        size = e;
+        x += (1 - e) * 0.5;
+        y += (1 - e) * 0.35;
+        if (a >= 1) cratePhase = "parked";
+      }
+      // a tap: quick hop, the lid pops open and shuts
+      if (crateHopPending) (crateHop = time), (crateHopPending = false);
+      const hop = time - crateHop;
+      if (hop >= 0 && hop < 0.45) {
+        const k = Math.sin((hop / 0.45) * Math.PI);
+        y += k * 0.08;
+        crateLid.rotation.x = -k * 1.1;
+      } else crateLid.rotation.x = 0;
+      foodCrate.visible = cratePhase !== "away";
+      foodCrate.position.set(x, y, z);
+      foodCrate.rotation.y = spin;
+      foodCrate.scale.set(Math.max(0.001, size), Math.max(0.001, size), 2 * Math.max(0.001, size));
+      crateAnchor.copy(crateLocal.set(x, y + 0.22, z));
+      kitchen.localToWorld(crateAnchor);
+      if (!foodCrate.visible) crateAnchor.set(0, -999, 0);
     }
     // Upgrade machines.
     for (const kind of machineQueue) machineFire[kind] = time;
@@ -3776,6 +3921,13 @@ export async function createScene(canvas) {
     machine(kind) {
       machineQueue.add(kind);
       invalidated = true;
+    },
+    crateTap() {
+      crateHopPending = true;
+      invalidated = true;
+    },
+    get crateReady() {
+      return cratePhase === "parked";
     },
     reset() {
       targetOffset = 0;

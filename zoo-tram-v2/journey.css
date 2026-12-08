@@ -920,7 +920,7 @@
 .keeper-prize .ui-rewards{gap:0;flex-wrap:nowrap}
 .keeper-prize>i{position:absolute;right:-5px;bottom:-5px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #27724730}
 .keeper-prize>i svg{width:100%;height:100%}.keeper-milestone>b{font-size:11px;font-weight:900;color:#47718b}
-.keeper-milestone.claimed .keeper-prize{background:#e4fbd9;box-shadow:0 3px 0 #9ccf98}
+button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.ready .keeper-prize{background:linear-gradient(#fff6c8,#ffd65a);box-shadow:0 3px 0 #d9a321,0 0 0 3px #fff3;animation:keeper-ready 1s ease-in-out infinite}@keyframes keeper-ready{50%{transform:translateY(-3px) scale(1.06)}}.keeper-milestone.claimed .keeper-prize{background:#e4fbd9;box-shadow:0 3px 0 #9ccf98}
 .keeper-milestone.grand .keeper-prize{background:linear-gradient(#f6eaff,#e0d4fb);box-shadow:0 3px 0 #af9cd6}
 .keeper-milestone.grand .keeper-prize>svg{width:36px;height:36px;filter:drop-shadow(0 2px 1px #60499530)}
 .keeper-day-heading{display:flex;align-items:center;gap:9px;min-height:28px;padding:0 4px}
@@ -1240,3 +1240,5 @@
 #cookie-jar.can-treat{animation:jar-glow .9s ease-in-out infinite alternate}
 @keyframes jar-glow{to{box-shadow:0 3px 0 #c98a4a,0 0 0 5px #ffd25a88,0 0 18px #ffb45c}}
 #cookie-jar.empty{filter:grayscale(1);opacity:.6}
+
+.world-button[hidden]{display:none}

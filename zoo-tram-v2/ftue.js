@@ -431,7 +431,7 @@ export function createFtue({ root, game, meta, sound }) {
     pulse(null);
   }
 
-  // ---- 7. 2.9.6 · after day 1, on the zoo map: chest → goal → +1 animal → Start
+  // ---- 7. after day 1, on the zoo map: chest → 2 goals → Keeper reward → +1 lion → +1 tray → Start
   // One ghost hand at a time; a stray tap (another tab) is led back via its close button.
   const LESSON_ANIMAL = 0; // lion: +1 animal in an existing cage
   let mapSince = 0;
@@ -479,22 +479,33 @@ export function createFtue({ root, game, meta, sound }) {
         }
       }
     }
-    // 2. the first Keeper Goal ("log in"): claim it
+    // 2. 2.10 · two Keeper Goals, then the first reward on the Keeper bar
+    const live = M().live,
+      g = live?.d?.goals,
+      goalsSheet = () => sheet?.querySelector(".keeper-goals"),
+      goalEntry = () => [...document.querySelectorAll('[data-tab="quests"]')].find(visible);
     if (!done.mapGoal) {
-      const live = M().live,
-        claimable = live?.d?.goals && live.goalBadges > 0,
-        claimed = live?.d?.goals ? Object.keys(live.d.goals.claimed || {}).length : 0;
-      // one claim is the lesson; any other rewards are the player's to collect
-      done.goalsBefore ??= claimed;
-      if (!claimable || claimed > done.goalsBefore) done.mapGoal = true;
-      else {
-        if (sheet) {
-          const claim = sheet.querySelector('[data-meta="goal"]:not([disabled])');
-          if (claim) return point(claim);
-          return close();
+      let ready = 0;
+      if (g) for (let day = 1; day <= live.goalDay; day++)
+        for (let i = 0; i < 5; i++) {
+          const t = live.task(day, i);
+          if (t.done && !t.claimed) ready++;
         }
-        const entry = [...document.querySelectorAll('[data-tab="quests"]')].find(visible);
-        return point(entry);
+      const claimed = g ? Object.keys(g.claimed || {}).length : 0;
+      done.goalsBefore ??= claimed;
+      if (!ready || claimed - done.goalsBefore >= 2) done.mapGoal = true;
+      else {
+        if (goalsSheet()) return point(sheet.querySelector('[data-meta="goal"]:not([disabled])'));
+        if (sheet) return close();
+        return point(goalEntry());
+      }
+    }
+    if (!done.mapTrack) {
+      if (!g || !live.trackReady(0)) done.mapTrack = true;
+      else {
+        if (goalsSheet()) return point($("goal-track-0"));
+        if (sheet) return close();
+        return point(goalEntry());
       }
     }
     // 3. grow the zoo: one more lion in its cage
@@ -504,15 +515,24 @@ export function createFtue({ root, game, meta, sound }) {
         full = game.animalCounts[LESSON_ANIMAL] >= 3;
       if (game.animalCounts[LESSON_ANIMAL] > done.lionsBefore || full || game.coins < cost) done.mapAnimal = true;
       else {
-        if (sheet) {
+        if (sheet && $("buy-animal-" + LESSON_ANIMAL)) {
           const buy = $("buy-animal-" + LESSON_ANIMAL);
-          if (buy) {
-            buy.scrollIntoView({ block: "nearest" });
-            return point(buy);
-          }
-          return close();
+          buy.scrollIntoView({ block: "nearest" });
+          return point(buy);
         }
+        if (sheet) return close();
         return point($("park-zoo"));
+      }
+    }
+    // 4. 2.10 · one more food tray on the tram
+    if (!done.mapTray) {
+      done.traysBefore ??= game.upgrades.trays;
+      const cost = game.upgradeCost("trays");
+      if (game.upgrades.trays > done.traysBefore || cost === null || game.coins < cost) done.mapTray = true;
+      else {
+        if (sheet && $("upgrade-trays")) return point($("upgrade-trays"));
+        if (sheet) return close();
+        return point($("park-tram"));
       }
     }
     // 4. off to day 2
@@ -527,13 +547,15 @@ export function createFtue({ root, game, meta, sound }) {
       ["flip", game.grill === "flip", "grill", 1200],
       ["chop", game.binder === "chop", "binder", 900],
       ["cookie", game.canTreat?.(), "cookie-jar", 1500],
+      // 2.10 · the first food crate: show the tap once, when the animal in front is waiting
+      ["crate", !$("food-crate")?.hidden && !!game.orders?.[game.station]?.active, "food-crate", 900],
     ];
     for (const [key, need, id, wait] of lessons) {
       if (done[key]) continue;
       if (!need) {
         // the player did it: the grill flipped, the board finished, a cookie went out
         const used = game.cookiesUnlocked && game.cookiesLeft < B.cookies.perDay;
-        if (key === "cookie" ? used : needSince[key]) done[key] = true;
+        if (key === "crate" ? false : key === "cookie" ? used : needSince[key]) done[key] = true;
         needSince[key] = 0;
         continue;
       }
@@ -589,6 +611,9 @@ export function createFtue({ root, game, meta, sound }) {
     restart,
     fever: startFever,
     onServe,
+    crateUsed() {
+      done.crate = true;
+    },
     get active() {
       return !!tour || (!!target && !hand.hidden);
     },

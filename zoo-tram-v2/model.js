@@ -221,7 +221,7 @@ export class ZooGame {
     this.coins = 0;
     this.totalEarned = 0;
     this.stars = 0;
-    this.upgrades = { grill: 0, tram: 0, prep: 0, timer: 0, launcher: 0 };
+    this.upgrades = { trays: 0, grill: 0, tram: 0, prep: 0, timer: 0, launcher: 0 };
     this.animalCounts = [...ANIMAL_COUNTS];
     this.history = [];
     this.nextDay = 1;
@@ -361,7 +361,7 @@ export class ZooGame {
     this.fromStation = 0;
     this.travel = 0;
     this.travelDuration = this.tramSeconds;
-    this.plates = Array(B.trays).fill(null);
+    this.plates = Array(this.trayCount).fill(null);
     this.held = null;
     this.grill = "empty";
     this.cook = 0;
@@ -809,41 +809,25 @@ export class ZooGame {
     this.dayLength += LIVE.ads.seconds;
     return true;
   }
-  // ---- food boxes: a ready-made dish drops onto a free tray ----
+  // ---- 2.10 · food boxes: one tap sends one ready dish straight to the animal in front ----
   useFoodBox() {
     const live = this.meta?.live;
-    if (!this.active || this.inPrep || !live?.boxCount) return { ok: false, reason: "empty" };
-    if (!this.plates.includes(null)) return { ok: false, reason: "full" };
-    const kind = live.takeBox();
-    const wanted = [
-      ...this.owned.filter((i) => this.orders[i].active).map((i) => this.orders[i].food),
-      ...(this.rat && !this.rat.done
-        ? this.rat.dishes.filter((f, i) => !this.rat.served.includes(i))
-        : []),
-    ].filter((f) => f !== "hay");
-    const pool = this.availableFoods.filter((f) => f !== "hay");
-    // Chef boxes (from packs and rewards) pick a dish someone is waiting for,
-    // Chef Rat's current dish first.
-    // A rat dish that is not already waiting on a tray comes first.
-    const ratDishes =
-      this.rat && !this.rat.done
-        ? this.rat.dishes.filter(
-            (f, i) =>
-              !this.rat.served.includes(i) &&
-              this.plates.filter((p) => p === f).length <
-                this.rat.dishes.filter((d, j) => d === f && !this.rat.served.includes(j)).length,
-          )
-        : [];
-    const list =
-      kind === "smart" && ratDishes.length
-        ? ratDishes
-        : kind === "smart" && wanted.length
-          ? wanted
-          : pool;
-    const food = list[Math.floor(this.random() * list.length)];
-    const slot = this.plate(food);
-    this.start();
-    return { ok: true, kind: "stored", source: "food-box", slot, food, box: kind };
+    if (!this.active || this.inPrep || !live?.crateCount) return { ok: false, reason: "empty" };
+    if (this.travel > 0) return { ok: false, reason: "blocked" };
+    const o = this.orders[this.station],
+      r = this.rat;
+    // Chef Rat at this cage first, then the animal's order (a two-dish order takes two taps)
+    const ratDish =
+      r && !r.done && r.station === this.station
+        ? r.dishes.find((f, i) => !r.served.includes(i))
+        : null;
+    const food = ratDish || (o.active ? o.food : null);
+    if (!food) return { ok: false, reason: "nothing" };
+    if (!live.useBoxDish()) return { ok: false, reason: "empty" };
+    // a box dish is always served fresh: it counts as a fast serve
+    if (!ratDish) o.patience = o.maxPatience;
+    const result = this.feed(food);
+    return { ...result, source: "food-crate", box: true };
   }
   // ---- 2.9 · cookie treats: an idle animal shows off (3 a day from day 7) ----
   get cookiesUnlocked() {
@@ -1045,6 +1029,9 @@ export class ZooGame {
     this.mode = "upgrades";
     return true;
   }
+  get trayCount() {
+    return B.trays + (this.upgrades.trays || 0);
+  }
   upgradeCost(kind) {
     return SETTINGS.upgradePrices[kind]?.[this.upgrades[kind]] ?? null;
   }
@@ -1054,6 +1041,7 @@ export class ZooGame {
       return false;
     this.coins -= cost;
     this.upgrades[kind]++;
+    if (kind === "trays") while (this.plates.length < this.trayCount) this.plates.push(null);
     return true;
   }
   animalCost(index) {

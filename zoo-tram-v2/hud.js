@@ -83,7 +83,7 @@ export function createHud({
     meter: $(meterId[id]),
     fill: $(meterId[id]).firstElementChild,
   }));
-  const trays = Array.from({ length: B.trays }, (_, i) => i).map((i) => ({
+  const trays = Array.from({ length: 4 }, (_, i) => i).map((i) => ({
     el: $("plate-" + i),
     badge: $("plate-" + i).querySelector(".plate-badge"),
   }));
@@ -107,6 +107,8 @@ export function createHud({
       "width",
       id === "grill"
         ? "30%"
+        : id === "food-crate"
+          ? "15%"
         : id.startsWith("plate")
           ? "21%"
           : ingredient
@@ -118,7 +120,7 @@ export function createHud({
     style(
       el,
       "height",
-      id.startsWith("plate")
+      id.startsWith("plate") || id === "food-crate"
         ? "7%"
         : ingredient
           ? "7%"
@@ -226,9 +228,10 @@ export function createHud({
     }
     trays.forEach(({ el, badge }, i) => {
       const food = game.plates[i];
+      el.hidden = i >= game.plates.length;
       toggle(el, "filled", !!food);
       toggle(el, "has-food", !!food);
-      text(badge, food === "fillet" ? "→" : food ? "↑" : i + 1);
+      text(badge, food === "fillet" ? "→" : food ? "↑" : "");
       attr(
         el,
         "aria-label",
@@ -441,19 +444,8 @@ export function createHud({
     toggle($("cookie-jar"), "can-treat", game.canTreat());
     toggle($("cookie-jar"), "empty", !game.cookiesLeft);
     text($("extend-left"), live.adsLeft + " left today");
-    // Food boxes ride as cars behind a tiny tram on the day track.
-    const n = live.boxCount;
-    html(
-      $("box-cars"),
-      n
-        ? Array.from({ length: Math.min(3, n) }, () => '<i class="car">' + icon("foodbox") + "</i>").join("") +
-            (n > 3 ? "<b>×" + n + "</b>" : "")
-        : "",
-    );
-    toggle($("box-tram"), "loaded", n > 0);
-    // The engine rides the day progress; its cars never fall off the start.
-    style($("box-tram"), "--p", percent(Math.min(1, game.elapsed / game.dayLength)));
-    prop($("box-tram"), "disabled", !n || !playing || game.inPrep);
+    // 2.10 · the food crate on the tray rail is its own tap target
+    $("food-crate").hidden = !(view.crateReady && playing && !game.inPrep);
     // Event chips: never more than two at once.
     const chips = [];
     if (game.rat || live.michelinActive)

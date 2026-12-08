@@ -4,7 +4,7 @@ export const BALANCE = Object.freeze({
   // ---- 2.6 week rhythm: seven in-game days, Monday to Sunday.
   firstDaySeconds: 45,
   prepSeconds: 15,
-  trays: 4,
+  trays: 2, // 2.10: start with two trays; the Trays upgrade adds up to two more
   week: [
     { name: "Monday", short: "Mon", seconds: 60, patience: 24, concurrency: 1, event: null },
     { name: "Tuesday", short: "Tue", seconds: 75, patience: 22, concurrency: 2, event: null },
@@ -75,8 +75,8 @@ export const BALANCE = Object.freeze({
   tip: 3,
   festival: { every: 5, patience: 1.3, coins: 1.5 },
   upgradeGrowth: 1.35,
-  upgradeBase: { grill: 90, tram: 70, prep: 80, timer: 140, launcher: 180 },
-  upgradeLevels: { grill: 3, tram: 3, prep: 3, timer: 1, launcher: 1 },
+  upgradeBase: { trays: 60, grill: 90, tram: 70, prep: 80, timer: 140, launcher: 180 },
+  upgradeLevels: { trays: 2, grill: 3, tram: 3, prep: 3, timer: 1, launcher: 1 },
   cookUpgradeFactor: 0.75,
   tramUpgradeFactor: 0.72,
   // Long-term habitat purchases: capybara, hyrax, then zebra by default; any order allowed.
@@ -267,7 +267,7 @@ export const BALANCE = Object.freeze({
   // ---- 2.7 · LiveOps: timed events stack on top of normal days ----
   live: {
     ads: { perDay: 5, perRound: 1, seconds: 60, offerAt: 10 },
-    foodBox: { gems: 12, pack: { id: "boxes5", count: 5, price: "$1.99" } },
+    foodBox: { gems: 12, dishes: 3, pack: { id: "boxes5", count: 5, price: "$1.99" } }, // 2.10: one box serves 3 dishes
     michelin: {
       unlockDay: 4,
       minutes: 30,
@@ -325,7 +325,7 @@ export const BALANCE = Object.freeze({
     goals: {
       days: 7,
       track: [
-        { need: 100, reward: { foodBox: 2 } },
+        { need: 50, reward: { foodBox: 1, coins: 60 } }, // 2.10: any two day-1 goals reach it (each is worth 25+)
         { need: 250, reward: { costumeBox: 1 } },
         { need: 450, reward: { gems: 30 } },
         { need: 700, reward: { chest: "gold" } },
@@ -343,7 +343,7 @@ export const BALANCE = Object.freeze({
       ],
       // Prototype targets, cumulative over this event. Rewards/XP match the old set.
       tasks: [
-        [["login", 1, 20, { coins: 50 }], ["served", 15, 30, { coins: 80 }], ["shows", 3, 25, { gems: 2 }], ["cooked", 15, 20, { coins: 60 }], ["coins", 500, 30, { foodBox: 1 }]],
+        [["login", 1, 25, { coins: 50 }], ["served", 8, 30, { coins: 80 }], ["shows", 3, 25, { gems: 2 }], ["cooked", 15, 25, { coins: 60 }], ["coins", 500, 30, { foodBox: 1 }]],
         [["login", 2, 20, { coins: 60 }], ["served", 40, 35, { coins: 120 }], ["fish", 10, 25, { gems: 3 }], ["shows", 8, 30, { boost: "snack" }], ["poop", 25, 25, { coins: 80 }]],
         [["login", 3, 20, { coins: 80 }], ["served", 70, 35, { coins: 150 }], ["stars", 20, 35, { gems: 5 }], ["candy", 20, 35, { foodBox: 1 }], ["water", 6, 25, { coins: 100 }]],
         [["login", 4, 20, { coins: 80 }], ["served", 100, 40, { coins: 180 }], ["shows", 20, 35, { boost: "turbo" }], ["cooked", 100, 35, { gems: 5 }], ["coins", 3000, 40, { foodBox: 1 }]],

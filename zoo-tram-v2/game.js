@@ -147,6 +147,8 @@ function restore() {
         SETTINGS.upgradePrices[kind].length,
         Math.max(0, Number(p.upgrades?.[kind]) || 0),
       );
+    // saves from before 2.10 had four trays: keep them
+    if (p.upgrades && !("trays" in p.upgrades)) game.upgrades.trays = SETTINGS.upgradePrices.trays.length;
     game.history = p.history || [];
     game.beginRound(p.nextDay);
     game.nextDay = p.nextDay;
@@ -399,27 +401,7 @@ function extendFeedback() {
   save();
   sync();
 }
-function flyFromBox(food, slot) {
-  const a = $("box-tram").getBoundingClientRect(),
-    rect = root.getBoundingClientRect(),
-    to = view.project(view.anchors["plate-" + slot]);
-  const el = document.createElement("div");
-  el.className = "flying-food box-flight";
-  el.innerHTML = icon(food);
-  el.style.left = a.x + a.width / 2 - rect.x + "px";
-  el.style.top = a.y - rect.y + "px";
-  el.style.setProperty("--dx", to.x * rect.width - (a.x + a.width / 2 - rect.x) + "px");
-  el.style.setProperty("--dy", to.y * rect.height - (a.y - rect.y) + "px");
-  root.append(el);
-  setTimeout(() => el.remove(), 700);
-}
 function foodFeedback(result, source) {
-  if (result?.ok && result.source === "food-box") {
-    flyFromBox(result.food, result.slot);
-    sound.play("place", 0.3);
-    sync();
-    return;
-  }
   if (result?.ok && result.rat) {
     flyFood(result.food, result.source || source, result.station);
     sound.play("coin", 0.35);
@@ -459,7 +441,7 @@ function foodFeedback(result, source) {
   } else {
     const reason = result?.reason || result;
     if (reason === "full") {
-      for (let i = 0; i < B.trays; i++) shake($("plate-" + i));
+      for (let i = 0; i < game.plates.length; i++) shake($("plate-" + i));
       notice("Trays full · food stays on the station");
     }
     if (reason === "burnt") {
@@ -780,7 +762,7 @@ $("grill").addEventListener("click", () => station("grill"));
 $("cookie-jar").addEventListener("click", giveCookie);
 $("binder").addEventListener("click", () => station("binder"));
 $("blender").addEventListener("click", () => station("blender"));
-for (let i = 0; i < B.trays; i++)
+for (let i = 0; i < 4; i++)
   $("plate-" + i).addEventListener("click", () => serve(i));
 $("prep-go").addEventListener("click", () => {
   if (game.skipPrep()) {
@@ -938,17 +920,16 @@ $("candies").addEventListener("click", (event) => {
     layout();
   }
 });
-$("box-tram").addEventListener("click", () => {
+$("food-crate").addEventListener("click", () => {
   const result = game.useFoodBox();
   if (!result.ok) {
-    shake($("box-tram"));
-    if (result.reason === "full") {
-      for (let i = 0; i < B.trays; i++) shake($("plate-" + i));
-      notice("Trays full · the box waits on the tram");
-    }
+    shake($("food-crate"));
     return;
   }
-  foodFeedback(result, "food-box");
+  view.crateTap();
+  ftue.crateUsed?.();
+  sound.play("place", 0.3, 0, 1.2);
+  foodFeedback(result, "food-crate");
   save();
 });
 $("extend-time").addEventListener("click", () => playAd("extend"));
@@ -964,6 +945,7 @@ $("overlay").addEventListener("click", (event) => {
   if (m) {
     if (m === "quest") meta.claimQuest(id);
     if (m === "goal") meta.live.claimGoal(Number(button.dataset.day), Number(id));
+    if (m === "goal-track") meta.live.claimTrack(Number(id));
     if (m === "goal-day") {
       meta.live.viewDay = Number(id);
       meta.changed();
@@ -1155,6 +1137,7 @@ const starRow = (count) =>
 const animalPortrait = (i) =>
   icon(SPECIES[i].id);
 const upgradeInfo = {
+  trays: ["plate", "Food trays", "One more tray to keep dishes ready."],
   grill: ["fire", "Grill", "Cook steak and fish faster."],
   tram: ["tram", "Tram", "Reach every enclosure faster."],
   prep: ["bundle", "Prep board", "Bundle, chop and mix faster."],
@@ -1541,6 +1524,7 @@ try {
           pantry: game.pantry,
           burn: game.burn,
           plates: game.plates,
+          crate: meta.live?.crateCount ?? 0,
           orders: game.orders,
           upgrades: game.upgrades,
           animalCounts: game.animalCounts,
@@ -1774,8 +1758,8 @@ try {
 // One listener for every button in the game. Gameplay buttons (stations, trays,
 // ingredients, candies, food box, prep) already play their own result sounds.
 {
-  const OWN_SOUND = ".world-button, .plate-button, #prep-go, #box-tram, .candy-target, #cheat-panel [data-cheat]:not([data-cheat=close])";
-  const REWARD = new Set(["quest", "goal", "weekly", "purchase", "polar", "box-buy", "costume-box", "boost-buy", "facility", "accessory", "craft"]);
+  const OWN_SOUND = ".world-button, .plate-button, #prep-go, #food-crate, .candy-target, #cheat-panel [data-cheat]:not([data-cheat=close])";
+  const REWARD = new Set(["quest", "goal", "goal-track", "weekly", "purchase", "polar", "box-buy", "costume-box", "boost-buy", "facility", "accessory", "craft"]);
   document.addEventListener(
     "click",
     (e) => {
