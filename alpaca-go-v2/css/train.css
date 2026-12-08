@@ -18,3 +18,6 @@
 .tr-ws.face i{width:72px;height:38px}.tr-ws.face i:after{width:28px;height:28px;left:5px;top:5px}.tr-ws.face.on i:after{left:39px}
 .tr-wpill{color:#c46a00}.tr-wpill img{width:36px;height:36px;object-fit:contain}
 .fx-dock .tr-wb{position:absolute;right:-12px;top:-22px;padding:2px 16px;border-radius:20px;background:#ffb92e;color:#fff;font:30px/40px Lilita;box-shadow:0 4px 0 #c98a12;text-shadow:0 2px 0 #a8650a;pointer-events:none}
+/* 9 Dec: grade badge on "Training complete!" uses the shared badge, sized up (was a 58px outlined letter) */
+.tr-stats.done .tr-g[data-g]{width:52px;height:52px;border-radius:14px;font-size:34px;line-height:52px;-webkit-text-stroke:0;filter:none}
+.fx-back.ah-back{right:var(--edge)}

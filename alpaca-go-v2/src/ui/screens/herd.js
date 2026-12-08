@@ -39,6 +39,7 @@ import {
   Sn,
   fn,
   rn,
+  tn,
   vn,
 } from "../components.js";
 import { C_, bs, es } from "../../data/equipment.js";
@@ -689,6 +690,9 @@ export function initialize() {
                 (I.style.height = `${HB / Z}px`));
             };
             V();
+            // 9 Dec: a white Back instead of RACE / SHEAR (Race is in the nav; shearing is the Shearing Shed on the ranch).
+            const BK = tn(n);
+            BK.classList.add("ah-back");
             let Q = Je(n, "RACE", () => {
                 l.retired
                   ? i.go(
@@ -863,6 +867,8 @@ export function initialize() {
                 if (
                   ((J.style.display = wt ? "none" : ""),
                   (Q.textContent = wt ? "SHEAR" : "RACE"),
+                  (Q.style.display = "none"),
+                  (BK.style.display = ""),
                   wt)
                 )
                   return (Rt(), requestAnimationFrame(Rt), Tt(ht), ct(Z));

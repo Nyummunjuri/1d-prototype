@@ -8,3 +8,12 @@
 .dg-rush-hero h2{display:inline-block;padding:16px 28px;border:4px solid white;border-radius:24px;background:#fbf6ec;color:#2d3f7a}.dg-rush-progress{gap:18px}.dg-rush-meter{flex:1;height:20px;background:#e5dfd2;border:3px solid white;border-radius:20px;overflow:hidden}.dg-rush-meter i{display:block;height:100%;background:linear-gradient(#ffe779,#ffbd28);border-radius:16px}
 .dg-training-slots{top:160px;padding:4px 10px;font-size:20px;line-height:22px;cursor:pointer}.dg-training-slots button{font-size:18px;line-height:20px;height:22px;padding:0 8px;margin-top:2px}.dg-training-slots button b{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dg-training-slots{top:154px}.dg-training-slots button{font-size:20px;line-height:22px;height:24px}
+
+/* 9 Dec: Training Rush as a left-column Home banner */
+.hw-rush{position:absolute;cursor:pointer;pointer-events:auto}
+.hw-rush .rush-plank{position:absolute;left:0;top:4px;width:304px;height:92px;border-radius:22px;background:linear-gradient(#6fd0ff,#2b92ea);box-shadow:inset 0 0 0 5px #fff,0 3px 6px #1e321447}
+.hw-rush .rush-cone{position:absolute;left:8px;top:-8px;width:100px;height:100px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(30,50,20,.28))}
+.hw-rush .rush-t{position:absolute;left:118px;top:12px;width:180px;font:400 38px/34px Lilita;font-style:italic;text-align:center;color:#fff;-webkit-text-stroke:7px #1b6dbb;paint-order:stroke fill}
+.hw-rush .rush-time{position:absolute;left:196px;top:74px;padding:0 12px;border-radius:14px;background:#fff;box-shadow:0 2px 4px #0003;font:400 24px/32px Lilita;color:#1b6dbb;white-space:nowrap}
+.hw-rush .hw-rush-dot{display:none;position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;background:#e8283c;box-shadow:0 0 0 4px #fff}
+.hw-rush.ready .hw-rush-dot{display:block}

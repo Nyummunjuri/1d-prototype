@@ -56,6 +56,14 @@ export function openRush(ctx){
  v.canvas.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{claimRush(st,+b.dataset.claim);refreshWallet(ctx);draw();});};draw();v.tick(draw);return v;
 }
 export function createRushEntry(ctx){
- liveStyle();const root=document.createElement('div');root.className='dg-home-entry';root.innerHTML='<div class="dg-canvas"></div>';const canvas=root.firstChild;fitCanvas(canvas);document.body.append(root);
- let lastHTML="";return show=>{root.hidden=!show;if(!show)return;const r=rushState(ctx.st),running=r?.start&&Date.now()<r.end;const html=`<button class="dg-rush-banner ${rushClaimable(ctx.st)?'ready':''}">${pic('feature/tr-cone')}<h2>Training Rush</h2><p>${running?fmtLeft(r.end-Date.now())+' left':r.start?'See rewards':'Available all day'}</p><div>${pic('gear/wizard')}${pic('gear/crown')}${pic('ui/gem')}</div><b>View event</b></button>`;if(html===lastHTML)return;lastHTML=html;canvas.innerHTML=html;canvas.querySelector('button').onclick=()=>openRush(ctx);};
+ // 9 Dec: a left-column Home banner (under Wool Orders) instead of a card in the middle of the ranch.
+ // Shown only while today's event is still playable: not started, running, or a tier waiting to be claimed.
+ liveStyle();let el=null,lastHTML="";
+ const build=()=>{const host=ctx.home?.root;if(!host)return null;const w=document.createElement('div');w.className='hw hw-rush';Object.assign(w.style,{left:'10px',top:'472px',width:'234px',height:'78px'});w.innerHTML='<div class="hw-in" style="transform:scale(.77);transform-origin:0 0"></div><i class="hw-rush-dot"></i>';w.onclick=()=>openRush(ctx);host.append(w);return w;};
+ return show=>{const r=show?rushState(ctx.st):null,running=!!(r?.start&&Date.now()<r.end),claim=!!r&&rushClaimable(ctx.st),open=!!r&&(!r.start||running||claim);
+  if(!el||!el.isConnected)el=build();if(!el)return;el.style.display=open?'':'none';if(!open)return;
+  el.classList.toggle('ready',claim);
+  const html=`<div class="rush-plank"></div>${pic('feature/tr-cone','rush-cone')}<div class="rush-t">TRAINING<br>RUSH</div><div class="rush-time">${running?fmtLeft(r.end-Date.now()):r.start?'Claim':'1 hour'}</div>`;
+  if(html!==lastHTML){lastHTML=html;el.firstChild.innerHTML=html;}};
 }
+
