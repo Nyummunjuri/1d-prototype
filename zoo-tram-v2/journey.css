@@ -1340,3 +1340,15 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 #overlay button:not(:disabled),.hud button:not(:disabled),.round:not(:disabled){transition:scale .08s}
 #overlay button:active:not(:disabled),.hud button:active:not(:disabled),.round:active:not(:disabled){scale:.93}
 @media(prefers-reduced-motion:reduce){.fac-pin,.fac-coin,.fac-coin:after,.fac-pin .spark,.coin-bump{animation:none!important}}
+/* 2.14.3 · keep the bottom row (fruit shelf, trash) clear of the phone's swipe-home zone:
+   the game ends a little above the bottom edge and the counter's skirt colour fills the gap */
+:root{--home-guard:max(3.5dvh,calc(env(safe-area-inset-bottom) + 12px))}
+body{place-items:start center}
+#game{height:calc(100dvh - var(--home-guard));width:min(100vw,calc((100dvh - var(--home-guard)) * .5625));box-shadow:0 var(--home-guard) 0 0 #036395}
+/* 9:16 and wider (desktop, tablets, video capture): no home gesture, keep the full frame */
+@media (min-aspect-ratio:5/9){body{place-items:center}#game{height:min(100dvh,177.7778vw);width:min(100vw,56.25dvh);box-shadow:0 20px 100px #32483160}}
+/* 2.14.3 · peek bubbles on the arrows: a thick countdown ring that drains with the animal's patience */
+.arrow-peek{--ring:#4fd36a;--left:1;border:4.5px solid transparent;background:radial-gradient(circle at 35% 30%,#f4fbff,#bfe6fb) padding-box,conic-gradient(var(--ring) calc(var(--left) * 1turn),#d6e6ef 0) border-box}
+.arrow-peek[data-mood=warn]{--ring:#ffb62e;border-color:transparent}
+.arrow-peek[data-mood=late]{--ring:#ff5a4f;border-color:transparent}
+.arrow-peek::after{background:#c9ebfb;border-color:var(--ring);border-right-width:4px;border-bottom-width:4px}

@@ -444,6 +444,8 @@ export function createHud({
         html(peek.firstChild, icon(o.food));
         text(peek.lastChild, hungry.length > 1 ? "+" + (hungry.length - 1) : "");
         attr(peek, "data-mood", left > 0.5 ? "ok" : left > 0.25 ? "warn" : "late");
+        // 2.14.3 · the ring drains with the animal's patience (quantised so the style rarely changes)
+        style(peek, "--left", (Math.round(Math.max(0, left) * 60) / 60).toFixed(3));
       }
     }
     renderOverlay();
@@ -645,6 +647,17 @@ export function createHud({
       const p = view.project(anchor);
       style(el, "left", percent(p.x));
       style(el, "top", percent(p.y));
+    }
+    // 2.14.3 · the fruit shelf and the trash sit right under the counter (tall phones used to
+    // leave a big empty gap above them at the very bottom of the screen)
+    {
+      const board = view.project(view.anchors.binder),
+        lowest = 1 - 0.022 - (0.12 * width) / height, // the old spot, 2.2% above the bottom
+        top = Math.min(lowest, board.y + 0.08);
+      style($("fruit-shelf"), "top", percent(top));
+      style($("fruit-shelf"), "bottom", "auto");
+      style($("trash"), "top", percent(top + 0.004));
+      style($("trash"), "bottom", "auto");
     }
     // 2.10.3 · the blender gauge follows the blender and its needle moves every frame
     if (game.blender === "blend") {
