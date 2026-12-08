@@ -83,19 +83,9 @@ export function createOriginalOnboarding(ctx) {
     recordCompletion();
     // Result controls belong to the screen. Never replace DONE/MEET with a timer.
     const done = doneButton();
-    if (done) { quietSince = 0; point(done, ""); return true; }
-    if (!completed || route === "home" || route === "title" || route === "born" || route === "shear" || route === "race") return false;
-    // Mud Run must return to Career, where the player explicitly presses RETIRE.
-    if (route === "route" && lessons.raced && !st.original.ftueRetired) return false;
-    const busy = ctx.ftueRetirementPending || document.querySelector(".dlg8,.rm-veil,.rt-confetti,.ftue-pop,.mbk,.v2-news,.v2-pair,.v2-ring,.ru,.dg-layer,.hop-shoe,#shield.on,#feat .fx-veil,#feat .eating,#feat .cr-prop");
-    if (busy) { quietSince = 0; clear(); return true; }
-    quietSince ||= performance.now();
-    clear();
-    if (performance.now() - quietSince >= 1500) {
-      completed = collected = false; quietSince = 0;
-      ctx.go("home");
-    }
-    return true;
+    // 9 Dec: no hand on DONE / MEET either.
+    // 9 Dec: no automatic return Home. Back is simply not taught (back() shows nothing in the FTUE).
+    return false;
   }
   function observe() {
     if (st.missions.feed) lessons.fed = true;
@@ -210,6 +200,11 @@ export function createOriginalOnboarding(ctx) {
     }
     if (read && done) {
       done();
+      clear();
+      return;
+    }
+    // 9 Dec: DONE and MEET buttons get no hand.
+    if (/DONE|MEET/.test(el.textContent || "")) {
       clear();
       return;
     }

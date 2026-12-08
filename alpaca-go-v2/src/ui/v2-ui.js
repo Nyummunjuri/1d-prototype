@@ -147,6 +147,17 @@ export function openMedalBook(ctx) {
 export function startV2Ui(ctx) {
   const st = ctx.st;
   setHopCtx(ctx);
+  // 9 Dec: fetch the Carrot Patch art early (cards, crop atlas, sprouts) so the planting lesson does not pop in.
+  const keep = [];
+  setTimeout(() => {
+    for (const f of ["carrot-1", "carrot-2", "carrot-3", "carrot-4", "crops", "crop-sprout", "crop-mid", "crop-1", "crop-2", "crop-3", "crop-4"]) {
+      const im = new Image();
+      im.decoding = "async";
+      im.src = `./img/feature/${f}.webp`;
+      im.decode?.().catch(() => {});
+      keep.push(im);
+    }
+  }, 1500);
   document.head.append(el("style", "", CSS));
   const dock = el("div", "v2-dock");
   // Hurdle Hop is switched off for now (7 Dec): the FTUE ends at Starry + Headline Cup.
