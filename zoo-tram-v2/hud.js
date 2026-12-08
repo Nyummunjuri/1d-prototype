@@ -7,7 +7,6 @@ import {
   hasPond,
 } from "./model.js";
 import { BALANCE as B, dayInfo, weekNumber } from "./balance.js";
-const NAV_TOP = 0.595; // keep in step with .navigation{top} in journey.css
 import { STATIONS } from "./model.js";
 import {
   INGREDIENTS,
@@ -696,9 +695,7 @@ export function createHud({
       style(target, "visibility", visible ? "visible" : "hidden");
       if (!visible) return;
       let x = Math.max(0.045, Math.min(0.955, p.x)) * width;
-      let y = Math.max(0.2, p.y) * height;
-      // 2.12.3 · a neighbour's bubble at the screen edge floats above the left/right arrow
-      if (i !== game.station && (x < width * 0.2 || x > width * 0.8)) y = Math.min(y, NAV_TOP * height - width * 0.02);
+      const y = Math.max(0.2, p.y) * height;
       if (chefBounds && i === game.station && game.orders[i].active) {
         let size = labelSizes.get(el);
         if (!size || size.viewport !== width || size.height !== height || size.className !== el.className) {
