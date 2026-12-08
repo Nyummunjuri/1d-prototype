@@ -1186,7 +1186,7 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 .ui-chest{grid-template-columns:68px minmax(0,1fr) auto;gap:8px;padding:10px 8px}
 .ui-chest-art{width:68px}.ui-chest-art>svg{width:70px;height:70px}
 .ui-chest .ui-actions .ui-btn{width:106px;min-width:0}
-.ui-chest .ui-loot{gap:3px;flex-wrap:nowrap}
+.ui-chest .ui-loot{gap:3px;flex-wrap:wrap}
 .ui-btn.ad .ad-txt b{font-size:15px}
 
 /* 2.8.23 · First-day show: tour letterbox, arrow spotlight, hero punch-in, fever */

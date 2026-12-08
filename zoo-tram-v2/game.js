@@ -1542,6 +1542,7 @@ try {
   lastTime = performance.now();
   let lastUi = 0,
     lastMeta = 0;
+  let chestReadyKey = "";
   function frame(now) {
     const realDt = Math.min((now - lastTime) / 1000, 1);
     lastTime = now;
@@ -1559,6 +1560,12 @@ try {
         meta.update();
         if (game.mode === "upgrades" && !chestFlying && meta.kickTutorialChest()) overlayKey = "";
         updateDeadlines(root, meta.now());
+        // 2.13.5 · a chest that finishes while the panel is open turns into "Open"
+        const readyKey = meta.data.chests.map((c) => (c.finishAt !== null && c.finishAt <= meta.now() ? 1 : 0)).join("");
+        if (readyKey !== chestReadyKey) {
+          chestReadyKey = readyKey;
+          meta.changed();
+        }
         if (
           game.mode === "upgrades" &&
           shopTab === "league" &&

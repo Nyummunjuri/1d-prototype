@@ -1100,15 +1100,24 @@ function gallery(parent, index, width) {
     v.userData.feverOnly = j >= baseCount + 3;
     const feverRow = Math.floor((j - baseCount - 3) / baseCount),
       feverSlot = (j - baseCount - 3) % baseCount;
+    // 2.13.5 · school trip: the first fever row is a class all day; 1 adult in 10
+    v.userData.schoolRow = v.userData.feverOnly && feverRow === 0;
+    v.userData.adult = j % 10 === 4;
     const point = v.userData.feverOnly
       ? arcPoint(
           ((feverSlot + 0.5 + (feverRow % 2) * 0.35) / baseCount - 0.5) * (width - 0.65),
           back + 0.3 + feverRow * 0.42,
         )
-      : arcPoint(
-          ((j % baseCount) / (baseCount - 1) - 0.5) * (width - 0.65),
-          back - (j >= baseCount ? 1.2 : (j % 2) * 0.27),
-        );
+      : j >= baseCount
+        ? // 2.13.5 · the 3 extras stand in the gaps, not behind someone
+          arcPoint(
+            ((2 * (j - baseCount) + 0.5) / (baseCount - 1) - 0.5) * (width - 0.65),
+            back - 1.2,
+          )
+        : arcPoint(
+            ((j % baseCount) / (baseCount - 1) - 0.5) * (width - 0.65),
+            back - (j % 2) * 0.27,
+          );
     v.position.set(point.x, 0.58, point.z);
     v.scale.setScalar(j % 3 === 1 ? 0.72 : 0.9);
     v.userData.homeX = v.position.x;
@@ -3543,17 +3552,21 @@ export async function createScene(canvas) {
         const extraDay =
           state.festival || event === "family" || state.schoolTrip || event === "rush",
           // 2.9.8 · fever extras stroll in when the fever starts
-          feverGuest = state.fever && (v.userData.feverOnly || (v.userData.festivalOnly && !extraDay));
+          classDay = state.schoolTrip && v.userData.schoolRow,
+          feverGuest = state.fever && ((v.userData.feverOnly && !classDay) || (v.userData.festivalOnly && !extraDay));
         v.visible =
           (v.userData.feverOnly
-            ? !!state.fever
+            ? !!state.fever || classDay
             : !v.userData.festivalOnly || extraDay || !!state.fever) &&
           (!flee || v.userData.exitAge < 1.2);
         if (v.userData.cap) {
-          v.userData.cap.visible = !!state.schoolTrip;
+          const kid = state.schoolTrip && !v.userData.adult;
+          v.userData.cap.visible = kid;
           v.scale.setScalar(
-            (v.userData.baseScale || 0.9) *
-              (state.schoolTrip || event === "family" ? 0.72 : 1),
+            state.schoolTrip && v.userData.adult
+              ? 1 // the teacher stands a head taller than the class
+              : (v.userData.baseScale || 0.9) *
+                  (kid ? 0.85 : event === "family" ? 0.72 : 1),
           );
         }
         // 2.8.11 · a living crowd: everyone walks in when the day opens and
