@@ -1234,24 +1234,7 @@ export class ZooGame {
       }
       this.time = Math.max(0, this.time - step);
       this.elapsed += step;
-      for (const [type, spec] of Object.entries(B.facilities)) {
-        const level = this.meta?.data.facilities[type]?.level || 0;
-        if (level && this.elapsed >= this.facilityNext[type]) {
-          this.facilityNext[type] += type === "cotton" ? 9 : 11;
-          const income = spec.income * level;
-          this.coins += income;
-          this.earned += income;
-          this.totalEarned += income;
-          this.meta?.record("coins", income);
-          this.facilityEarned += income;
-          events.push({
-            type: "facility",
-            facility: type,
-            coins: income,
-            station: type === "cotton" ? 0 : 2,
-          });
-        }
-      }
+      // 2.13 · shops no longer pay during a day: they fill up in real time and are collected on the globe
       this.travel = Math.max(0, this.travel - step);
       this.autoCooldown = Math.max(0, this.autoCooldown - step);
       this.stationStep(step, events);

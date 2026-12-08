@@ -619,10 +619,21 @@ export function createHud({
         position(label, best.x, best.y);
       }
       for (const f of map.facilities || []) {
-        const pin = document.getElementById("fac-pin-" + f.type);
+        const pin = document.getElementById("fac-pin-" + f.type),
+          hit = document.getElementById("fac-hit-" + f.type);
         if (!pin) continue;
         style(pin, "visibility", f.visible ? "visible" : "hidden");
         if (f.visible) position(pin, f.x, f.y, "-50%,-100%");
+        if (hit) {
+          style(hit, "visibility", f.base?.visible ? "visible" : "hidden");
+          if (f.base?.visible) position(hit, f.base.x, f.base.y);
+        }
+        // 2.13 · coins waiting in the shop: a coin bubble to tap; full = it bounces
+        const m = game.meta,
+          stored = m ? m.facilityStored(f.type) : 0;
+        toggle(pin, "has-coins", stored > 0);
+        toggle(pin, "full", !!m?.facilityFull(f.type));
+        text(pin.querySelector(".fac-amt"), stored > 0 ? String(stored) : "+" + (m ? m.facilityRate(f.type) : 0) + "/h");
       }
       const active = document.getElementById("zone-savanna");
       if (active) {

@@ -469,14 +469,52 @@ export class ZooMeta {
     this.changed();
     return true;
   }
+  // ---- 2.13 · shops fill up in real time (idle / offline reward), up to B.offlineHours of income ----
+  facilityRate(type) {
+    return B.facilities[type].offline * (this.data.facilities[type]?.level || 0);
+  }
+  facilityCap(type) {
+    return this.facilityRate(type) * B.offlineHours;
+  }
+  accrueFacilities() {
+    const now = this.now();
+    for (const [type, f] of Object.entries(this.data.facilities)) {
+      if (!f.level) continue;
+      if (!f.tick) f.tick = f.completedAt || now;
+      const rate = this.facilityRate(type);
+      f.stored = Math.min(this.facilityCap(type), (f.stored || 0) + (Math.max(0, now - f.tick) / 3600000) * rate);
+      f.tick = now;
+    }
+  }
+  facilityStored(type) {
+    return Math.floor(this.data.facilities[type]?.stored || 0);
+  }
+  facilityFull(type) {
+    const cap = this.facilityCap(type);
+    return cap > 0 && (this.data.facilities[type]?.stored || 0) >= cap - 0.5;
+  }
+  collectFacility(type) {
+    this.accrueFacilities();
+    const f = this.data.facilities[type],
+      coins = Math.floor(f?.stored || 0);
+    if (!coins) return 0;
+    f.stored -= coins;
+    this.game.coins += coins;
+    this.record("coins", coins);
+    this.changed();
+    return coins;
+  }
   update() {
     this.rollover();
+    this.accrueFacilities();
     this.live?.update(this.game.round || 1);
     for (const [type, f] of Object.entries(this.data.facilities))
       if (f.finishAt && f.finishAt <= this.now()) {
+        this.accrueFacilities();
         f.level++;
         f.completedAt = f.finishAt;
         f.finishAt = null;
+        f.tick = f.tick || this.now();
         this.notify(B.facilities[type].name + " is ready!");
       }
     const ready = this.data.chests
@@ -487,37 +525,13 @@ export class ZooMeta {
       this.changed();
     }
   }
+  // 2.13 · no "welcome back" coin popup: the shops keep what they earned until the player taps them
   collectOfflineOnReturn() {
-    const now = this.now(),
-      last = Math.max(
-        this.data.lastSeen || now,
-        now - B.offlineHours * 3600000,
-      ),
-      before = clone(this.data.facilities);
     this.update();
-    let coins = 0;
-    for (const [type, f] of Object.entries(this.data.facilities)) {
-      const old = before[type],
-        finish = old.finishAt;
-      if (finish && finish <= now) {
-        coins +=
-          (Math.max(0, finish - last) / 3600000) *
-          B.facilities[type].offline *
-          old.level;
-        coins +=
-          ((now - Math.max(last, finish)) / 3600000) *
-          B.facilities[type].offline *
-          f.level;
-      } else if (f.level)
-        coins +=
-          (Math.max(0, now - Math.max(last, f.completedAt || last)) / 3600000) *
-          B.facilities[type].offline *
-          f.level;
-    }
-    this.data.offlineOffer += Math.floor(coins);
-    this.data.lastSeen = now;
+    this.data.offlineOffer = 0;
+    this.data.lastSeen = this.now();
     this.changed();
-    return this.data.offlineOffer;
+    return 0;
   }
   claimOffline(double = false) {
     const coins = this.data.offlineOffer;

@@ -506,7 +506,8 @@ export function createParkMap(canvas, createHead, invalidate) {
     if (Math.abs(pitch - targetPitch) < 0.0001) pitch = targetPitch;
     group.rotation.set(pitch, yaw, 0);
     resumeDelay = Math.max(0, resumeDelay - dt);
-    if (wantsMap && !hold && !shopOpen && resumeDelay === 0) {
+    // 2.13 · the tram keeps riding while the player turns the globe
+    if (wantsMap && !shopOpen) {
       tramAngle += (dt * Math.PI * 2) / 40;
       rideTime += dt;
       wheels.forEach((w) => {
@@ -544,7 +545,7 @@ export function createParkMap(canvas, createHead, invalidate) {
       pens: tiles.map((t) => project(t)),
       zones: zones.map((z) => ({ ...project(z.model, 0.65), id: z.id })),
       // 2.12 · a pin over each built shop on the globe
-      facilities: facilities.map((f) => ({ ...project(f.model, 2.6), type: f.type })),
+      facilities: facilities.map((f) => ({ ...project(f.model, 2.6), base: project(f.model, 0.5), type: f.type })),
       rotation: { yaw, pitch },
     };
   }
@@ -571,7 +572,7 @@ export function createParkMap(canvas, createHead, invalidate) {
     },
     get moving() {
       return (
-        (interactive && !shopPaused && (!hold || resumeDelay > 0)) ||
+        (interactive && !shopPaused) ||
         Math.abs(yaw - targetYaw) > 0.0001 ||
         Math.abs(pitch - targetPitch) > 0.0001
       );

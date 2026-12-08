@@ -1071,6 +1071,22 @@ $("overlay").addEventListener("click", (event) => {
     game.shopOpen = false;
     resetView();
   }
+  // 2.13 · tap the coin bubble over a shop on the globe to collect; nothing stored yet → its upgrades
+  if (action === "fac-collect") {
+    const type = button.dataset.type,
+      coins = meta.collectFacility(type);
+    if (coins) {
+      const a = root.getBoundingClientRect(),
+        r = button.getBoundingClientRect();
+      floatEffect("coin", (r.left + r.width / 2 - a.left) / a.width, (r.top - a.top) / a.height, "+" + coins);
+      sound.play("coin", 0.45, 0, 1.1);
+      save();
+    } else {
+      shopTab = "facilities";
+      shopOpen = true;
+      game.shopOpen = true;
+    }
+  }
   if (action === "tab") {
     shopTab = button.dataset.tab;
     shopOpen = true;
@@ -1372,14 +1388,15 @@ function renderOverlay() {
         ? '<div class="map-gems">' + icon("gem") + "<b>" + meta.data.gems + "</b></div>"
         : "") +
       '<button id="mini-tram" class="map-hit" data-action="tab" data-tab="tram" aria-label="Upgrade miniature tram"></button>' +
-      // 2.12 · a mini pin over each built shop: its icon and what it earns per hour
+      // 2.13 · over each built shop on the globe: its coins to collect (or what it earns per hour)
       Object.entries(B.facilities)
         .filter(([type]) => meta.data.facilities[type]?.level)
         .map(
           ([type, spec]) =>
-            '<button id="fac-pin-' + type + '" class="fac-pin" data-action="tab" data-tab="facilities" aria-label="' + spec.name + '">' +
+            '<button id="fac-hit-' + type + '" class="map-hit fac-hit" data-action="tab" data-tab="facilities" aria-label="' + spec.name + ' upgrades"></button>' +
+            '<button id="fac-pin-' + type + '" class="fac-pin" data-action="fac-collect" data-type="' + type + '" aria-label="Collect ' + spec.name + ' coins">' +
             icon(type === "cotton" ? "cart" : "gift") +
-            "<b>" + icon("coin") + "+" + spec.offline * meta.data.facilities[type].level + "/h</b></button>",
+            "<b>" + icon("coin") + '<span class="fac-amt"></span></b></button>',
         )
         .join("") +
       PARK_ZONES.map(
@@ -1739,8 +1756,8 @@ try {
         meta.changed();
         sync();
       },
-      facility(type, level = 1) {
-        meta.data.facilities[type] = { level, finishAt: null };
+      facility(type, level = 1, stored = 0) {
+        meta.data.facilities[type] = { level, finishAt: null, stored, tick: meta.now() };
         meta.changed();
         sync();
       },

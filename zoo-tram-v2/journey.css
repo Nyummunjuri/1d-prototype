@@ -1306,3 +1306,12 @@ button.keeper-prize{padding:0;font:inherit;cursor:pointer}.keeper-milestone.read
 .navigation{top:59.5%}
 /* 2.12.4 · the peek bubble sits fully above its arrow, tail included */
 .arrow-peek{bottom:calc(100% + 10px)}
+/* 2.13 · the mini tram on the globe: no glowing frame (still tappable) */
+.map-hit{border:0!important;box-shadow:none!important;animation:none!important}
+.fac-hit{width:11cqw;height:11cqw}
+.fac-pin.has-coins{background:#fff7d6f2;color:#9a5a00;padding:1cqw 2.4cqw 1cqw 1cqw}
+.fac-pin.has-coins b{font-size:max(13px,3.6cqw)}
+.fac-pin.full{animation:fac-full .9s ease-in-out infinite}
+@keyframes fac-full{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@media(prefers-reduced-motion:reduce){.fac-pin.full{animation:none}}
+.fac-pin{pointer-events:auto}
