@@ -2208,9 +2208,10 @@ export async function createScene(canvas) {
   function clearBehindTrees(state) {
     if (state.mode !== "playing" || state.travel > 0 || state.tourLift) return;
     const g = stations[state.station];
-    if (!g || g.userData.treeClear || !g.userData.treeBoxes) return;
+    // 2.14.8 · read-only: never recompute the cage's matrices here (the frame does that once,
+    // after every cage is placed); wait until the cage is on screen and the camera has landed
+    if (!g || g.userData.treeClear || !g.userData.treeBoxes || !g.parent || mapBlend > 0.01) return;
     g.userData.treeClear = true;
-    g.updateMatrixWorld(true);
     const eye = g.worldToLocal(camera.position.clone());
     const hidden = (x, v) =>
       [0.55, 1.15].some((h) => {
@@ -2248,7 +2249,8 @@ export async function createScene(canvas) {
     RIDE_SPEED = 1.7,
     doorPoint = new THREE.Vector3(),
     busEye = new THREE.Vector3();
-  let busRides = null,
+  let extrasFailed = false,
+    busRides = null,
     busStart = null,
     roarCue = false;
   function rideOrder(g) {
@@ -2281,8 +2283,7 @@ export async function createScene(canvas) {
     clock = busStart === null ? -1 : time - busStart;
     busClock = clock;
     // face the long side to the camera when this cage is on screen
-    if (state.station === 0) {
-      g.updateMatrixWorld();
+    if (state.station === 0 && g.parent && mapBlend < 0.01) {
       busEye.copy(camera.position);
       g.worldToLocal(busEye);
       bus.rotation.y = Math.atan2(busEye.x - g.userData.busPark.x, busEye.z - g.userData.busPark.z);
@@ -3206,9 +3207,15 @@ export async function createScene(canvas) {
       crowdStart = time;
     }
     const crowdClock = time > 0 ? time - crowdStart : 999;
-    updateCandy(time, state);
-    updateBus(time, state, crowdClock);
-    clearBehindTrees(state);
+    // 2.14.8 · event extras must never stop a frame
+    try {
+      updateCandy(time, state);
+      updateBus(time, state, crowdClock);
+      clearBehindTrees(state);
+    } catch (err) {
+      if (!extrasFailed) console.warn("crowd/bus/candy update failed", err);
+      extrasFailed = true;
+    }
     if (state.fever && !feverAt) feverAt = time;
     else if (!state.fever) feverAt = 0;
     // Sunday night zoo: dim the sun, deepen the sky; restore on every other day.
