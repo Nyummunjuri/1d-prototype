@@ -359,7 +359,7 @@ export function createHud({
       // 2.9 · a two-dish order shows the second dish as a small side bubble
       const combo = o.active && o.reactionLeft <= 0 && o.extra;
       // 2.10.3 · how to make it, as small icons under the dish (instead of a walkthrough)
-      const how = o.active && o.reactionLeft <= 0 ? RECIPE_ICONS[o.food] : null;
+      const how = null; // 2.12.5 · recipe icons removed: a ghost hand walks each new dish once instead
       html(
         bubble,
         icon(symbol) +

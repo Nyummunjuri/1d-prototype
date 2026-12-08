@@ -303,8 +303,12 @@ export function createFtue({ root, game, meta, sound }) {
       spotlight(arrow, right ? "right" : "left");
       return show(arrow, 300);
     }
+    // 6. fever: the last seconds of the first day (checked before any lesson can return early)
+    if (firstDay() && !game.fever && game.time <= FEVER_SECONDS && game.started) startFever();
     // 4c. 2.12 · the first pile: a hand on it; the crowd walks off until it is gone
     if (poopLesson()) return;
+    // 4d. 2.12.5 · each new dish gets one ghost-hand walkthrough the first time it is ordered
+    if (dishStep()) return;
     // 4b. 2.10.3 · no per-dish walkthroughs: cooking is taught once (steak);
     // every other dish shows its recipe as icons on the order bubble
     // 5. free play on the first day: a hand only after a few idle seconds
@@ -317,8 +321,6 @@ export function createFtue({ root, game, meta, sound }) {
         hand.hidden = true;
         pulse(null);
       }
-      // 6. fever: the last seconds of the first day
-      if (!game.fever && game.time <= FEVER_SECONDS && game.started) startFever();
     }
   }
 
@@ -347,6 +349,8 @@ export function createFtue({ root, game, meta, sound }) {
       }
       if (!o.active || o.serial !== lesson.serial) {
         for (const k of lesson.keys) learned[k] = true;
+        // smoothies: only the first glass is taught; the others use the same moves
+        if (lesson.keys.some((k) => FOOD_FRUITS[k])) for (const k of Object.keys(FOOD_FRUITS)) learned[k] = true;
         lesson = null;
         clear();
         return false;
@@ -369,8 +373,17 @@ export function createFtue({ root, game, meta, sound }) {
       pulse(null);
       return true;
     }
+    // the blender gauge keeps sweeping: the hand shows only while the needle is in the zone
+    if (el.id === "blender" && game.blender === "blend") {
+      game.hold = "cook";
+      pulse(el);
+      const z = game.blendZone;
+      if (z && game.gauge >= z[0] && game.gauge <= z[1]) show(el, 0);
+      else hand.hidden = true;
+      return true;
+    }
     // picking up an ingredient lets the kitchen run; any other tap freezes everything
-    game.hold = SOURCES.has(el.id) || el.id === "hay" ? "cook" : "all";
+    game.hold = SOURCES.has(el.id) || el.id === "hay" || el.id.startsWith("fruit-") ? "cook" : "all";
     pulse(el);
     show(el, 300);
     return true;
@@ -422,7 +435,8 @@ export function createFtue({ root, game, meta, sound }) {
       // 2.9.8 · a new dish is walked through step by step the first time it is ordered
       // 2.10.3 · dishes are no longer walked through one by one (recipe icons on bubbles instead)
       // 2.9 · new verbs later in the week get one ghost hand at the moment of need
-      if (game.mode === "playing" && !game.paused && teachLater(now)) return;
+      // 2.12.5 · back to one walkthrough per new dish (recipe icons on the bubble removed)
+      if (game.mode === "playing" && !game.paused && (dishStep() || teachLater(now))) return;
       if (target || game.hold) clear();
       return;
     }
