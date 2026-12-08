@@ -1137,7 +1137,7 @@ const starRow = (count) =>
 const animalPortrait = (i) =>
   icon(SPECIES[i].id);
 const upgradeInfo = {
-  trays: ["plate", "Food trays", "One more tray to keep dishes ready."],
+  trays: ["trays", "Food trays", "One more tray to keep dishes ready."],
   grill: ["fire", "Grill", "Cook steak and fish faster."],
   tram: ["tram", "Tram", "Reach every enclosure faster."],
   prep: ["bundle", "Prep board", "Bundle, chop and mix faster."],

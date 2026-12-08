@@ -133,6 +133,10 @@ Object.assign(shapes, {
   "raw-carrot": '<path d="M20 14 46 52 28 20Z" fill="#ff8a2a"/><path d="M20 14l-4-10m4 10 6-9m-6 9-9-3" stroke="#5fbf45" stroke-width="4" stroke-linecap="round"/>',
   carrot: '<path d="M18 36h28l-4 20H22Z" fill="#7fc8f8"/><path d="M24 36V12m8 24V8m8 28V12" stroke="#ff8a2a" stroke-width="6" stroke-linecap="round"/>',
 });
+// 2.10.1 · Food trays upgrade (clay webp; vector fallback)
+Object.assign(shapes, {
+  trays: '<rect x="12" y="34" width="44" height="14" rx="5" fill="#3f93cf"/><rect x="8" y="22" width="44" height="14" rx="5" fill="#6cbcec"/><ellipse cx="32" cy="24" rx="11" ry="6" fill="#c5683a"/>',
+});
 export const ICON_NAMES = Object.keys(shapes);
 export const EVENT_ART = {festival:'party',family:'heart',rush:'bolt',night:'star'};
 export const BOOST_ART = {snack:'cookie',broom:'broom',bell:'bell',turbo:'fire'};
