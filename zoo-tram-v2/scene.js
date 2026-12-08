@@ -3196,6 +3196,7 @@ export async function createScene(canvas) {
   const animalInstances = stations.map((g, i) =>
     createAnimalInstances(g, SPECIES[i].capacity),
   );
+  const dirtyHabitats = new Set();
   const colorFrustum = new THREE.Frustum(),
     viewProjection = new THREE.Matrix4();
   // We update the scene once, then upload instance poses before color/shadow draws.
@@ -3317,13 +3318,20 @@ export async function createScene(canvas) {
           animalInstances[i].register(animal);
       const rel = wrapTrack(centers[i] - currentOffset);
       g.visible = isOwned && Math.abs(rel) - g.userData.width / 2 < 8 + tourLift * 5;
-      if (g.visible && !g.parent) gameplay.add(g);
-      else if (!g.visible && g.parent) g.removeFromParent();
+      if (g.visible && !g.parent) {
+        gameplay.add(g);
+        dirtyHabitats.add(g);
+      } else if (!g.visible && g.parent) g.removeFromParent();
       const pose = routePose(rel);
-      if (g.position.x !== pose.x || g.position.z !== pose.z) {
+      if (
+        g.position.x !== pose.x ||
+        g.position.z !== pose.z ||
+        g.rotation.y !== pose.yaw
+      ) {
         g.position.set(pose.x, 0, pose.z);
         g.rotation.y = pose.yaw;
         g.updateMatrix();
+        dirtyHabitats.add(g);
       }
       g.userData.animals.forEach((a, j) => {
         a.visible = isOwned && j < state.animalCounts[i];
@@ -4297,6 +4305,16 @@ export async function createScene(canvas) {
     }
     camera.lookAt(look);
     if (overview.visible) park.faceHeads(camera);
+    // Ancestor-only world queries (e.g. attaching a costume) can consume a
+    // habitat's dirty flag without visiting its frozen children. Restore it
+    // immediately before traversal so static meshes and animal instance roots
+    // inherit the new pose, including same-pose reattachment. Stable habitats
+    // keep the existing frozen-matrix optimization.
+    for (const g of dirtyHabitats) {
+      if (!g.parent) continue;
+      g.matrixWorldNeedsUpdate = true;
+      dirtyHabitats.delete(g);
+    }
     scene.updateMatrixWorld();
     if (gameplay.visible) {
       camera.updateMatrixWorld();
