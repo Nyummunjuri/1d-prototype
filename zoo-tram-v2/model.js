@@ -546,7 +546,7 @@ export class ZooGame {
       if (this.chops >= need) {
         this.binder = "ready";
         if (this.binderFood !== "fillet") this.meta?.record("cooked");
-        return "chopped";
+        return { ...this.finishPrep("binder"), prepDone: true };
       }
       return "chop";
     }
@@ -660,7 +660,18 @@ export class ZooGame {
     this.blenderFood = food;
     this.blend = this.foodSeconds(food);
     this.meta?.record("cooked");
-    return "blended";
+    return { ...this.finishPrep("blender"), blended: true };
+  }
+  // 2.10.5 · a finished board or blender dish goes straight out: to the animal in front if it
+  // ordered it, else onto a free tray; a fish skewer hops onto the grill. Otherwise it waits.
+  finishPrep(key) {
+    if (this[key + "Food"] === "fillet") {
+      if (this.grill === "empty") return { ...this.transferPrepared(key, "grill"), kind: "transferred", source: key };
+      const r = this.takeFood(key, { storeOnly: true });
+      return r.ok ? r : { ok: true, kind: "waiting", source: key };
+    }
+    const r = this.takeFood(key);
+    return r.ok ? r : { ok: true, kind: "waiting", source: key };
   }
   takeFood(source, { storeOnly = false } = {}) {
     if (!this.active) return { ok: false, reason: "blocked" };

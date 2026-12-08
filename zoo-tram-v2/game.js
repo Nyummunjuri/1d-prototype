@@ -544,13 +544,13 @@ function station(source) {
     const p = view.project(view.anchors.grill);
     floatEffect("replay", p.x, p.y - 0.04).classList.add("flip-pop");
   }
-  if (result === "chop" || result === "chopped") {
+  if (result === "chop" || result?.prepDone) {
     sound.play("tap", 0.35, 0, 0.9 + game.chops * 0.08);
     const el = $("binder");
     el.classList.remove("chop-hit");
     void el.offsetWidth;
     el.classList.add("chop-hit");
-    if (result === "chopped") sound.play("place", 0.3, 0.05, 1.2);
+    if (result?.prepDone) sound.play("place", 0.3, 0.05, 1.2);
   }
   if (result === "blend-miss") {
     shake($("blend-gauge"));
@@ -558,15 +558,7 @@ function station(source) {
     sync();
     return;
   }
-  if (result === "blended") {
-    sound.play("place", 0.35, 0, 1.3);
-    const g = $("blend-gauge");
-    g.classList.remove("hit");
-    void g.offsetWidth;
-    g.classList.add("hit");
-    sync();
-    return;
-  }
+  if (result?.blended) sound.play("place", 0.35, 0, 1.3);
   foodFeedback(result, source);
 }
 function giveCookie() {
