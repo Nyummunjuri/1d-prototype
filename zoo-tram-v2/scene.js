@@ -1,5 +1,6 @@
 import { attachAccessory, showAccessory } from "./accessories.js";
 import { facilityModel, visitorPurchase } from "./facilities.js";
+import { crowdSprite, setCrowdPose, setCrowdTint, CROWD } from "./crowd.js";
 import { loaded, loadFailed } from "./load-state.js";
 import { INGREDIENTS, unlockedIngredients } from "./kitchen-layout.js";
 import * as THREE from "./vendor/three.module.js";
@@ -625,71 +626,28 @@ function crowdWalk(elapsed, cage, slot) {
   return { dx: 0, walking: false, hidden: false, hey: -1, dir: 0 };
 }
 function visitor(index) {
+  // 2.14 · 2.5D crowd: one clay-art card per visitor (crowd.js). The two arm
+  // handles stay so the older pose code can still write to them harmlessly.
   const g = new THREE.Group(),
-    skin = [0xe3c1a0, 0xb98460, 0x8b6049, 0xf0d5b5][index % 4],
-    shirt = [0xf04f62, 0x3c9eee, 0xffc23e, 0x895add, 0x33bdac, 0xf58339][
-      index % 6
-    ];
-  const style = index % 6,
-    arms = [];
-  if (style === 2) {
-    cylinder(g, shirt, 0, 0.58, 0, 0.14, 0.26, 0.53);
-  } else {
-    ball(g, shirt, 0, 0.67, 0, 0.21, 0.3, 0.14);
-    box(g, 0x344d7b, 0, 0.39, 0, 0.31, 0.13, 0.22, 0.04);
-  }
-  for (const sign of [-1, 1]) {
-    cylinder(g, 0x36567e, sign * 0.1, 0.22, 0, 0.065, 0.07, 0.36, 10);
-    ball(g, 0xf3f5f1, sign * 0.1, 0.04, 0.055, 0.095, 0.045, 0.14);
-    const arm = new THREE.Group();
-    arm.position.set(sign * 0.19, 0.84, 0);
-    cylinder(arm, shirt, 0, -0.15, 0, 0.064, 0.06, 0.3, 10);
-    ball(arm, skin, 0, -0.34, 0, 0.065, 0.08, 0.062);
-    batchStatic(arm);
-    arm.userData.dynamic = true;
-    g.add(arm);
-    arms.push(arm);
-  }
-  cylinder(g, skin, 0, 0.99, 0, 0.07, 0.07, 0.15, 10);
-  ball(g, skin, 0, 1.17, 0.015, 0.165, 0.205, 0.155);
-  // All heads are deliberately featureless. Clothing gives each dummy its identity.
-  if (style === 0 || style === 3) {
-    ball(g, style === 0 ? 0xfaa93b : 0x196fc0, 0, 1.33, 0, 0.19, 0.085, 0.18);
-    box(
-      g,
-      style === 0 ? 0xe88c24 : 0x155da1,
-      0.04,
-      1.305,
-      0.16,
-      0.3,
-      0.025,
-      0.14,
-      0.04,
-    );
-  }
-  if (style === 1) {
-    ball(g, shirt, 0, 1.12, -0.08, 0.205, 0.22, 0.13);
-    box(g, 0xf5f3db, 0, 0.73, 0.145, 0.018, 0.3, 0.008, 0.002);
-  }
-  if (style === 4) {
-    box(g, 0x2364a9, 0, 0.64, 0.14, 0.25, 0.3, 0.025, 0.02);
-    for (const x of [-0.1, 0.1])
-      box(g, 0x2364a9, x, 0.82, 0.14, 0.035, 0.16, 0.025, 0.01);
-  }
-  if (style === 5) {
-    box(g, 0xf7edd8, 0, 0.83, 0.145, 0.22, 0.04, 0.012, 0.01);
-    ball(g, 0x305fb2, 0, 0.68, -0.16, 0.18, 0.24, 0.1);
-  }
-  g.userData.arms = arms;
-  batchStatic(g);
-  tintObject(g, 0x809ec7, 0.36);
-  // Background dummies are already shaded by their paint and the common lights.
-  // Keeping them out of VSM avoids a second draw for every little arm and body.
-  g.traverse((o) => {
-    if (o.isMesh) o.receiveShadow = false;
-  });
+    sprite = crowdSprite(CROWD.adults[index % 5] + "_stand", 0.94 + ((index * 37) % 11) / 100);
+  g.add(sprite);
+  g.userData.sprite = sprite;
+  g.userData.arms = [new THREE.Object3D(), new THREE.Object3D()];
+  g.userData.arms.forEach((arm) => g.add(arm));
   g.userData.dynamic = true;
   return g;
+}
+// What a visitor holds after the cart: the cotton candy card, or the small gift.
+function purchaseItem(type) {
+  if (type === "cotton") {
+    const s = crowdSprite("cotton_stand");
+    s.position.set(0.4, 0.62, 0.15);
+    return s;
+  }
+  const item = visitorPurchase(type);
+  item.scale.multiplyScalar(1.4);
+  item.position.set(0.4, 0.8, 0.15);
+  return item;
 }
 const PEN_WIDTHS = SPECIES.map((s) => s.width);
 // "Mochi blob" animals modelled in Blender (generator: art-src/blob_animals.py --species <id>).
@@ -1102,7 +1060,7 @@ function gallery(parent, index, width) {
       feverSlot = (j - baseCount - 3) % baseCount;
     // 2.13.5 · school trip: the first fever row is a class all day; 1 adult in 10
     v.userData.schoolRow = v.userData.feverOnly && feverRow === 0;
-    v.userData.adult = j % 10 === 4;
+    v.userData.adult = j === 1 || j === 13; // two teachers, kept apart
     const point = v.userData.feverOnly
       ? arcPoint(
           ((feverSlot + 0.5 + (feverRow % 2) * 0.35) / baseCount - 0.5) * (width - 0.65),
@@ -1119,18 +1077,10 @@ function gallery(parent, index, width) {
             back - (j % 2) * 0.27,
           );
     v.position.set(point.x, 0.58, point.z);
-    v.scale.setScalar(j % 3 === 1 ? 0.72 : 0.9);
+    v.scale.setScalar(1);
     v.userData.homeX = v.position.x;
     v.userData.homeY = v.position.y;
     v.userData.baseScale = v.scale.x;
-    // School trip (Friday): yellow caps, hidden on other days.
-    const cap = new THREE.Group();
-    cap.userData.dynamic = true;
-    cap.visible = false;
-    ball(cap, 0xffd23f, 0, 1.31, 0, 0.18, 0.09, 0.18);
-    box(cap, 0xf4b400, 0, 1.29, 0.16, 0.24, 0.025, 0.14, 0.04);
-    v.add(cap);
-    v.userData.cap = cap;
     parent.add(v);
     visitors.push(v);
   }
@@ -1146,8 +1096,7 @@ function gallery(parent, index, width) {
       const v = visitor(j + index + 10);
       v.scale.setScalar(0.82);
       v.userData.dynamic = true;
-      const item = visitorPurchase(type);
-      item.position.set(0.27, 0.65, 0.12);
+      const item = purchaseItem(type);
       v.add(item);
       v.userData.purchase = item;
       batchStatic(v);
@@ -1155,8 +1104,7 @@ function gallery(parent, index, width) {
       return v;
     });
     for (const v of visitors) {
-      const item = visitorPurchase(type);
-      item.position.set(0.27, 0.65, 0.12);
+      const item = purchaseItem(type);
       item.visible = false;
       v.add(item);
       v.userData.purchase = item;
@@ -1494,6 +1442,12 @@ function enclosure(type, index) {
           : prop(g, name, x, z, scale);
     if (item) {
       const b = new THREE.Box3().setFromObject(item);
+      // 2.14 · remember tree canopies so nobody stands hidden behind one
+      if (category === "tree") {
+        const canopy = b.clone();
+        canopy.min.y += (b.max.y - b.min.y) * 0.45;
+        (g.userData.treeBoxes ||= []).push(canopy);
+      }
       g.userData.layoutAudit.props.push({
         name: name || "Rock",
         min: b.min.toArray(),
@@ -2187,6 +2141,46 @@ export async function createScene(canvas) {
       spot.z + Math.sin(a) * (0.12 + ring * 0.16),
     );
   }
+  // 2.14 · the first time the tram stops at a cage, anyone whose standing spot is
+  // hidden behind a tree canopy (from the real camera) steps sideways to a clear spot.
+  const clearRay = new THREE.Ray(),
+    clearHit = new THREE.Vector3(),
+    clearPoint = new THREE.Vector3();
+  function clearBehindTrees(state) {
+    if (state.mode !== "playing" || state.travel > 0 || state.tourLift) return;
+    const g = stations[state.station];
+    if (!g || g.userData.treeClear || !g.userData.treeBoxes) return;
+    g.userData.treeClear = true;
+    g.updateMatrixWorld(true);
+    const eye = g.worldToLocal(camera.position.clone());
+    const hidden = (x, v) =>
+      [0.55, 1.15].some((h) => {
+        clearPoint.set(x, v.userData.homeY + h, v.position.z);
+        clearRay.origin.copy(eye);
+        clearRay.direction.subVectors(clearPoint, eye).normalize();
+        const far = eye.distanceTo(clearPoint);
+        return g.userData.treeBoxes.some(
+          (box) => clearRay.intersectBox(box, clearHit) && eye.distanceTo(clearHit) < far,
+        );
+      });
+    // ...and keeps a little gap from the others in its row so nobody stacks up
+    const crowded = (x, v) =>
+      g.userData.visitors.some(
+        (o) => o !== v && Math.abs(o.userData.homeX - x) < 0.42 && Math.abs(o.position.z - v.position.z) < 0.3,
+      );
+    g.userData.visitors.forEach((v) => {
+      const x0 = v.userData.homeX;
+      if (!hidden(x0, v)) return;
+      const box = g.userData.treeBoxes.find((b) => x0 >= b.min.x - 1.5 && x0 <= b.max.x + 1.5),
+        side = box && x0 < (box.min.x + box.max.x) / 2 ? -1 : 1;
+      for (let d = 0.15; d < 3; d += 0.15)
+        for (const s of [side, -side])
+          if (!hidden(x0 + s * d, v) && !crowded(x0 + s * d, v)) {
+            v.userData.homeX = x0 + s * d;
+            return;
+          }
+    });
+  }
   function updateCandy(time, state) {
     const live = state.meta?.live;
     stations.forEach((g, i) => {
@@ -2198,7 +2192,7 @@ export async function createScene(canvas) {
           const item = c.items[k],
             thrower = kids.length ? kids[(k * 7 + i) % kids.length] : null;
           item.userData.from = thrower
-            ? thrower.position.clone().add(new THREE.Vector3(0, 1.05 * thrower.scale.y, 0))
+            ? thrower.position.clone().add(new THREE.Vector3(0, 0.9 * (thrower.userData.height || 1.25), 0))
             : candySpot(g, k).add(new THREE.Vector3(0, 2.2, -1.5));
           item.userData.t0 = time + (k - c.shown) * 0.18;
           if (thrower) thrower.userData.throwAt = item.userData.t0;
@@ -3046,6 +3040,7 @@ export async function createScene(canvas) {
     }
     const crowdClock = time > 0 ? time - crowdStart : 999;
     updateCandy(time, state);
+    clearBehindTrees(state);
     if (state.fever && !feverAt) feverAt = time;
     else if (!state.fever) feverAt = 0;
     // Sunday night zoo: dim the sun, deepen the sky; restore on every other day.
@@ -3627,6 +3622,10 @@ export async function createScene(canvas) {
               (arm.rotation.x = Math.sin(time * 9 + j * Math.PI) * 0.16),
           );
           v.userData.purchase.visible = phase >= period / 2;
+          // 2.14 · cart buyers walk in and out as clay cards
+          setCrowdPose(v.userData.sprite, CROWD.adults[(k * 2 + i + 1) % 5], approach < 1 || leave > 0 ? "walk" : "stand");
+          setCrowdTint(v.userData.sprite, nightMode ? 0x8f98c4 : 0xffffff);
+          v.rotation.set(0, 0, 0);
         });
       }
       const event = state.event;
@@ -3653,16 +3652,6 @@ export async function createScene(canvas) {
             ? !!state.fever || classDay
             : !v.userData.festivalOnly || extraDay || !!state.fever) &&
           (!flee || v.userData.exitAge < 1.2);
-        if (v.userData.cap) {
-          const kid = state.schoolTrip && !v.userData.adult;
-          v.userData.cap.visible = kid;
-          v.scale.setScalar(
-            state.schoolTrip && v.userData.adult
-              ? 1 // the teacher stands a head taller than the class
-              : (v.userData.baseScale || 0.9) *
-                  (kid ? 0.85 : event === "family" ? 0.72 : 1),
-          );
-        }
         // 2.8.11 · a living crowd: everyone walks in when the day opens and
         // gives a little "hey!" wave; later people drift off to another cage
         // and someone new strolls in from the other side.
@@ -3707,6 +3696,34 @@ export async function createScene(canvas) {
                 (k === 0 ? -1 : 1) * 0.6 * Math.sin(time * 14 + j)),
           );
         }
+        // 2.14 · pick this visitor's clay card: students and a teacher on the school
+        // trip, a few kids on family day, adults otherwise; then the pose.
+        const school = state.schoolTrip,
+          look = school
+            ? v.userData.adult
+              ? CROWD.teachers[j > 5 ? 1 : 0]
+              : CROWD.students[(j * 3 + i) % 4]
+            : event === "family" && j % 3 === 1
+              ? CROWD.family[(j + i) % 2]
+              : CROWD.adults[(j * 2 + i) % 5],
+          moving = flee || !!(crowd && crowd.walking),
+          response = v.userData.response;
+        v.userData.height = look.startsWith("adult") || look.startsWith("teacher") ? 1.6 : 1;
+        setCrowdPose(
+          v.userData.sprite,
+          look,
+          school && throwAge >= 0 && throwAge < 0.45
+            ? "throw"
+            : moving
+              ? "walk"
+              : response === "cheer" || response === "clap"
+                ? "cheer"
+                : "stand",
+          moving ? (flee ? j % 2 === 1 : crowd.dir > 0) : (j + i) % 2 === 1,
+          response === "startle" ? 0.18 : 0,
+        );
+        setCrowdTint(v.userData.sprite, nightMode ? 0x8f98c4 : 0xffffff);
+        v.rotation.set(0, 0, 0);
       });
     }
     const available = unlockedIngredients(state);
@@ -4197,7 +4214,7 @@ export async function createScene(canvas) {
   function audiencePositions(index) {
     const g = stations[index];
     return g.userData.visitors.map((visitor, slot) => ({
-      ...project(visitor.localToWorld(new THREE.Vector3(0, 1.5, 0))),
+      ...project(visitor.localToWorld(new THREE.Vector3(0, (visitor.userData.height || 1.4) + 0.15, 0))),
       slot,
       visible: g.visible && visitor.visible && !visitor.userData.exitAge,
     }));
